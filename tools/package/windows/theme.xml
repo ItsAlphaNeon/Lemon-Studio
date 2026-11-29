@@ -1,0 +1,185 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Copyright (C) 2026 ItsAlphaNeon
+  SPDX-License-Identifier: GPL-3.0-or-later
+  This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+
+  The setup .exe's window, in Pith (docs/installers.md). setup.png (tools/package/art.py) is the window's background
+  (600 x 380: the mark and name's strip, the page's card at 16,64 568 x 248, the buttons' strip) with the buttons'
+  faces below it, three rows of 32 from y 380 (normal, hovered, pressed): the lemon button at x 0, the grey one at 112,
+  the close button at 224 (36 x 28), then the progress bar's row at y 476 (its 4 pixels at the left: the setup program
+  reads as much of the sheet as the bar is wide, so the bar is narrower than the sheet). Every image has to end inside
+  the sheet, which is a pixel bigger each way for it. brand*.png is the mark and the name.
+
+  Colours are blue-green-red: lemon ink #473900 is 003947.
+-->
+<Theme xmlns="http://wixtoolset.org/schemas/v4/thmutil" ImageFile="setup.png">
+  <Font Id="Text" Height="-13" Weight="400" Foreground="ececec">Segoe UI</Font>
+  <Font Id="Title" Height="-24" Weight="600" Foreground="ececec">Segoe UI</Font>
+  <Font Id="Dim" Height="-13" Weight="400" Foreground="a3a3a3">Segoe UI</Font>
+  <Font Id="Faint" Height="-12" Weight="400" Foreground="8a8a8a">Segoe UI</Font>
+  <Font Id="Lit" Height="-13" Weight="600" Foreground="003947">Segoe UI</Font>
+  <Font Id="Grey" Height="-13" Weight="400" Foreground="ececec">Segoe UI</Font>
+  <Font Id="Check" Height="-13" Weight="400" Foreground="ececec" Background="333333">Segoe UI</Font>
+  <Font Id="Link" Height="-13" Weight="400" Foreground="66e0ff" Background="333333">Segoe UI</Font>
+
+  <Image Id="Brand" ImageFile="brand.png">
+    <AlternateResolution ImageFile="brand@1.5x.png" />
+    <AlternateResolution ImageFile="brand@2x.png" />
+  </Image>
+
+  <Window Width="600" Height="380" HexStyle="90020000" FontId="Text" Caption="#(loc.Caption)" SourceX="0" SourceY="0">
+    <!-- On every page. -->
+    <ImageControl X="20" Y="16" Width="300" Height="32" ImageId="Brand" />
+    <Button X="564" Y="0" Width="36" Height="28" TabStop="no">
+      <ButtonImage SourceX="224" SourceY="380" />
+      <ButtonHoverImage SourceX="224" SourceY="412" />
+      <ButtonSelectedImage SourceX="224" SourceY="444" />
+      <Tooltip>#(loc.CloseTooltip)</Tooltip>
+      <CloseWindowAction />
+    </Button>
+
+    <Page Name="Help">
+      <Label X="40" Y="84" Width="-40" Height="34" FontId="Title" DisablePrefix="yes">#(loc.HelpHeader)</Label>
+      <Label X="40" Y="126" Width="-40" Height="170" FontId="Dim" DisablePrefix="yes">#(loc.HelpText)</Label>
+      <Button Name="HelpCloseButton" X="-16" Y="-16" Width="112" Height="32" TabStop="yes" FontId="Grey" HoverFontId="Grey">
+        <ButtonImage SourceX="112" SourceY="380" />
+        <ButtonHoverImage SourceX="112" SourceY="412" />
+        <ButtonSelectedImage SourceX="112" SourceY="444" />
+        <Text>#(loc.CloseButton)</Text>
+        <CloseWindowAction />
+      </Button>
+    </Page>
+
+    <Page Name="Loading">
+      <Label Name="CheckingForUpdatesLabel" X="40" Y="84" Width="-40" Height="20" FontId="Dim" DisablePrefix="yes" Visible="no" />
+    </Page>
+
+    <Page Name="Install">
+      <Label X="40" Y="84" Width="-40" Height="34" FontId="Title" DisablePrefix="yes">
+        <Text>#(loc.InstallHeader)</Text>
+        <Text Condition="LemonInstalled">#(loc.UpdateHeader)</Text>
+      </Label>
+      <Label X="40" Y="126" Width="-40" Height="40" FontId="Dim" DisablePrefix="yes">
+        <Text>#(loc.InstallMessage)</Text>
+        <Text Condition="LemonInstalled">#(loc.UpdateMessage)</Text>
+      </Label>
+      <Checkbox Name="InstallPlugins" X="40" Y="184" Width="-40" Height="20" TabStop="yes" FontId="Check" VisibleCondition="NOT LemonInstalled">#(loc.PluginsCheckbox)</Checkbox>
+      <Label X="57" Y="204" Width="-40" Height="36" FontId="Dim" DisablePrefix="yes" VisibleCondition="NOT LemonInstalled AND LemonForeignPlugins AND NOT LemonPluginsOwned">#(loc.PluginsForeign)</Label>
+      <Checkbox Name="DesktopShortcut" X="40" Y="252" Width="-40" Height="20" TabStop="yes" FontId="Check" VisibleCondition="NOT LemonInstalled">#(loc.DesktopCheckbox)</Checkbox>
+      <Label X="40" Y="290" Width="-40" Height="18" FontId="Faint" DisablePrefix="yes">#(loc.InstallVersion)</Label>
+      <Button Name="InstallButton" X="-136" Y="-16" Width="112" Height="32" TabStop="yes" FontId="Lit" HoverFontId="Lit">
+        <ButtonImage SourceX="0" SourceY="380" />
+        <ButtonHoverImage SourceX="0" SourceY="412" />
+        <ButtonSelectedImage SourceX="0" SourceY="444" />
+        <Text>#(loc.InstallButton)</Text>
+        <Text Condition="LemonInstalled">#(loc.UpdateButton)</Text>
+      </Button>
+      <Button Name="InstallCancelButton" X="-16" Y="-16" Width="112" Height="32" TabStop="yes" FontId="Grey" HoverFontId="Grey">
+        <ButtonImage SourceX="112" SourceY="380" />
+        <ButtonHoverImage SourceX="112" SourceY="412" />
+        <ButtonSelectedImage SourceX="112" SourceY="444" />
+        <Text>#(loc.CancelButton)</Text>
+        <CloseWindowAction />
+      </Button>
+    </Page>
+
+    <Page Name="Progress">
+      <Label X="40" Y="84" Width="-40" Height="34" FontId="Title" DisablePrefix="yes">
+        <Text>#(loc.ProgressHeader)</Text>
+        <Text Condition="WixBundleAction = 4">#(loc.ProgressUninstallHeader)</Text>
+        <Text Condition="WixBundleAction = 8">#(loc.ProgressRepairHeader)</Text>
+      </Label>
+      <Label Name="OverallProgressPackageText" X="40" Y="160" Width="-40" Height="20" FontId="Dim" DisablePrefix="yes">#(loc.OverallProgressPackageText)</Label>
+      <Progressbar Name="OverallCalculatedProgressbar" X="40" Y="190" Width="520" Height="8">
+        <ProgressbarImage SourceX="0" SourceY="476" />
+      </Progressbar>
+      <Button Name="ProgressCancelButton" X="-16" Y="-16" Width="112" Height="32" TabStop="yes" FontId="Grey" HoverFontId="Grey">
+        <ButtonImage SourceX="112" SourceY="380" />
+        <ButtonHoverImage SourceX="112" SourceY="412" />
+        <ButtonSelectedImage SourceX="112" SourceY="444" />
+        <Text>#(loc.CancelButton)</Text>
+      </Button>
+    </Page>
+
+    <Page Name="Modify">
+      <Label X="40" Y="84" Width="-40" Height="34" FontId="Title" DisablePrefix="yes">#(loc.ModifyHeader)</Label>
+      <Label X="40" Y="126" Width="-40" Height="80" FontId="Dim" DisablePrefix="yes">#(loc.ModifyMessage)</Label>
+      <Button Name="UninstallButton" X="-256" Y="-16" Width="112" Height="32" TabStop="yes" FontId="Grey" HoverFontId="Grey">
+        <ButtonImage SourceX="112" SourceY="380" />
+        <ButtonHoverImage SourceX="112" SourceY="412" />
+        <ButtonSelectedImage SourceX="112" SourceY="444" />
+        <Text>#(loc.UninstallButton)</Text>
+      </Button>
+      <Button Name="RepairButton" X="-136" Y="-16" Width="112" Height="32" TabStop="yes" FontId="Lit" HoverFontId="Lit" HideWhenDisabled="yes">
+        <ButtonImage SourceX="0" SourceY="380" />
+        <ButtonHoverImage SourceX="0" SourceY="412" />
+        <ButtonSelectedImage SourceX="0" SourceY="444" />
+        <Text>#(loc.RepairButton)</Text>
+      </Button>
+      <Button Name="ModifyCancelButton" X="-16" Y="-16" Width="112" Height="32" TabStop="yes" FontId="Grey" HoverFontId="Grey">
+        <ButtonImage SourceX="112" SourceY="380" />
+        <ButtonHoverImage SourceX="112" SourceY="412" />
+        <ButtonSelectedImage SourceX="112" SourceY="444" />
+        <Text>#(loc.CancelButton)</Text>
+        <CloseWindowAction />
+      </Button>
+    </Page>
+
+    <Page Name="Success">
+      <Label X="40" Y="84" Width="-40" Height="34" FontId="Title" DisablePrefix="yes">
+        <Text>#(loc.SuccessHeader)</Text>
+        <Text Condition="WixBundleAction = 4">#(loc.SuccessUninstallHeader)</Text>
+        <Text Condition="WixBundleAction = 8">#(loc.SuccessRepairHeader)</Text>
+      </Label>
+      <Label X="40" Y="126" Width="-40" Height="60" FontId="Dim" DisablePrefix="yes">
+        <Text>#(loc.SuccessMessage)</Text>
+        <Text Condition="WixBundleAction = 4">#(loc.SuccessUninstallMessage)</Text>
+        <Text Condition="WixBundleAction = 8">#(loc.SuccessRepairMessage)</Text>
+      </Label>
+      <Label X="40" Y="230" Width="-40" Height="40" FontId="Text" DisablePrefix="yes" VisibleCondition="WixStdBARestartRequired">#(loc.RestartText)</Label>
+      <Button Name="LaunchButton" X="-136" Y="-16" Width="112" Height="32" TabStop="yes" FontId="Lit" HoverFontId="Lit" HideWhenDisabled="yes">
+        <ButtonImage SourceX="0" SourceY="380" />
+        <ButtonHoverImage SourceX="0" SourceY="412" />
+        <ButtonSelectedImage SourceX="0" SourceY="444" />
+        <Text>#(loc.LaunchButton)</Text>
+      </Button>
+      <Button Name="SuccessRestartButton" X="-136" Y="-16" Width="112" Height="32" TabStop="yes" FontId="Lit" HoverFontId="Lit" HideWhenDisabled="yes">
+        <ButtonImage SourceX="0" SourceY="380" />
+        <ButtonHoverImage SourceX="0" SourceY="412" />
+        <ButtonSelectedImage SourceX="0" SourceY="444" />
+        <Text>#(loc.RestartButton)</Text>
+      </Button>
+      <Button Name="SuccessCloseButton" X="-16" Y="-16" Width="112" Height="32" TabStop="yes" FontId="Grey" HoverFontId="Grey">
+        <ButtonImage SourceX="112" SourceY="380" />
+        <ButtonHoverImage SourceX="112" SourceY="412" />
+        <ButtonSelectedImage SourceX="112" SourceY="444" />
+        <Text>#(loc.CloseButton)</Text>
+        <CloseWindowAction />
+      </Button>
+    </Page>
+
+    <Page Name="Failure">
+      <Label X="40" Y="84" Width="-40" Height="34" FontId="Title" DisablePrefix="yes">
+        <Text>#(loc.FailureHeader)</Text>
+        <Text Condition="WixBundleAction = 4">#(loc.FailureUninstallHeader)</Text>
+      </Label>
+      <Hypertext Name="FailureLogFileLink" X="40" Y="126" Width="-40" Height="40" FontId="Link" TabStop="yes" HideWhenDisabled="yes">#(loc.FailureLogText)</Hypertext>
+      <Hypertext Name="FailureMessageText" X="40" Y="172" Width="-40" Height="80" FontId="Link" TabStop="yes" HideWhenDisabled="yes" />
+      <Label X="40" Y="256" Width="-40" Height="40" FontId="Text" DisablePrefix="yes" VisibleCondition="WixStdBARestartRequired">#(loc.FailureRestartText)</Label>
+      <Button Name="FailureRestartButton" X="-136" Y="-16" Width="112" Height="32" TabStop="yes" FontId="Lit" HoverFontId="Lit" HideWhenDisabled="yes">
+        <ButtonImage SourceX="0" SourceY="380" />
+        <ButtonHoverImage SourceX="0" SourceY="412" />
+        <ButtonSelectedImage SourceX="0" SourceY="444" />
+        <Text>#(loc.RestartButton)</Text>
+      </Button>
+      <Button Name="FailureCloseButton" X="-16" Y="-16" Width="112" Height="32" TabStop="yes" FontId="Grey" HoverFontId="Grey">
+        <ButtonImage SourceX="112" SourceY="380" />
+        <ButtonHoverImage SourceX="112" SourceY="412" />
+        <ButtonSelectedImage SourceX="112" SourceY="444" />
+        <Text>#(loc.CloseButton)</Text>
+        <CloseWindowAction />
+      </Button>
+    </Page>
+  </Window>
+</Theme>

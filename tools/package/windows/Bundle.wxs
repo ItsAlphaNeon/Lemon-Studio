@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Copyright (C) 2026 ItsAlphaNeon
+  SPDX-License-Identifier: GPL-3.0-or-later
+  This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+
+  Lemon Studio's setup .exe (docs/installers.md), built by build.sh: WiX's own setup program, in Pith (theme.xml), running
+  the .msi (Package.wxs) with the choices made in it. The .msi does the installing, so the two install the same way and
+  either can update what the other installed.
+
+  Defines (build.sh): Channel, Version, Msi (the .msi built from Package.wxs), Probe (one of the CLAP plugins' file
+  names), Art (art/<channel>), Icon.
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:bal="http://wixtoolset.org/schemas/v4/wxs/bal"
+     xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util">
+  <?if $(Channel) = "nightly" ?>
+    <?define Name = "Lemon Studio Nightly" ?>
+    <?define Program = "LemonStudioNightly.exe" ?>
+    <?define Record = "Nightly" ?>
+    <?define BundleUpgradeCode = "2E4337A8-4755-406E-B644-58F9643D3A61" ?>
+  <?else?>
+    <?define Name = "Lemon Studio" ?>
+    <?define Program = "LemonStudio.exe" ?>
+    <?define Record = "Stable" ?>
+    <?define BundleUpgradeCode = "C84F2340-EA3B-43D2-B7D3-8A86CC5C4A0C" ?>
+  <?endif?>
+
+  <Bundle Name="$(Name)" Manufacturer="Lemon Studio" Version="$(Version)" UpgradeCode="$(BundleUpgradeCode)"
+          IconSourceFile="$(Icon)" AboutUrl="https://getlemonstudio.app/" HelpUrl="https://getlemonstudio.app/wiki/"
+          DisableModify="button">
+    <BootstrapperApplication>
+      <bal:WixStandardBootstrapperApplication Theme="hyperlinkLicense" LicenseUrl="https://github.com/ItsAlphaNeon/Lemon-Studio/blob/main/LICENSE" ThemeFile="theme.xml" LocalizationFile="theme.wxl"
+                                              SuppressOptionsUI="yes" SuppressRepair="no" ShowVersion="no" />
+      <Payload SourceFile="$(Art)\setup.png" Name="setup.png" />
+      <Payload SourceFile="$(Art)\brand.png" Name="brand.png" />
+      <Payload SourceFile="$(Art)\brand@1.5x.png" Name="brand@1.5x.png" />
+      <Payload SourceFile="$(Art)\brand@2x.png" Name="brand@2x.png" />
+    </BootstrapperApplication>
+
+    <Variable Name="LemonName" Value="$(Name)" />
+    <Variable Name="LemonVersion" Value="$(Version)" />
+    <!-- The window's check boxes (theme.xml names them after these), ticked to begin with. -->
+    <Variable Name="InstallPlugins" Type="numeric" Value="1" bal:Overridable="yes" />
+    <Variable Name="DesktopShortcut" Type="numeric" Value="1" bal:Overridable="yes" />
+    <!-- Open (the last page's button). -->
+    <Variable Name="LaunchTarget" Value="[LocalAppDataFolder]Programs\$(Name)\$(Program)" />
+
+    <!-- Installed already (by this or the .msi): then the choices made then stand, and the window doesn't ask. -->
+    <util:RegistrySearch Id="LemonInstalled" Variable="LemonInstalled" Root="HKCU"
+                         Key="Software\Lemon Studio\Install\$(Record)" Value="Path" Result="exists" />
+
+    <!-- Lemon plugins in the plugin folder that no install of Lemon Studio put there (a .zip's, or ones built by hand):
+         then the plugins start unticked, as the .msi's do (Package.wxs), so as not to take them over unasked. -->
+    <util:FileSearch Id="LemonForeignPlugins" Variable="LemonForeignPlugins" Result="exists"
+                     Path="[LocalAppDataFolder]Programs\Common\CLAP\$(Probe)" />
+    <util:RegistrySearch Id="LemonPluginsOwned" Variable="LemonPluginsOwned" Root="HKCU"
+                         Key="Software\Lemon Studio\Install\Plugins" Value="VST3" Result="exists" />
+    <SetVariable Id="LemonPluginsUnticked" Variable="InstallPlugins" Value="0" Type="numeric"
+                 Condition="LemonForeignPlugins AND NOT LemonPluginsOwned" After="LemonPluginsOwned" />
+
+    <Chain>
+      <MsiPackage Id="LemonStudio" SourceFile="$(Msi)" Visible="no">
+        <MsiProperty Name="LEMONSETUP" Value="exe" />
+        <MsiProperty Name="INSTALLPLUGINS" Value="[InstallPlugins]" Condition="NOT LemonInstalled" />
+        <MsiProperty Name="DESKTOPSHORTCUT" Value="[DesktopShortcut]" Condition="NOT LemonInstalled" />
+      </MsiPackage>
+    </Chain>
+  </Bundle>
+</Wix>
