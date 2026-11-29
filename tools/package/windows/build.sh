@@ -2,7 +2,7 @@
 # Copyright (C) 2026 ItsAlphaNeon
 # SPDX-License-Identifier: GPL-3.0-or-later
 # This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
-#
+
 # Builds Lemon Studio's Windows installers (docs/installers.md): the .msi (Package.wxs, UI.wxs) and the setup .exe
 # that runs it (Bundle.wxs, theme.xml). Needs WiX 6.0.2 and its Util and BootstrapperApplications extensions:
 #
