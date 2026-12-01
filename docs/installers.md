@@ -195,7 +195,8 @@ Things about Windows Installer's and WiX's windows that cost time to find, so th
 - **Setup `.exe`** (WiX's standard window with our `theme.xml`): `Theme="none"` drops the theme and the window fails to
   start, so it is `hyperlinkLicense` with our own theme in its place. A picture cut from the art sheet must end inside
   the sheet, not at its edge, so the sheet has a pixel to spare. The window's style leaves out the system menu, or its
-  size is worked out as if it had a title bar.
+  size is worked out as if it had a title bar. A check box's own words come out black whatever its font's colour, so
+  each box is only as wide as the box, and its words are a label beside it.
 - **Testing on a machine with Lemon plugins installed**: give the `.msi` scratch folders (`VST3FOLDER=...
   CLAPFOLDER=...`) on the first install. Every later run, uninstalling included, then uses them, and the real plugin
   folders are never touched. Testing without them once took over a developer's installed plugins and then removed
