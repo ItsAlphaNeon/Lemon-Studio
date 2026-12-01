@@ -68,9 +68,13 @@
       <!-- A nightly's first install says so first, in lemon. -->
       <Label X="40" Y="124" Width="-40" Height="20" FontId="Nightly" DisablePrefix="yes" VisibleCondition="LemonNightly AND NOT LemonInstalled">#(loc.NightlyLine)</Label>
       <Label X="40" Y="144" Width="-40" Height="38" FontId="Dim" DisablePrefix="yes" VisibleCondition="LemonNightly AND NOT LemonInstalled">#(loc.NightlyMessage)</Label>
-      <Checkbox Name="InstallPlugins" X="40" Y="184" Width="-40" Height="20" TabStop="yes" FontId="Check" VisibleCondition="NOT LemonInstalled">#(loc.PluginsCheckbox)</Checkbox>
+      <!-- Windows draws a check box's own words black whatever the font says, so each box is only as wide as the box (its
+           words stay, for screen readers) and the words are a label beside it. -->
+      <Checkbox Name="InstallPlugins" X="40" Y="184" Width="17" Height="20" TabStop="yes" FontId="Check" VisibleCondition="NOT LemonInstalled">#(loc.PluginsCheckbox)</Checkbox>
+      <Label X="58" Y="185" Width="-40" Height="18" FontId="Text" DisablePrefix="yes" VisibleCondition="NOT LemonInstalled">#(loc.PluginsCheckbox)</Label>
       <Label X="57" Y="204" Width="-40" Height="36" FontId="Dim" DisablePrefix="yes" VisibleCondition="NOT LemonInstalled AND LemonForeignPlugins AND NOT LemonPluginsOwned">#(loc.PluginsForeign)</Label>
-      <Checkbox Name="DesktopShortcut" X="40" Y="252" Width="-40" Height="20" TabStop="yes" FontId="Check" VisibleCondition="NOT LemonInstalled">#(loc.DesktopCheckbox)</Checkbox>
+      <Checkbox Name="DesktopShortcut" X="40" Y="252" Width="17" Height="20" TabStop="yes" FontId="Check" VisibleCondition="NOT LemonInstalled">#(loc.DesktopCheckbox)</Checkbox>
+      <Label X="58" Y="253" Width="-40" Height="18" FontId="Text" DisablePrefix="yes" VisibleCondition="NOT LemonInstalled">#(loc.DesktopCheckbox)</Label>
       <Label X="40" Y="290" Width="-40" Height="18" FontId="Faint" DisablePrefix="yes">#(loc.InstallVersion)</Label>
       <Button Name="InstallButton" X="-136" Y="-16" Width="112" Height="32" TabStop="yes" FontId="Lit" HoverFontId="Lit">
         <ButtonImage SourceX="0" SourceY="380" />
