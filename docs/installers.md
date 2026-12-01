@@ -157,7 +157,18 @@ Lemon Studio and its nightly when both installed them: they stay until the last 
 ### The look
 
 The installers are in Pith, the look of Lemon Studio's plugin editors and its website: a dark ground (`#2b2b2b`), grey
-outlined cards, lemon (`#ffe066`) for what is on, Barlow and Cuprum type. The nightly's are the same with its moon.
+outlined cards, lemon (`#ffe066`) for what is on, Barlow and Cuprum type.
+
+A nightly's are set apart at a glance, so nobody takes one for a normal install:
+
+- Their windows are the night sky of the Nightly logo: its gradient, its moon and craters, and its stars, with night
+  blue cards and blue-grey quieter text, which reads better on it than Pith's greys.
+- "Lemon Studio Nightly" is written with Nightly in lemon.
+- The first page opens with "A nightly build: the newest changes, and the least tested." in lemon.
+- The setup `.exe`, the program in Add and Remove Programs, and the `.dmg`'s volume all have the moon icon.
+
+The lemon buttons and check marks are the same as Lemon Studio's. The setup `.exe` uses one `theme.xml` for both:
+build.sh gives a nightly's copy the night-blue colours, and Bundle.wxs sets `LemonNightly` for its first-page text.
 
 - **Setup `.exe`**: its whole window is ours: dark, with Lemon Studio's mark and name drawn in Cuprum and Barlow, light
   text, and lemon buttons drawn as images.

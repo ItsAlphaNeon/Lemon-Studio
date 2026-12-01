@@ -14,6 +14,8 @@
 
   <String Id="InstallHeader" Value="Install [LemonName]" />
   <String Id="InstallMessage" Value="[LemonName] is installed for you only, in your own folders. It doesn't need administrator rights, and it updates itself." />
+  <String Id="NightlyLine" Value="A nightly build: the newest changes, and the least tested." />
+  <String Id="NightlyMessage" Value="It installs beside Lemon Studio, for you only, with no administrator rights, and updates itself to newer nightlies." />
   <String Id="UpdateHeader" Value="Update [LemonName]" />
   <String Id="UpdateMessage" Value="[LemonName] is installed already. This puts this version in its place, and keeps your shortcuts, settings and choices." />
   <String Id="PluginsCheckbox" Value="Install the VST3 and CLAP plugins for other DAWs" />

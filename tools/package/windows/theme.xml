@@ -22,6 +22,7 @@
   <Font Id="Grey" Height="-13" Weight="400" Foreground="ececec">Segoe UI</Font>
   <Font Id="Check" Height="-13" Weight="400" Foreground="ececec" Background="333333">Segoe UI</Font>
   <Font Id="Link" Height="-13" Weight="400" Foreground="66e0ff" Background="333333">Segoe UI</Font>
+  <Font Id="Nightly" Height="-13" Weight="600" Foreground="66e0ff">Segoe UI</Font>
 
   <Image Id="Brand" ImageFile="brand.png">
     <AlternateResolution ImageFile="brand@1.5x.png" />
@@ -60,10 +61,13 @@
         <Text>#(loc.InstallHeader)</Text>
         <Text Condition="LemonInstalled">#(loc.UpdateHeader)</Text>
       </Label>
-      <Label X="40" Y="126" Width="-40" Height="40" FontId="Dim" DisablePrefix="yes">
+      <Label X="40" Y="126" Width="-40" Height="40" FontId="Dim" DisablePrefix="yes" VisibleCondition="NOT LemonNightly OR LemonInstalled">
         <Text>#(loc.InstallMessage)</Text>
         <Text Condition="LemonInstalled">#(loc.UpdateMessage)</Text>
       </Label>
+      <!-- A nightly's first install says so first, in lemon. -->
+      <Label X="40" Y="124" Width="-40" Height="20" FontId="Nightly" DisablePrefix="yes" VisibleCondition="LemonNightly AND NOT LemonInstalled">#(loc.NightlyLine)</Label>
+      <Label X="40" Y="144" Width="-40" Height="38" FontId="Dim" DisablePrefix="yes" VisibleCondition="LemonNightly AND NOT LemonInstalled">#(loc.NightlyMessage)</Label>
       <Checkbox Name="InstallPlugins" X="40" Y="184" Width="-40" Height="20" TabStop="yes" FontId="Check" VisibleCondition="NOT LemonInstalled">#(loc.PluginsCheckbox)</Checkbox>
       <Label X="57" Y="204" Width="-40" Height="36" FontId="Dim" DisablePrefix="yes" VisibleCondition="NOT LemonInstalled AND LemonForeignPlugins AND NOT LemonPluginsOwned">#(loc.PluginsForeign)</Label>
       <Checkbox Name="DesktopShortcut" X="40" Y="252" Width="-40" Height="20" TabStop="yes" FontId="Check" VisibleCondition="NOT LemonInstalled">#(loc.DesktopCheckbox)</Checkbox>

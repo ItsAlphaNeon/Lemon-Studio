@@ -62,6 +62,17 @@ art="$here/art/$channel"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
+# The setup .exe's look. A nightly's card is night blue (art.py's SKY_CARD), and the check boxes and links are drawn on
+# it, so their background is that colour; its quieter text is art.py's SKY_DIM and SKY_FAINT, which read better on it
+# than Pith's greys. (theme.xml's colours are blue, green, red.)
+theme="$here/theme.xml"
+if [ "$channel" = nightly ]; then
+  sed -e 's/Background="333333"/Background="4e1e18"/g' \
+    -e 's/Foreground="a3a3a3"/Foreground="eac8c3"/g' -e 's/Foreground="8a8a8a"/Foreground="cfa39d"/g' \
+    "$theme" >"$work/theme.xml"
+  theme="$work/theme.xml"
+fi
+
 # The program goes in under its own name, LemonStudio(Nightly).exe; Package.wxs names it.
 wix build -arch x64 -ext WixToolset.Util.wixext \
   -d Channel="$channel" -d Version="$version" -d MsiVersion="$msiversion" \
@@ -71,7 +82,7 @@ wix build -arch x64 -ext WixToolset.Util.wixext \
   "$(win "$here/Package.wxs")" "$(win "$here/UI.wxs")"
 
 wix build -arch x64 -ext WixToolset.Util.wixext -ext WixToolset.BootstrapperApplications.wixext \
-  -d Channel="$channel" -d Version="$version" -d Msi="$(win "$out/$base.msi")" -d Probe="$probe" -d Art="$(win "$art")" -d Icon="$(win "$icon")" \
+  -d Channel="$channel" -d Version="$version" -d Msi="$(win "$out/$base.msi")" -d Probe="$probe" -d Art="$(win "$art")" -d Icon="$(win "$icon")" -d Theme="$(win "$theme")" \
   -bindpath "$(win "$here")" \
   -intermediatefolder "$(win "$work/exe")" \
   -o "$(win "$out/$base-Setup.exe")" \

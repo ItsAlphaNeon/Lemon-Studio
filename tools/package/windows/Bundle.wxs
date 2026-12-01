@@ -30,7 +30,7 @@
           IconSourceFile="$(Icon)" AboutUrl="https://getlemonstudio.app/" HelpUrl="https://getlemonstudio.app/wiki/"
           DisableModify="button">
     <BootstrapperApplication>
-      <bal:WixStandardBootstrapperApplication Theme="hyperlinkLicense" LicenseUrl="https://github.com/ItsAlphaNeon/Lemon-Studio/blob/main/LICENSE" ThemeFile="theme.xml" LocalizationFile="theme.wxl"
+      <bal:WixStandardBootstrapperApplication Theme="hyperlinkLicense" LicenseUrl="https://github.com/ItsAlphaNeon/Lemon-Studio/blob/main/LICENSE" ThemeFile="$(Theme)" LocalizationFile="theme.wxl"
                                               SuppressOptionsUI="yes" SuppressRepair="no" ShowVersion="no" />
       <Payload SourceFile="$(Art)\setup.png" Name="setup.png" />
       <Payload SourceFile="$(Art)\brand.png" Name="brand.png" />
@@ -39,6 +39,10 @@
     </BootstrapperApplication>
 
     <Variable Name="LemonName" Value="$(Name)" />
+    <?if $(Channel) = "nightly" ?>
+      <!-- theme.xml says it's a nightly before anything else. -->
+      <Variable Name="LemonNightly" Type="numeric" Value="1" />
+    <?endif?>
     <Variable Name="LemonVersion" Value="$(Version)" />
     <!-- The window's check boxes (theme.xml names them after these), ticked to begin with. -->
     <Variable Name="InstallPlugins" Type="numeric" Value="1" bal:Overridable="yes" />

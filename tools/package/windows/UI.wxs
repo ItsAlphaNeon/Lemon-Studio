@@ -23,7 +23,13 @@
       <TextStyle Id="Lemon_Default" FaceName="Segoe UI" Size="9" />
       <TextStyle Id="Lemon_Title" FaceName="Segoe UI Semibold" Size="14" Red="255" Green="255" Blue="255" />
       <TextStyle Id="Lemon_Text" FaceName="Segoe UI" Size="9" Red="224" Green="224" Blue="224" />
+      <?if $(Channel) = "nightly" ?>
+      <!-- On the nightly's night blue: art.py's SKY_DIM, which reads better there than Pith's grey. -->
+      <TextStyle Id="Lemon_Dim" FaceName="Segoe UI" Size="9" Red="195" Green="200" Blue="234" />
+      <?else?>
       <TextStyle Id="Lemon_Dim" FaceName="Segoe UI" Size="9" Red="163" Green="163" Blue="163" />
+      <?endif?>
+      <TextStyle Id="Lemon_Lit" FaceName="Segoe UI Semibold" Size="9" Red="255" Green="224" Blue="102" />
       <Property Id="DefaultUIFont" Value="Lemon_Default" />
       <Property Id="ErrorDialog" Value="LemonErrorDlg" />
 
@@ -34,8 +40,16 @@
                  Text="{\Lemon_Title}Install [ProductName]" HideCondition="WIX_UPGRADE_DETECTED" />
         <Control Id="UpdateTitle" Type="Text" X="24" Y="56" Width="322" Height="22" Transparent="yes" NoPrefix="yes"
                  Text="{\Lemon_Title}Update [ProductName]" ShowCondition="WIX_UPGRADE_DETECTED" Hidden="yes" />
+        <?if $(Channel) = "nightly" ?>
+        <!-- A nightly says so first, in lemon. -->
+        <Control Id="NightlyLine" Type="Text" X="24" Y="84" Width="322" Height="12" Transparent="yes" NoPrefix="yes"
+                 Text="{\Lemon_Lit}A nightly build: the newest changes, and the least tested." HideCondition="WIX_UPGRADE_DETECTED" />
+        <Control Id="Intro" Type="Text" X="24" Y="97" Width="322" Height="28" Transparent="yes" NoPrefix="yes"
+                 Text="{\Lemon_Dim}It installs beside Lemon Studio, for you only, with no administrator rights, and updates itself to newer nightlies." HideCondition="WIX_UPGRADE_DETECTED" />
+        <?else?>
         <Control Id="Intro" Type="Text" X="24" Y="84" Width="322" Height="36" Transparent="yes" NoPrefix="yes"
                  Text="{\Lemon_Dim}[ProductName] is installed for you only, in your own folders. It doesn't need administrator rights, and it updates itself." HideCondition="WIX_UPGRADE_DETECTED" />
+        <?endif?>
         <Control Id="UpdateIntro" Type="Text" X="24" Y="84" Width="322" Height="36" Transparent="yes" NoPrefix="yes" Hidden="yes"
                  Text="{\Lemon_Dim}[ProductName] is installed already. This puts this version in its place, and keeps your shortcuts, settings and choices." ShowCondition="WIX_UPGRADE_DETECTED" />
         <Control Id="Plugins" Type="CheckBox" X="24" Y="134" Width="10" Height="10" Property="INSTALLPLUGINS" CheckBoxValue="1"
