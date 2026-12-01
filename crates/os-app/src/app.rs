@@ -19970,7 +19970,16 @@ mod tests {
         let t1 = os_engine::sample::load(&dir.join("01 Track 1.wav")).expect("track file");
         assert!(loud(&t1), "the plugin channel's track is not silent");
         let _ = std::fs::remove_dir_all(&dir);
-        // Consolidate: the clip is muted, a new audio clip carries the sound.
+        // Consolidate: the clip is muted, a new audio clip carries the sound. The project's Rendered folder has a gap in
+        // its numbering (an earlier render was deleted): the new file takes the gap and neither earlier file changes.
+        let project = std::env::temp_dir().join(format!("os-consolidate-{}", std::process::id()));
+        let rendered = project.join("Rendered");
+        let _ = std::fs::remove_dir_all(&project);
+        std::fs::create_dir_all(&rendered).unwrap();
+        app.state.session.path = Some(project.join("Song.flp"));
+        let (first, third) = (rendered.join("Consolidated 1.wav"), rendered.join("Consolidated 3.wav"));
+        std::fs::write(&first, b"first render").unwrap();
+        std::fs::write(&third, b"third render").unwrap();
         app.state.playlist.sel = vec![0];
         pl::run(&mut app, pl::Cmd::Consolidate).unwrap();
         let m = finish_playlist_render(&mut app);
@@ -19980,9 +19989,12 @@ mod tests {
         assert!(clips[0].muted && !clips[1].muted, "source muted, render audible");
         assert_eq!(clips[1].length, 4 * ppq);
         let path = m.trim_start_matches("Consolidated to ").to_string();
+        assert_eq!(std::fs::read(&first).unwrap(), b"first render", "an earlier render was overwritten");
+        assert_eq!(std::fs::read(&third).unwrap(), b"third render", "an earlier render was overwritten");
+        assert_eq!(std::path::Path::new(&path), rendered.join("Consolidated 2.wav"));
         let r = os_engine::sample::load(std::path::Path::new(&path)).expect("render file");
         assert!(loud(&r), "the consolidated file is not silent");
-        let _ = std::fs::remove_file(&path);
+        let _ = std::fs::remove_dir_all(&project);
     }
 
     /// Tools menu (spec: ui/playlist.md §10): quick quantize moves clip starts onto the snap grid (one undo step);
