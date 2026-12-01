@@ -222,11 +222,19 @@ impl State {
         }
     }
 
+    /// A version 2 state names preset (`bank`, `program`) whatever font it opens (a later version names a place in
+    /// the font's list, so this leaves it as it is).
+    pub fn set_program(&mut self, bank: u16, program: u16) {
+        if self.version() == 2 {
+            self.set_u32(4, u32::from(program) + 1);
+            self.set_u32(8, u32::from(bank));
+        }
+    }
+
     pub fn set_preset(&mut self, font: &Font, i: usize) {
         let Some(p) = font.presets.get(i) else { return };
         if self.version() == 2 {
-            self.set_u32(4, u32::from(p.program) + 1);
-            self.set_u32(8, u32::from(p.bank));
+            self.set_program(p.bank, p.program);
         } else {
             let o = self.path_end() + V6_INDEX;
             self.set_u32(o, i as u32);

@@ -412,6 +412,22 @@ fn new_things_name_their_ids() {
     assert_eq!(a.state.session.project.channels.last().unwrap().volume, 0.1);
 }
 
+/// `add_channel` with a saved state: a built-in plugin's channel keeps it and is hosted from it (no new instance asked
+/// for); a sampler's or an empty one is refused.
+#[test]
+fn a_new_channel_can_start_from_a_saved_state() {
+    let mut a = app();
+    let state = vec![2u8, 0, 0, 0, 1, 0, 0, 0];
+    let r = apply(&mut a.state, &test_client(), None, vec![cmd(json!({"op": "add_channel", "plugin": crate::soundfont::LEMON_SOUNDFONT, "state": state}))]).unwrap();
+    let ch = r[0]["channel"].as_u64().unwrap() as u32;
+    let c = a.state.session.project.channels.iter().find(|c| c.id.0 == ch).unwrap();
+    assert_eq!((c.plugin.as_deref(), c.plugin_state.as_deref()), (Some(crate::soundfont::FILE_NAME), Some(&state[..])));
+    assert!(a.state.session.control.host.is_empty());
+    for bad in [json!({"op": "add_channel", "state": state}), json!({"op": "add_channel", "plugin": crate::soundfont::LEMON_SOUNDFONT, "state": []}), json!({"op": "add_channel", "kind": "layer", "state": state})] {
+        assert!(apply(&mut a.state, &test_client(), None, vec![cmd(bad.clone())]).is_err(), "{bad}");
+    }
+}
+
 #[test]
 fn a_transaction_is_one_named_step_and_all_or_nothing() {
     let mut a = app();

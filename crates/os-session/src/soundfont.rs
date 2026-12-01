@@ -81,6 +81,36 @@ pub fn plugin_state(st: &crate::settings_file::SettingsStore, fl: &[u8]) -> Vec<
     }
 }
 
+/// The saved states of new players for a MIDI file's channels (FILE ▸ Import ▸ MIDI file with this channel type):
+/// each plays font `font` at the preset nearest its (bank, program) of `wants`, as
+/// `lemon_soundfont::sf2::general_midi_preset` chooses it from the font's presets. An error when the font can't be
+/// read, has no presets, or has a path a state can't keep (more than 255 characters, or ones past Latin-1).
+pub fn general_midi_states(font: &std::path::Path, wants: &[(u16, u8)]) -> Result<Vec<Vec<u8>>, String> {
+    #[cfg(feature = "stock-soundfont")]
+    {
+        let path = font.to_string_lossy();
+        if path.chars().count() > 255 || path.chars().any(|c| c as u32 > 255) {
+            return Err(format!("{LEMON_SOUNDFONT} can't keep this file's path; move it to a folder with a shorter or plainer name"));
+        }
+        let ids = lemon_soundfont::sf2::preset_ids(font)?;
+        wants
+            .iter()
+            .map(|&(bank, program)| {
+                let (bank, program) = lemon_soundfont::sf2::general_midi_preset(&ids, bank, u16::from(program)).ok_or("the SoundFont has no presets")?;
+                let mut st = lemon_soundfont::state::State::default();
+                st.set_path(&path);
+                st.set_program(bank, program);
+                Ok(st.to_bytes())
+            })
+            .collect()
+    }
+    #[cfg(not(feature = "stock-soundfont"))]
+    {
+        let _ = (font, wants);
+        Err(format!("this build has no {LEMON_SOUNDFONT}"))
+    }
+}
+
 /// Hosts Lemon SoundFont Player on every SoundFont player channel without an instance, started from the channel's
 /// saved state. A row waiting for the picker's own instance is left to it; a row whose instance failed is not tried
 /// again.
@@ -143,5 +173,52 @@ mod tests {
         let blob = plugin_state(&crate::settings_file::SettingsStore::memory(), &fl);
         assert_eq!(lemon_soundfont::params::fl_from_plugin_state(&blob), Some(fl));
         assert!(String::from_utf8_lossy(&blob).contains("piano.sf2"));
+    }
+
+    /// An import's states name the font and the preset nearest each channel's program; the drum channel its kit.
+    #[cfg(feature = "stock-soundfont")]
+    #[test]
+    fn general_midi_states_name_the_nearest_preset() {
+        let p = std::env::temp_dir().join(format!("lemon-gm-{}.sf2", std::process::id()));
+        std::fs::write(&p, gm_font(&[(0, 0), (0, 25), (128, 0)])).unwrap();
+        let states = general_midi_states(&p, &[(0, 25), (0, 40), (128, 16)]).unwrap();
+        let read = |b: &[u8]| {
+            let st = lemon_soundfont::state::State::parse(b).unwrap();
+            let raw = st.to_bytes();
+            let at = |o: usize| u32::from_le_bytes([raw[o], raw[o + 1], raw[o + 2], raw[o + 3]]);
+            (st.path(), at(8), at(4) - 1)
+        };
+        let path = p.to_string_lossy().into_owned();
+        assert_eq!(read(&states[0]), (path.clone(), 0, 25));
+        assert_eq!(read(&states[1]), (path.clone(), 0, 0));
+        assert_eq!(read(&states[2]), (path, 128, 0));
+        assert!(general_midi_states(std::path::Path::new("C:\\no\\such.sf2"), &[(0, 0)]).is_err());
+        let _ = std::fs::remove_file(&p);
+    }
+
+    /// A font file whose presets are `ids` (bank, program), with no zones or samples: all an import reads.
+    #[cfg(feature = "stock-soundfont")]
+    fn gm_font(ids: &[(u16, u16)]) -> Vec<u8> {
+        fn ck(id: &[u8], body: &[u8]) -> Vec<u8> {
+            let mut v = id.to_vec();
+            v.extend((body.len() as u32).to_le_bytes());
+            v.extend(body);
+            v
+        }
+        let mut phdr = Vec::new();
+        for &(bank, program) in ids.iter().chain([&(0, 0)]) {
+            phdr.extend([b'p'; 20]);
+            phdr.extend(program.to_le_bytes());
+            phdr.extend(bank.to_le_bytes());
+            phdr.extend([0u8; 14]);
+        }
+        let mut pdta = b"pdta".to_vec();
+        pdta.extend(ck(b"phdr", &phdr));
+        let mut sdta = b"sdta".to_vec();
+        sdta.extend(ck(b"smpl", &[0u8; 64]));
+        let mut body = b"sfbk".to_vec();
+        body.extend(ck(b"LIST", &sdta));
+        body.extend(ck(b"LIST", &pdta));
+        ck(b"RIFF", &body)
     }
 }
