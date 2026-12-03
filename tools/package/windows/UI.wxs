@@ -13,7 +13,7 @@
   the buttons and check boxes; and a text colour of 236,236,236 (Pith's #ececec) comes out black, so the light text is
   white and 224,224,224 instead (both checked).
 
-  Shown when the .msi is opened by itself; a setup .exe runs it without them.
+  Shown whenever the .msi is opened (a quiet install from the command line skips them).
 -->
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
   <Fragment>

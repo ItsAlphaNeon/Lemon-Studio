@@ -13,7 +13,7 @@
 #
 # Each release has Lemon Studio for Windows (.exe), Linux (.AppImage) and macOS (Apple silicon .app, zipped), each
 # carrying its updater, and Lemon Studio's plugins for other DAWs (VST3 and CLAP, a zip per platform). Beside them are
-# the installers for a first install (docs/installers.md): for Windows a setup .exe and an .msi, for macOS a .dmg. The
+# the installers for a first install (docs/installers.md): for Windows an .msi, for macOS a .dmg. The
 # updater never uses those: it replaces the program. The manifest
 # (nightly.json or stable.json) is signed with minisign: the repository secret MINISIGN_SECRET_KEY signs it, and the
 # repository variable MINISIGN_PUBLIC_KEY, built into the updater, checks it.
@@ -164,7 +164,7 @@ jobs:
           dotnet tool install --global wix --version 6.0.2
           export PATH="$PATH:$HOME/.dotnet/tools"
           cygpath -w "$HOME/.dotnet/tools" >>"$GITHUB_PATH"
-          wix extension add -g WixToolset.Util.wixext/6.0.2 WixToolset.BootstrapperApplications.wixext/6.0.2
+          wix extension add -g WixToolset.Util.wixext/6.0.2
 
       - name: Package
         run: |

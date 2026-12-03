@@ -59,7 +59,7 @@
     <Property Id="ARPHELPLINK" Value="https://getlemonstudio.app/wiki/" />
     <Property Id="ARPCOMMENTS" Value="$(Version)" />
 
-    <!-- The choices ("1" is ticked; a setup .exe or the command line can give them). Left out, LemonChoices below
+    <!-- The choices ("1" is ticked; the command line can give them). Left out, LemonChoices below
          makes them: a newer .msi over an installed one keeps the choices made then, from the install record, and
          doesn't ask again; a first install ticks both, but leaves the plugins unticked when Lemon plugins are in the
          plugin folder already and no install of Lemon Studio put them there (a .zip's, or ones built by hand), so as
@@ -69,8 +69,6 @@
     <!-- Set once the choices are made (by the window), so the install itself doesn't make them again. -->
     <Property Id="LEMONCHOICESMADE" Secure="yes" />
     <Property Id="LAUNCHAPP" Value="1" />
-    <!-- What installed it, for the install record: the .msi itself, or a setup .exe running it. -->
-    <Property Id="LEMONSETUP" Value="msi" Secure="yes" />
 
     <StandardDirectory Id="LocalAppDataFolder">
       <Directory Id="LocalPrograms" Name="Programs">
@@ -106,7 +104,7 @@
     <SetDirectory Id="VST3FOLDER" Value="[LEMONPLUGINSVST3]" Condition="LEMONPLUGINSVST3" Sequence="both" />
     <SetDirectory Id="CLAPFOLDER" Value="[LEMONPLUGINSCLAP]" Condition="LEMONPLUGINSCLAP" Sequence="both" />
 
-    <!-- LemonChoices: given (a setup .exe's, the command line's) or not, then made, then "0" made blank, which is
+    <!-- LemonChoices: given (on the command line) or not, then made, then "0" made blank, which is
          what an unticked check box is. -->
     <SetProperty Id="LEMONPLUGINSGIVEN" Action="LemonPluginsGiven" Value="1" After="AppSearch" Sequence="both"
                  Condition="INSTALLPLUGINS AND NOT LEMONCHOICESMADE" />
@@ -137,7 +135,6 @@
       <Component Id="Record" Directory="INSTALLFOLDER" Guid="$(RecordGuid)">
         <RegistryKey Root="HKCU" Key="$(RecordKey)">
           <RegistryValue Name="Path" Value="[INSTALLFOLDER]" Type="string" KeyPath="yes" />
-          <RegistryValue Name="Installer" Value="[LEMONSETUP]" Type="string" />
           <RegistryValue Name="Layout" Value="1" Type="integer" />
         </RegistryKey>
       </Component>

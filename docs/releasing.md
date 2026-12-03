@@ -21,8 +21,8 @@ Each release has:
 - `LemonStudio-<version>-macos-aarch64.zip`, holding `Lemon Studio.app` (a nightly: `Lemon Studio Nightly.app`), signed
   ad hoc and not notarized
 - `LemonStudio-Plugins-<version>-<platform>.zip`: the VST3 and CLAP plugins for other DAWs, with a `README.txt` on where they go
-- the installers, for a first install ([installers.md](installers.md)): `LemonStudio-Setup.exe` and `LemonStudio.msi`
-  (a nightly: `LemonStudioNightly-Setup.exe`, `LemonStudioNightly.msi`), built by
+- the installers, for a first install ([installers.md](installers.md)): `LemonStudio.msi`
+  (a nightly: `LemonStudioNightly.msi`), built by
   [tools/package/windows/build.sh](../tools/package/windows/build.sh) with the plugins in them; and `LemonStudio.dmg`
   (`LemonStudioNightly.dmg`), built by [tools/package/dmg.sh](../tools/package/dmg.sh). The updater never uses them
 - `nightly.json` or `stable.json`, and its minisign signature (`.minisig`)

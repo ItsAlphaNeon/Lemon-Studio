@@ -4,17 +4,16 @@
 
 | | Install it | Or just the program | Its plugins for other DAWs (VST3 and CLAP) |
 |---|---|---|---|
-| Windows | `{PROGRAM}-Setup.exe` (or `{PROGRAM}.msi`) | `{PROGRAM}.exe` | `LemonStudio-Plugins-{VERSION}-windows-x86_64.zip` |
+| Windows | `{PROGRAM}.msi` | `{PROGRAM}.exe` | `LemonStudio-Plugins-{VERSION}-windows-x86_64.zip` |
 | Linux | `{PROGRAM}.AppImage` | | `LemonStudio-Plugins-{VERSION}-linux-x86_64.zip` |
 | macOS (Apple silicon) | `{PROGRAM}.dmg` | `LemonStudio-{VERSION}-macos-aarch64.zip` | `LemonStudio-Plugins-{VERSION}-macos-aarch64.zip` |
 
 Lemon Studio has its own plugins built in; the plugin downloads are for using them in other DAWs. The Windows
-installers offer to install them too. Once installed, Lemon Studio checks for updates when it starts (Settings ▸
+installer offers to install them too. Once installed, Lemon Studio checks for updates when it starts (Settings ▸
 General ▸ Updates) and installs them itself, under the same file name, so shortcuts and pins keep working.
 
-- **Windows:** run `{PROGRAM}-Setup.exe`. It installs for you only and needs no administrator rights. It isn't
-  signed, so SmartScreen may say it doesn't recognise it: choose **More info** ▸ **Run anyway**. The `.msi` installs
-  the same way, for those who'd rather have one.
+- **Windows:** run `{PROGRAM}.msi`. It installs for you only and needs no administrator rights. It isn't signed, so
+  SmartScreen may say it doesn't recognise it: choose **More info** ▸ **Run anyway**.
 - **Linux:** make the AppImage executable (`chmod +x {PROGRAM}.AppImage`, or in its file properties) and run it.
 - **macOS:** open the `.dmg` and drag **{APP}** to Applications. Lemon Studio is not notarized by Apple (that needs a
   paid Apple Developer account the project doesn't have), so macOS stops it the first time: open it once, go to

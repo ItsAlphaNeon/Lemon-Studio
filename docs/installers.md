@@ -14,11 +14,11 @@ Linux launchers from being lost.
 
 | Platform | First install | Updates |
 |---|---|---|
-| Windows | `LemonStudio-Setup.exe` or `LemonStudio.msi` | The updater replaces `LemonStudio.exe` |
+| Windows | `LemonStudio.msi` | The updater replaces `LemonStudio.exe` |
 | Linux | `LemonStudio.AppImage` | The updater replaces the AppImage |
 | macOS | `LemonStudio.dmg`, dragged to Applications | The updater replaces `Lemon Studio.app` (from the release's zip) |
 
-A nightly is a separate program with its own name everywhere: `LemonStudioNightly-Setup.exe`, `LemonStudioNightly.msi`,
+A nightly is a separate program with its own name everywhere: `LemonStudioNightly.msi`,
 `LemonStudioNightly.AppImage`, `LemonStudioNightly.dmg`, installed beside Lemon Studio rather than over it. The two can
 be installed at the same time: each has its own folder, shortcuts, taskbar identity, install record and update
 downloads, and installing, updating or uninstalling one never touches the other's. The only thing they share is the
@@ -85,9 +85,9 @@ agree on where the plugins are.
 
 ## Windows
 
-Both downloads come from one WiX project ([tools/package/windows](../tools/package/windows)): `LemonStudio.msi` is the
-installer, and `LemonStudio-Setup.exe` is a WiX bundle that runs the same `.msi` behind a window of its own. Every rule
-about files, shortcuts and upgrades is written once, in the `.msi`.
+The installer is `LemonStudio.msi`, built with WiX ([tools/package/windows](../tools/package/windows)). Every rule about
+files, shortcuts and upgrades is written there. (A setup `.exe` that ran the `.msi` behind a window of its own was tried
+and dropped: the `.msi` is enough.)
 
 A first install asks two things, both ticked to start with:
 
@@ -165,24 +165,19 @@ A nightly's are set apart at a glance, so nobody takes one for a normal install:
   blue cards and blue-grey quieter text, which reads better on it than Pith's greys.
 - "Lemon Studio Nightly" is written with Nightly in lemon.
 - The first page opens with "A nightly build: the newest changes, and the least tested." in lemon.
-- The setup `.exe`, the program in Add and Remove Programs, and the `.dmg`'s volume all have the moon icon.
+- The program in Add and Remove Programs and the `.dmg`'s volume have the moon icon.
 
-The lemon buttons and check marks are the same as Lemon Studio's. The setup `.exe` uses one `theme.xml` for both:
-build.sh gives a nightly's copy the night-blue colours, and Bundle.wxs sets `LemonNightly` for its first-page text.
-
-- **Setup `.exe`**: its whole window is ours: dark, with Lemon Studio's mark and name drawn in Cuprum and Barlow, light
-  text, and lemon buttons drawn as images.
-- **`.msi`**: Windows Installer draws its own dialogs, so only part of them can be ours. The background art, the
-  text's colour and the layout are ours; the buttons and check boxes are Windows' own. Text other than the art is
-  Segoe UI, as Windows Installer and the setup window can only use fonts Windows has.
+Windows Installer draws the `.msi`'s dialogs, so only part of them can be ours. The background art, the text's colour
+and the layout are ours; the buttons and check boxes are Windows' own. Text other than the art is Segoe UI, as Windows
+Installer can only use fonts Windows has.
 
 The art is drawn by [tools/package/art.py](../tools/package/art.py) from the product's fonts and colours, and committed,
 so a build needs no tools to make it.
 
 ### Building them
 
-[build.sh](../tools/package/windows/build.sh) builds both, from the program, the plugins and a version. It needs WiX
-6.0.2 (a .NET tool) with its Util and BootstrapperApplications extensions; the commands are at its top. WiX is pinned to
+[build.sh](../tools/package/windows/build.sh) builds the `.msi` from the program, the plugins and a version. It needs
+WiX 6.0.2 (a .NET tool) with its Util extension; the commands are at its top. WiX is pinned to
 6.0.2 because WiX 7 makes everyone building with it accept its maintainers' licence first.
 
 Things about Windows Installer's and WiX's windows that cost time to find, so they aren't found again:
@@ -192,11 +187,6 @@ Things about Windows Installer's and WiX's windows that cost time to find, so th
   Windows Installer's own progress text (`ActionText`) ignores the text's style and comes out black, so it isn't used.
   `REMOVE` isn't set yet when the last page shows after uninstalling, so the Remove button sets a property of its own.
   A check box is ticked when its property has any value, `0` included, so `0` is made blank before the window shows.
-- **Setup `.exe`** (WiX's standard window with our `theme.xml`): `Theme="none"` drops the theme and the window fails to
-  start, so it is `hyperlinkLicense` with our own theme in its place. A picture cut from the art sheet must end inside
-  the sheet, not at its edge, so the sheet has a pixel to spare. The window's style leaves out the system menu, or its
-  size is worked out as if it had a title bar. A check box's own words come out black whatever its font's colour, so
-  each box is only as wide as the box, and its words are a label beside it.
 - **Testing on a machine with Lemon plugins installed**: give the `.msi` scratch folders (`VST3FOLDER=...
   CLAPFOLDER=...`) on the first install. Every later run, uninstalling included, then uses them, and the real plugin
   folders are never touched. Testing without them once took over a developer's installed plugins and then removed
@@ -273,7 +263,7 @@ To do with the installers:
 
 ## The website
 
-The download page offers, per platform, the installer: `LemonStudio-Setup.exe` (with the `.msi` beside it), the
+The download page offers, per platform, the installer: `LemonStudio.msi`, the
 `.dmg`, the AppImage. While the newest release is a nightly and there is no alpha yet, the nightly is the one offered.
 Until a release has installers it falls back to that release's program files (`LemonStudio.exe`, the zip). The site
 finds the files by these names, so renaming one means changing the site's `scripts/fetch-github-data.mjs` too.
