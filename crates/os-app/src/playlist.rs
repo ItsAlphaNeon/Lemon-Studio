@@ -1783,6 +1783,7 @@ pub fn make_unique_sample(s: &mut State, i: usize) -> String {
         target: None,
         points: Vec::new(),
         children: Vec::new(),
+        state: None,
     };
     let clip = clips(&s.session)[i].id.0;
     let then = move |s: &State, r: &[serde_json::Value]| -> Vec<Command> {
@@ -1851,7 +1852,7 @@ pub fn create_automation(s: &mut State, tgt: u32, name: &str, value: f64) -> u16
     let points = os_flp::project::new_automation(index, tgt, value, beats).points.iter().map(crate::control::command::PointIn::of).collect();
     // Spec: ui/settings-choices.md "Light mode and clip note colours (2026-10-16)" (`clip_colors`).
     let color = crate::control::command::color_text(Some(s.session.clip_colors.new_channel(index)));
-    let first = vec![Command::AddChannel { name: Some(name), plugin: None, sample: None, track: None, kind: Some("automation".into()), color, target: Some(tgt), points, children: Vec::new() }];
+    let first = vec![Command::AddChannel { name: Some(name), plugin: None, sample: None, track: None, kind: Some("automation".into()), color, target: Some(tgt), points, children: Vec::new(), state: None }];
     let track = free_track(s, track_after_used(s), a, b);
     let made = crate::control_ui::command_then(s, crate::history::CREATE_AUTOMATION, first, |s, r| {
         let id = r.first().and_then(|v| v["channel"].as_u64()).map(|id| id as u32);
@@ -1890,7 +1891,7 @@ pub fn automation_channel(s: &mut State, target: u32, name: &str, points: Vec<os
     let index = s.session.project.channels.iter().map(|c| c.index + 1).max().unwrap_or(0);
     let color = crate::control::command::color_text(Some(s.session.clip_colors.new_channel(index)));
     let points = points.iter().map(crate::control::command::PointIn::of).collect();
-    let first = vec![Command::AddChannel { name: Some(name), plugin: None, sample: None, track: None, kind: Some("automation".into()), color, target: Some(target), points, children: Vec::new() }];
+    let first = vec![Command::AddChannel { name: Some(name), plugin: None, sample: None, track: None, kind: Some("automation".into()), color, target: Some(target), points, children: Vec::new(), state: None }];
     let n = s.pattern();
     let made = crate::control_ui::command_then(s, crate::events::TURN_INTO_CLIP, first, |s, r| {
         let id = r.first().and_then(|v| v["channel"].as_u64()).map(|id| id as u32);
@@ -1958,6 +1959,7 @@ fn add_kind_channel(s: &mut State, step: &'static str, kind: &str, name: String,
         target: None,
         points: Vec::new(),
         children,
+        state: None,
     };
     let join = |s: &State, r: &[serde_json::Value]| -> Vec<Command> {
         let id = r.first().and_then(|v| v["channel"].as_u64()).unwrap_or(0) as u32;

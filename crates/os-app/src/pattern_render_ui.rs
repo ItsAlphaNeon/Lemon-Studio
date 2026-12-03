@@ -71,6 +71,7 @@ fn channel_cmd(s: &State, path: &str, pattern: u16) -> Command {
         target: None,
         points: Vec::new(),
         children: Vec::new(),
+        state: None,
     }
 }
 

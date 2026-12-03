@@ -2344,6 +2344,7 @@ impl App {
                     self.midi_export_chosen(p, piano);
                 }
             }
+            Then::MidiFont => self.midi_font_chosen(file),
         }
         self.invalidate();
     }
@@ -4711,7 +4712,7 @@ impl App {
             Some((r, channel)) => crate::control_ui::command(s, crate::history::LOAD_SAMPLE, None, vec![Command::LoadSample { channel, path }]).map(|_| r),
             // A new channel named after the file; undone, it goes.
             None => {
-                let c = Command::AddChannel { name: stem.clone(), plugin: None, sample: Some(path), track: None, kind: None, color: None, target: None, points: Vec::new(), children: Vec::new() };
+                let c = Command::AddChannel { name: stem.clone(), plugin: None, sample: Some(path), track: None, kind: None, color: None, target: None, points: Vec::new(), children: Vec::new(), state: None };
                 crate::control_ui::command(s, crate::history::LOAD_SAMPLE, None, vec![c]).map(|r| {
                     let id = r.first().and_then(|v| v["channel"].as_u64()).unwrap_or(0) as u32;
                     s.session.project.channels.iter().position(|c| c.id.0 == id).unwrap_or(0)

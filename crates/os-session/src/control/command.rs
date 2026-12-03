@@ -94,6 +94,10 @@ pub enum Command {
         points: Vec<PointIn>,
         #[serde(default)]
         children: Vec<u32>,
+        /// A built-in plugin's saved state as the project file keeps it (the original's), which its instance starts
+        /// from: a MIDI file import's SoundFont players, each with its font and preset.
+        #[serde(default)]
+        state: Option<Vec<u8>>,
     },
     /// Audio file `path` as a clip at `position` on playlist track `track` (1-based; on an instrument track, the next
     /// free one below), on a new audio clip channel (through `mixer`, a mixer track's id, when given; else the track's
@@ -1982,8 +1986,8 @@ impl Command {
                 none
             }
 
-            Command::AddChannel { name, plugin, sample, track, kind: Some(kind), color, target, points, children } => {
-                if plugin.is_some() || (sample.is_some() && kind != "audio_clip") {
+            Command::AddChannel { name, plugin, sample, track, kind: Some(kind), color, target, points, children, state } => {
+                if plugin.is_some() || state.is_some() || (sample.is_some() && kind != "audio_clip") {
                     return Err("a channel of a kind has no plugin, nor a sample unless an audio clip's".into());
                 }
                 let track = track.map(|t| track_number(&s.project, t)).transpose()?;
@@ -2065,11 +2069,16 @@ impl Command {
                 // The views select the new clip (`View::AudioClipAdded`).
                 Ok(serde_json::json!({ "channel": ch, "clip": c.id.0 }))
             }
-            Command::AddChannel { name, plugin, sample, track, .. } => {
+            Command::AddChannel { name, plugin, sample, track, state, .. } => {
                 let track = track.map(|t| track_number(&s.project, t)).transpose()?;
                 let sampler = plugin.as_deref().is_none_or(|p| p == crate::plugins::LEMON_SAMPLER);
                 if !sampler && sample.is_some() {
                     return Err("a sample goes into a sampler channel (no plugin)".into());
+                }
+                // A built-in recreation is kept under the original's id, and its sync hosts it from the stored state.
+                let built_in = plugin.as_deref().is_some_and(|p| crate::osc3::file_name(p) != p);
+                if state.as_ref().is_some_and(|b| b.is_empty() || sampler || !built_in) {
+                    return Err("a saved state goes to a built-in plugin's channel, and is not empty".into());
                 }
                 let midi_out = plugin.as_deref() == Some(crate::lemon_midi_out::LEMON_MIDI_OUT);
                 let row = match &plugin {
@@ -2089,6 +2098,10 @@ impl Command {
                 if let Some(t) = track {
                     ch.mixer_track = t;
                 }
+                let stored = state.is_some();
+                if stored {
+                    ch.plugin_state = state;
+                }
                 if let Some(path) = sample.filter(|p| !p.is_empty()) {
                     crate::edit::rack::auto_name(&s.settings, ch, std::path::Path::new(&path));
                     crate::edit::rack::read_tags(&s.settings, ch, std::path::Path::new(&path));
@@ -2101,7 +2114,7 @@ impl Command {
                 s.touched.views.push(crate::session::View::RackAutosize);
                 s.control.settle(s.project.get_mut());
                 let id = s.project.channels[row].id;
-                if !sampler && !midi_out && !container {
+                if !sampler && !midi_out && !container && !stored {
                     s.control.host.push(super::HostReq::Instrument { channel: id, plugin: plugin.unwrap_or_default() });
                 }
                 Ok(id_result("channel", id))
