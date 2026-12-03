@@ -235,11 +235,15 @@ mod tests {
         let h = Hold::start();
         std::thread::sleep(Duration::from_millis(20));
         assert!(h.ran().unwrap() < Duration::from_millis(5), "asleep: {:?}", h.ran());
+        // Works until it has run 10 ms: a loaded machine (CI) takes the thread off the CPU for part of any fixed span
+        // (20 ms of work once ran 9.9 ms), so the span is not fixed; a running time that never grows fails at 2 s.
         let h = Hold::start();
-        while h.elapsed() < Duration::from_millis(20) {
-            std::hint::black_box(0u64);
+        while h.ran().unwrap() < Duration::from_millis(10) && h.elapsed() < Duration::from_secs(2) {
+            for _ in 0..1000 {
+                std::hint::black_box(0u64);
+            }
         }
-        assert!(h.ran().unwrap() >= Duration::from_millis(10), "working: {:?}", h.ran());
+        assert!(h.ran().unwrap() >= Duration::from_millis(10), "working: {:?} in {:?}", h.ran(), h.elapsed());
     }
 
     #[test]
