@@ -344,6 +344,33 @@ fn states_round_trip_as_chunks_or_parameter_lists() {
     assert!(!t.load_state(&p.save_state().unwrap()));
 }
 
+/// A state reaches a plugin that is already set up and resumed (issue #458): the chunk comes after the rate, block
+/// size and resume; a latency the state changed without the plugin saying so is taken on the next idle.
+#[test]
+fn a_state_reaches_a_resumed_plugin_and_its_new_latency_is_taken() {
+    let (m, mut p) = gain();
+    p.set_param(0, 0.75);
+    let saved = p.save_state().expect("state");
+    let mut q = Plugin::new(&m, &id_text(GAIN_ID)).expect("create");
+    clear();
+    assert!(q.activate(48000));
+    assert!(q.load_state(&saved));
+    let order: Vec<String> = probe(|p| p.log.clone()).into_iter().filter(|l| !l.starts_with("automate")).collect();
+    assert_eq!(order, ["rate 48000", "block 4096", "resume 1", "set chunk 12"]);
+    assert_eq!(q.param_value(0), Some(0.75));
+    // Unchanged latency: nothing to set up again.
+    clear();
+    q.idle();
+    assert!(logged("resume").is_empty());
+    // The state moved the latency quietly.
+    unsafe { (*q.inst.effect).delay = 96 };
+    assert!(q.load_state(&saved));
+    clear();
+    q.idle();
+    assert_eq!(logged("resume"), ["resume 0", "resume 1"]);
+    assert_eq!(os_host::Plugin::latency(&q), 96);
+}
+
 #[test]
 fn parameters_describe_themselves() {
     let (_m, p) = gain();
