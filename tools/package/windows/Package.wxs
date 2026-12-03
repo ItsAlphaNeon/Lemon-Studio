@@ -1,0 +1,183 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Copyright (C) 2026 ItsAlphaNeon
+  SPDX-License-Identifier: GPL-3.0-or-later
+  This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+
+  Lemon Studio's .msi (docs/installers.md), built by build.sh. Per user: the program goes to
+  %LOCALAPPDATA%\Programs\<Name>, where the updater can replace it without admin rights. Its shortcuts are made by the
+  first install and never again: each shortcut's component has a fixed GUID and never overwrites itself once its
+  registry value is there, and a newer .msi removes the older one only after installing (MajorUpgrade after
+  InstallExecute), so no upgrade deletes a shortcut and with it a pin.
+
+  Defines (build.sh): Channel (stable or nightly), Version (the program's), MsiVersion (Version as an MSI version),
+  ProgramFile, Plugins (a folder holding VST3 and CLAP), Probe (one of the CLAP plugins' file names), Art
+  (art/<channel>), Icon.
+
+  The GUIDs and AppUserModelIDs below are the installs' identities (docs/installers.md): never change them.
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <?if $(Channel) = "nightly" ?>
+    <?define Name = "Lemon Studio Nightly" ?>
+    <?define Program = "LemonStudioNightly.exe" ?>
+    <?define Record = "Nightly" ?>
+    <?define AppId = "LemonStudio.LemonStudioNightly" ?>
+    <?define UpgradeCode = "B37EF146-B0E5-4266-A040-028173A742D0" ?>
+    <?define ProgramGuid = "44068DC2-9981-4502-A64E-83FC6D56D1F0" ?>
+    <?define RecordGuid = "88F97A45-6B9E-48DF-A2DD-D9030BADDAFA" ?>
+    <?define StartGuid = "4087233F-A4BF-4211-ADB7-9B59CB1ABAC0" ?>
+    <?define DesktopGuid = "992ED4D7-31CE-498F-AFA5-85D8B314781E" ?>
+    <?define PluginsRecordGuid = "816E19F3-B57C-4BAF-960A-2D4377D9F8F8" ?>
+  <?else?>
+    <?define Name = "Lemon Studio" ?>
+    <?define Program = "LemonStudio.exe" ?>
+    <?define Record = "Stable" ?>
+    <?define AppId = "LemonStudio.LemonStudio" ?>
+    <?define UpgradeCode = "1E9F662A-4A65-471D-A243-3FC43C6EFC29" ?>
+    <?define ProgramGuid = "C5AADEFF-E231-4D3E-A9E2-B55A71B1464E" ?>
+    <?define RecordGuid = "45717EBC-EEA2-4522-A673-470FB499D70C" ?>
+    <?define StartGuid = "6A57A2BE-D051-4916-AFB6-DF7DC1B939FA" ?>
+    <?define DesktopGuid = "95FB165E-97DE-4C70-92F9-8DFE15DBE1FE" ?>
+    <?define PluginsRecordGuid = "AE8980C5-63FD-432B-A8B6-77CB26CAE1DD" ?>
+  <?endif?>
+  <?define RecordKey = "Software\Lemon Studio\Install\$(Record)" ?>
+  <!-- Where the plugins are, shared by Lemon Studio and its nightly like the plugins themselves. -->
+  <?define PluginsKey = "Software\Lemon Studio\Install\Plugins" ?>
+  <?define PluginFoldersGuid = "8A9CC1C5-FB3B-4CBE-B611-ED179163E89A" ?>
+
+  <Package Name="$(Name)" Manufacturer="Lemon Studio" Version="$(MsiVersion)" UpgradeCode="$(UpgradeCode)"
+           Scope="perUser" Language="1033" Compressed="yes">
+    <SummaryInformation Description="$(Name) $(Version)" />
+    <MajorUpgrade Schedule="afterInstallExecute" AllowSameVersionUpgrades="yes"
+                  DowngradeErrorMessage="A newer [ProductName] is installed already. It updates itself: open it, and choose Check for updates in the Help menu." />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+
+    <Icon Id="Program.ico" SourceFile="$(Icon)" />
+    <Property Id="ARPPRODUCTICON" Value="Program.ico" />
+    <Property Id="ARPNOMODIFY" Value="1" />
+    <Property Id="ARPURLINFOABOUT" Value="https://getlemonstudio.app/" />
+    <Property Id="ARPHELPLINK" Value="https://getlemonstudio.app/wiki/" />
+    <Property Id="ARPCOMMENTS" Value="$(Version)" />
+
+    <!-- The choices ("1" is ticked; the command line can give them). Left out, LemonChoices below
+         makes them: a newer .msi over an installed one keeps the choices made then, from the install record, and
+         doesn't ask again; a first install ticks both, but leaves the plugins unticked when Lemon plugins are in the
+         plugin folder already and no install of Lemon Studio put them there (a .zip's, or ones built by hand), so as
+         not to take over plugins it didn't put there, and remove them when it's uninstalled. -->
+    <Property Id="INSTALLPLUGINS" Secure="yes" />
+    <Property Id="DESKTOPSHORTCUT" Secure="yes" />
+    <!-- Set once the choices are made (by the window), so the install itself doesn't make them again. -->
+    <Property Id="LEMONCHOICESMADE" Secure="yes" />
+    <Property Id="LAUNCHAPP" Value="1" />
+
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="LocalPrograms" Name="Programs">
+        <Directory Id="INSTALLFOLDER" Name="$(Name)" />
+        <Directory Id="CommonPlugins" Name="Common">
+          <Directory Id="VST3FOLDER" Name="VST3" />
+          <Directory Id="CLAPFOLDER" Name="CLAP" />
+        </Directory>
+      </Directory>
+    </StandardDirectory>
+
+    <!-- The install record (Record below): what was chosen when it was installed. -->
+    <Property Id="LEMONHADPLUGINS">
+      <RegistrySearch Root="HKCU" Key="$(RecordKey)" Name="Plugins" Type="raw" />
+    </Property>
+    <Property Id="LEMONHADDESKTOP">
+      <RegistrySearch Root="HKCU" Key="$(RecordKey)" Name="DesktopShortcut" Type="raw" />
+    </Property>
+    <!-- Where an install of Lemon Studio (either one) put the plugins: they go there again, and come out of there. -->
+    <Property Id="LEMONPLUGINSVST3">
+      <RegistrySearch Root="HKCU" Key="$(PluginsKey)" Name="VST3" Type="raw" />
+    </Property>
+    <Property Id="LEMONPLUGINSCLAP">
+      <RegistrySearch Root="HKCU" Key="$(PluginsKey)" Name="CLAP" Type="raw" />
+    </Property>
+    <!-- Lemon plugins in the plugin folder already (one of them is enough to tell). -->
+    <Property Id="LEMONFOREIGNPLUGINS">
+      <DirectorySearch Id="ClapSearch" Path="[LocalAppDataFolder]Programs\Common\CLAP" Depth="0">
+        <FileSearch Name="$(Probe)" />
+      </DirectorySearch>
+    </Property>
+
+    <SetDirectory Id="VST3FOLDER" Value="[LEMONPLUGINSVST3]" Condition="LEMONPLUGINSVST3" Sequence="both" />
+    <SetDirectory Id="CLAPFOLDER" Value="[LEMONPLUGINSCLAP]" Condition="LEMONPLUGINSCLAP" Sequence="both" />
+
+    <!-- LemonChoices: given (on the command line) or not, then made, then "0" made blank, which is
+         what an unticked check box is. -->
+    <SetProperty Id="LEMONPLUGINSGIVEN" Action="LemonPluginsGiven" Value="1" After="AppSearch" Sequence="both"
+                 Condition="INSTALLPLUGINS AND NOT LEMONCHOICESMADE" />
+    <SetProperty Id="LEMONDESKTOPGIVEN" Action="LemonDesktopGiven" Value="1" After="LemonPluginsGiven" Sequence="both"
+                 Condition="DESKTOPSHORTCUT AND NOT LEMONCHOICESMADE" />
+    <SetProperty Id="INSTALLPLUGINS" Action="LemonPluginsChoice" Value="1" After="LemonDesktopGiven" Sequence="both"
+                 Condition="NOT LEMONPLUGINSGIVEN AND NOT LEMONCHOICESMADE AND ((WIX_UPGRADE_DETECTED AND LEMONHADPLUGINS) OR (NOT WIX_UPGRADE_DETECTED AND (NOT LEMONFOREIGNPLUGINS OR LEMONPLUGINSVST3)))" />
+    <SetProperty Id="DESKTOPSHORTCUT" Action="LemonDesktopChoice" Value="1" After="LemonPluginsChoice" Sequence="both"
+                 Condition="NOT LEMONDESKTOPGIVEN AND NOT LEMONCHOICESMADE AND (NOT WIX_UPGRADE_DETECTED OR LEMONHADDESKTOP)" />
+    <SetProperty Id="INSTALLPLUGINS" Action="LemonPluginsBlank" Value="{}" After="LemonDesktopChoice" Sequence="both"
+                 Condition="INSTALLPLUGINS AND INSTALLPLUGINS &lt;&gt; &quot;1&quot;" />
+    <SetProperty Id="DESKTOPSHORTCUT" Action="LemonDesktopBlank" Value="{}" After="LemonPluginsBlank" Sequence="both"
+                 Condition="DESKTOPSHORTCUT AND DESKTOPSHORTCUT &lt;&gt; &quot;1&quot;" />
+    <SetProperty Id="LEMONCHOICESMADE" Action="LemonChoicesMade" Value="1" After="LemonDesktopBlank" Sequence="ui" />
+
+    <StandardDirectory Id="ProgramMenuFolder" />
+    <StandardDirectory Id="DesktopFolder" />
+
+    <Feature Id="Main" Title="$(Name)" AllowAbsent="no">
+      <Component Id="Program" Directory="INSTALLFOLDER" Guid="$(ProgramGuid)">
+        <File Id="Program" Source="$(ProgramFile)" Name="$(Program)" KeyPath="yes" />
+        <!-- What the updater leaves beside the program (tools/updater/src/swap.rs). -->
+        <RemoveFile Id="UpdaterOld" Name="*.old" On="uninstall" />
+        <RemoveFile Id="UpdaterNew" Name=".*.new" On="uninstall" />
+        <RemoveFolder Id="InstallFolder" On="uninstall" />
+      </Component>
+      <!-- Where it was installed, for the updater and later installers (docs/installers.md). -->
+      <Component Id="Record" Directory="INSTALLFOLDER" Guid="$(RecordGuid)">
+        <RegistryKey Root="HKCU" Key="$(RecordKey)">
+          <RegistryValue Name="Path" Value="[INSTALLFOLDER]" Type="string" KeyPath="yes" />
+          <RegistryValue Name="Layout" Value="1" Type="integer" />
+        </RegistryKey>
+      </Component>
+      <Component Id="StartShortcut" Directory="ProgramMenuFolder" Guid="$(StartGuid)" NeverOverwrite="yes">
+        <Shortcut Id="StartShortcut" Name="$(Name)" Target="[#Program]" WorkingDirectory="INSTALLFOLDER">
+          <ShortcutProperty Key="System.AppUserModel.ID" Value="$(AppId)" />
+        </Shortcut>
+        <RegistryValue Root="HKCU" Key="$(RecordKey)" Name="StartShortcut" Value="1" Type="integer" KeyPath="yes" />
+      </Component>
+    </Feature>
+
+    <Feature Id="Desktop" Title="Desktop shortcut">
+      <Level Value="0" Condition="DESKTOPSHORTCUT &lt;&gt; &quot;1&quot;" />
+      <Component Id="DesktopShortcut" Directory="DesktopFolder" Guid="$(DesktopGuid)" NeverOverwrite="yes">
+        <Shortcut Id="DesktopShortcut" Name="$(Name)" Target="[#Program]" WorkingDirectory="INSTALLFOLDER">
+          <ShortcutProperty Key="System.AppUserModel.ID" Value="$(AppId)" />
+        </Shortcut>
+        <RegistryValue Root="HKCU" Key="$(RecordKey)" Name="DesktopShortcut" Value="1" Type="integer" KeyPath="yes" />
+      </Component>
+    </Feature>
+
+    <!-- The plugins for other DAWs, in the per-user folders DAWs scan. Their components' GUIDs come from their paths,
+         so Lemon Studio and its nightly share them: they stay until the last of the two is uninstalled. So does the
+         record of where they are (PluginFolders), which puts them in the same place for both, and takes them out of
+         that place when they're uninstalled, whatever folders that install is told. -->
+    <Feature Id="Plugins" Title="VST3 and CLAP plugins">
+      <Level Value="0" Condition="INSTALLPLUGINS &lt;&gt; &quot;1&quot;" />
+      <Files Directory="VST3FOLDER" Include="$(Plugins)\VST3\**" />
+      <Files Directory="CLAPFOLDER" Include="$(Plugins)\CLAP\**" />
+      <Component Id="PluginsRecord" Directory="INSTALLFOLDER" Guid="$(PluginsRecordGuid)">
+        <RegistryValue Root="HKCU" Key="$(RecordKey)" Name="Plugins" Value="1" Type="integer" KeyPath="yes" />
+      </Component>
+      <Component Id="PluginFolders" Directory="VST3FOLDER" Guid="$(PluginFoldersGuid)">
+        <RegistryKey Root="HKCU" Key="$(PluginsKey)">
+          <RegistryValue Name="VST3" Value="[VST3FOLDER]" Type="string" KeyPath="yes" />
+          <RegistryValue Name="CLAP" Value="[CLAPFOLDER]" Type="string" />
+        </RegistryKey>
+      </Component>
+    </Feature>
+
+    <Property Id="WixShellExecTarget" Value="[#Program]" />
+    <CustomAction Id="LaunchApp" DllEntry="WixShellExec" BinaryRef="Wix4UtilCA_$(sys.BUILDARCHSHORT)" Impersonate="yes" Return="ignore" />
+
+    <UIRef Id="LemonUI" />
+  </Package>
+</Wix>

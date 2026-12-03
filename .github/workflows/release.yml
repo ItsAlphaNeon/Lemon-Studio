@@ -12,7 +12,9 @@
 # artifacts instead of publishing it.
 #
 # Each release has Lemon Studio for Windows (.exe), Linux (.AppImage) and macOS (Apple silicon .app, zipped), each
-# carrying its updater, and Lemon Studio's plugins for other DAWs (VST3 and CLAP, a zip per platform). The manifest
+# carrying its updater, and Lemon Studio's plugins for other DAWs (VST3 and CLAP, a zip per platform). Beside them are
+# the installers for a first install (docs/installers.md): for Windows an .msi, for macOS a .dmg. The
+# updater never uses those: it replaces the program. The manifest
 # (nightly.json or stable.json) is signed with minisign: the repository secret MINISIGN_SECRET_KEY signs it, and the
 # repository variable MINISIGN_PUBLIC_KEY, built into the updater, checks it.
 name: Release
@@ -155,6 +157,15 @@ jobs:
       - name: Build the plugins
         run: cargo run --release --locked -p bundle-plugins
 
+      # A fixed version: WiX 7 asks everyone building with it to accept its maintainers' licence (docs/installers.md).
+      - name: Install WiX
+        if: runner.os == 'Windows'
+        run: |
+          dotnet tool install --global wix --version 6.0.2
+          export PATH="$PATH:$HOME/.dotnet/tools"
+          cygpath -w "$HOME/.dotnet/tools" >>"$GITHUB_PATH"
+          wix extension add -g WixToolset.Util.wixext/6.0.2
+
       - name: Package
         run: |
           set -euo pipefail
@@ -190,6 +201,11 @@ jobs:
             macOS) ditto -c -k --keepParent "$p" "dist/LemonStudio-Plugins-$v-$PLATFORM.zip" ;;
             *) (cd plugins && zip -qry "../dist/LemonStudio-Plugins-$v-$PLATFORM.zip" "LemonStudio-Plugins-$v") ;;
           esac
+          # The installers, for a first install. Windows': the program and the plugins, which it offers to install.
+          case "$RUNNER_OS" in
+            Windows) bash tools/package/windows/build.sh "dist/$program.exe" "$v" "$LEMON_CHANNEL" "$p" dist ;;
+            macOS) bash tools/package/dmg.sh "target/bundled/$app.app" "dist/$program.dmg" "$LEMON_CHANNEL" ;;
+          esac
           ls -l dist
 
       - uses: actions/upload-artifact@v4
@@ -219,6 +235,11 @@ jobs:
           path: dist
           merge-multiple: true
 
+      # A nightly's zips say Nightly and their platform: Lemon-Studio-Nightly-Plugins-Windows-x64.zip and so on
+      # (tools/package/names.py).
+      - name: Name the downloads
+        run: python3 tools/package/names.py rename dist "$CHANNEL" "$VERSION" && ls -l dist
+
       - name: Release notes
         run: |
           set -euo pipefail
@@ -236,11 +257,19 @@ jobs:
           esac
           python3 - "$RUNNER_TEMP/changes.md" "$intro" >"$RUNNER_TEMP/notes.md" <<'PY'
           import os, sys
+          sys.path.insert(0, "tools/package")
+          import names
           changes = open(sys.argv[1], encoding="utf-8").read().strip()
           text = open("tools/package/release-notes.md", encoding="utf-8").read()
           app = "Lemon Studio Nightly" if os.environ["CHANNEL"] == "nightly" else "Lemon Studio"
-          program = "LemonStudioNightly" if os.environ["CHANNEL"] == "nightly" else "LemonStudio"
-          print(text.replace("{INTRO}", sys.argv[2]).replace("{VERSION}", os.environ["VERSION"]).replace("{APP}", app).replace("{PROGRAM}", program).replace("{CHANGES}", changes))
+          fields = {"INTRO": sys.argv[2], "APP": app, "CHANGES": changes}
+          # {WINDOWS_INSTALLER}, {LINUX_PROGRAM}, {MACOS_PLUGINS} and so on: the release's own file names.
+          for p, files in names.published(os.environ["CHANNEL"], os.environ["VERSION"]).items():
+              for kind, name in files.items():
+                  fields[f"{p.split('-')[0].upper()}_{kind.upper()}"] = name or ""
+          for k, v in fields.items():
+              text = text.replace("{" + k + "}", v)
+          print(text)
           PY
           cp LICENSE THIRD-PARTY-NOTICES.txt dist/
 
