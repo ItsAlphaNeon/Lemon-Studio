@@ -10,8 +10,8 @@ program to download, with its size and SHA-256. The release workflow signs it wi
     manifest.py --channel nightly --version 2026.11.7.1 --commit <sha> --repo owner/name --tag nightly-2026.11.7.1 \\
         --notes generated-notes.md --dist dist --out dist/nightly.json
 
-The programs are found in `dist` by name (`programs`), per platform as Rust names it. The plugin downloads
-(`LemonStudio-Plugins-...`) are not programs to update and are left out. The notes are GitHub's generated release
+The programs are found in `dist` by their published names (names.py), per platform as Rust names it. The
+installers and plugin downloads are not programs to update and are left out. The notes are GitHub's generated release
 notes, one pull request a line.
 """
 
@@ -22,6 +22,8 @@ import json
 import os
 import re
 import sys
+
+import names
 
 
 def notes(markdown):
@@ -40,15 +42,10 @@ def notes(markdown):
 
 
 def programs(channel, version):
-    """The file holding the program, per platform. The `.exe` and the AppImage carry no version: an update replaces the
-    file in place, so a shortcut to it never breaks. A nightly's have a name of their own, so that a nightly and a
-    tagged release can sit in one folder. macOS's zip is only unpacked; the `.app` inside has a fixed name."""
-    stem = "LemonStudioNightly" if channel == "nightly" else "LemonStudio"
-    return {
-        "windows-x86_64": f"{stem}.exe",
-        "linux-x86_64": f"{stem}.AppImage",
-        "macos-aarch64": f"LemonStudio-{version}-macos-aarch64.zip",
-    }
+    """The file holding the program, per platform, as the release offers it (names.py). The updater puts it in place
+    of the program it was started from, under that one's name, so a shortcut to it never breaks. macOS's zip is only
+    unpacked; the `.app` inside has a fixed name."""
+    return {p: files["program"] for p, files in names.published(channel, version).items()}
 
 
 def assets(dist, channel, version, base):
