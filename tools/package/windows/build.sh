@@ -46,12 +46,19 @@ else
   msiversion=${version%%[-+]*}
 fi
 
+# Absolute paths: WiX reads a relative one from the .wxs file's folder, not this one's, and harvests nothing from a
+# folder it doesn't find (a warning only, and an installer with no plugins in it).
+program="$(cd "$(dirname "$program")" && pwd)/$(basename "$program")"
+plugins=$(cd "$plugins" && pwd)
+for kind in VST3 CLAP; do
+  if [ -z "$(ls -A "$plugins/$kind" 2>/dev/null)" ]; then
+    echo "no $kind plugins in $plugins/$kind" >&2
+    exit 2
+  fi
+done
+
 # One of the CLAP plugins, which the installers look for to tell whether Lemon plugins are installed already.
 probe=$(cd "$plugins/CLAP" && ls -1 | head -n 1)
-if [ -z "$probe" ]; then
-  echo "no CLAP plugins in $plugins/CLAP" >&2
-  exit 2
-fi
 
 # WiX is a Windows program: give it Windows paths.
 win() { if command -v cygpath >/dev/null; then cygpath -w "$1"; else echo "$1"; fi; }
