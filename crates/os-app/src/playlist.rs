@@ -24,7 +24,7 @@ use crate::control::command::Command;
 
 /// The shown arrangement's clips and tracks have their ids, for commands (a clip just made gets its own on the next
 /// tick); only then, as a settle numbers everything new.
-fn clip_ids(s: &mut State) {
+pub(crate) fn clip_ids(s: &mut State) {
     if clips(&s.session).iter().any(|c| c.id.is_none()) {
         crate::control_ui::settle_ids(s);
     }
@@ -441,9 +441,38 @@ pub enum Cmd {
     MarkerAction(usize, u8),
     ClipMute(usize),
     ClipDelete(usize),
+    /// Edit ▸ Pitch selected audio clips one semitone down / up (7 / 8), Reverse selected audio clips (9) (spec:
+    /// ui/playlist-clip-properties.md §1).
+    PitchSelected(i32),
+    ReverseSelected,
+    /// Alt+7 / Alt+8: the selected audio clips one cent down / up (spec: ui/audio-clip-pitch-reverse.md).
+    PitchSelectedCents(i32),
+    /// The clip menu's pitch and Reverse entries: the clip, and the semitones (0 = Reverse).
+    ClipPitch(usize, i32),
+    ClipReverse(usize),
+    /// The clip menu's Reset pitch.
+    ClipResetPitch(usize),
+    /// A fade, tension or gain handle's menu entry (spec: ui/playlist-fades-gain.md).
+    Handle(usize, crate::clip_handles::HCmd),
+    /// Edit ▸ Automatic crossfades (spec: ui/playlist-fades-gain.md §3).
+    AutoCrossfades,
+    /// The audio clip menu's Chop into ▸ entries, on the clip (spec: ui/playlist-chop.md §1).
+    Chop(usize, crate::clip_chop::Unit),
+    /// Edit ▸ Merge pattern clips (false) / Merge similar pattern clips (true); the track menu's Merge pattern clips
+    /// (spec: ui/playlist-merge-tracks.md §1, §2).
+    MergeClips(bool),
+    MergeTrack(u16),
+    /// Tools ▸ Clone selected playlist track(s); the track menu's Clone... (spec: ui/playlist-merge-tracks.md §3).
+    CloneTracks,
+    CloneTrack(u16),
+    /// The ▸ menu's Collapse all grouped tracks (true) / Expand all grouped tracks (spec: ui/playlist-merge-tracks.md
+    /// §4).
+    CollapseAll(bool),
     ClipUnique(usize),
     /// An audio clip as heard (trims, fades, gain, the channel's settings) rendered to a new sample, which it then plays.
     ClipUniqueSample(usize),
+    /// Audio clip ▸ Automate ▸ Volume (false) / Panning (true): an automation clip over it (`crate::auto_targets`).
+    ClipAutomate(usize, bool),
     ClipEditSource(usize),
     ClipSelectSimilar(usize),
     ClipRename(usize),
@@ -730,12 +759,17 @@ pub enum EditTarget {
     MixerInsert(u16),
     /// The mixer track menu's Create group...: the track's name, then the group's separators (`mixer::create_group`).
     MixerGroup(u16),
+    /// The track routing menu's Create submix...: the name of its sources and, with " master", of the track
+    /// (`mixer::name_submix`).
+    MixerSubmix(u16),
     /// TOOLS > Chord progression tool...: the progression written into the piano roll (`chord_tool::write`).
     Chords,
     /// The current arrangement's name (§12).
     ArrangementName,
     /// The value box of "Enter value..." and whether it reads normalized values (spec: ui/type-in-value.md).
     TypeIn(crate::typein::Target, bool),
+    /// A clip handle's Type in value... (spec: ui/playlist-fades-gain.md §2).
+    Handle(usize, Handle),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -1495,7 +1529,8 @@ pub fn paste(s: &mut State) {
     s.session.dirty = true;
 }
 
-/// Ctrl+Insert: insert the time selection's length of empty space at its start (all tracks); without a time
+/// Ctrl+Insert, and Ctrl+Alt+Insert (Slice and insert space, spec: ui/playlist-chop.md §2): insert the time
+/// selection's length of empty space at its start (all tracks), slicing the clips that cross it; without a time
 /// selection, one bar at the song position (§5, OS).
 pub fn insert_space(s: &mut State) -> (u32, u32) {
     let (r0, r1) = s.playlist.range.filter(|r| r.1 > r.0).unwrap_or_else(|| (s.session.song_pos, s.session.song_pos + bar(&s.session)));
@@ -1802,6 +1837,8 @@ pub fn make_unique_sample(s: &mut State, i: usize) -> String {
                 cl.set_fade_out(None);
                 cl.set_fade_in_tension(0.0);
                 cl.set_fade_out_tension(0.0);
+                // Its pitch, pan and reverse are in the new sample too.
+                cl.props = Default::default();
                 let mut c = crate::control::command::ClipIn::of(&cl, p);
                 (c.pattern, c.channel) = (None, Some(id));
                 c
@@ -1835,6 +1872,12 @@ pub fn track_after_used(s: &State) -> u16 {
 /// with the filter on it, as the original's rack shows after every Create automation clip (spec: ui/channel-rack.md
 /// §19, measured 2026-11-02).
 pub fn create_automation(s: &mut State, tgt: u32, name: &str, value: f64) -> u16 {
+    create_automation_over(s, tgt, name, value, None)
+}
+
+/// `create_automation` with the clip from tick `a` to `b`, on the first free track from `track` on, when `over` gives
+/// them (Audio clip ▸ Automate, spec: ui/automation-targets.md §1).
+pub fn create_automation_over(s: &mut State, tgt: u32, name: &str, value: f64, over: Option<(u32, u32, u16)>) -> u16 {
     // One undo step, "Create automation clip": the channel, its group and the filter, the clip and the control's start
     // value while "Initialize controls automatically" is on (spec: ui/settings-choices.md "Advanced: Initialize
     // controls automatically").
@@ -1844,8 +1887,9 @@ pub fn create_automation(s: &mut State, tgt: u32, name: &str, value: f64) -> u16
     crate::follow::keep_rack_view(s);
     let name = unique_channel_name(&s.session, name);
     let index = s.session.project.channels.iter().map(|c| c.index + 1).max().unwrap_or(0);
-    let (a, b) = match s.playlist.range {
-        Some((r0, r1)) if r1 > r0 => (r0, r1),
+    let (a, b) = match (over, s.playlist.range) {
+        (Some((a, b, _)), _) => (a, b),
+        (None, Some((r0, r1))) if r1 > r0 => (r0, r1),
         _ => automation_span(s),
     };
     let beats = f64::from(b - a) / f64::from(ppq(&s.session));
@@ -1853,7 +1897,7 @@ pub fn create_automation(s: &mut State, tgt: u32, name: &str, value: f64) -> u16
     // Spec: ui/settings-choices.md "Light mode and clip note colours (2026-10-16)" (`clip_colors`).
     let color = crate::control::command::color_text(Some(s.session.clip_colors.new_channel(index)));
     let first = vec![Command::AddChannel { name: Some(name), plugin: None, sample: None, track: None, kind: Some("automation".into()), color, target: Some(tgt), points, children: Vec::new(), state: None }];
-    let track = free_track(s, track_after_used(s), a, b);
+    let track = free_track(s, over.map_or_else(|| track_after_used(s), |o| o.2), a, b);
     let made = crate::control_ui::command_then(s, crate::history::CREATE_AUTOMATION, first, |s, r| {
         let id = r.first().and_then(|v| v["channel"].as_u64()).map(|id| id as u32);
         let Some(row) = s.session.project.channels.iter().position(|c| Some(c.id.0) == id) else { return Vec::new() };
@@ -2008,6 +2052,23 @@ pub fn add_audio_clip_as(s: &mut State, path: &str, track: u16, tick: u32, name:
     clips(&s.session).iter().position(|c| c.id.0 == clip)
 }
 
+/// `add_audio_clip` for several (file, track) pairs at `tick`, as one undo step; files that are not audio are left out.
+/// The clips placed, as arrangement indices.
+pub fn add_audio_clips(s: &mut State, files: &[(&str, u16)], tick: u32) -> Vec<usize> {
+    let mut cmds = Vec::new();
+    for &(path, track) in files {
+        if s.session.samples.wave(&s.session.settings, path).is_some() {
+            cmds.push(Command::AddAudioClip { path: path.to_string(), track: track + 1, position: tick, mixer: None });
+        }
+    }
+    if cmds.is_empty() {
+        return Vec::new();
+    }
+    let Ok(r) = crate::control_ui::command(s, "Arranger edit", None, cmds) else { return Vec::new() };
+    let ids: Vec<u32> = r.iter().filter_map(|v| v["clip"].as_u64()).map(|c| c as u32).collect();
+    clips(&s.session).iter().enumerate().filter(|(_, c)| ids.contains(&c.id.0)).map(|(i, _)| i).collect()
+}
+
 /// `add_audio_clip_as` with no undo step of its own (the caller took one), its channel on mixer track `mixer` (`None`:
 /// the track after the highest any channel uses).
 pub fn add_audio_clip_in(s: &mut State, path: &str, track: u16, tick: u32, mixer: Option<u16>) -> Option<usize> {
@@ -2081,7 +2142,19 @@ pub fn options_menu(s: &State, x: f32, y: f32) -> Popup {
                 PItem::new("Unmute", Cmd::Mute(false)).key("Shift+Alt+M"),
                 PItem::sep(),
                 PItem::new("Insert space", Cmd::InsertSpace).key("Ctrl+Ins"),
+                // FL's two entries; Lemon Studio's Insert space already slices, so both do the same (what FL's plain
+                // Insert space does with a crossing clip is not measured: ui/playlist-chop.md §3).
+                PItem::new("Slice and insert space", Cmd::InsertSpace).key("Ctrl+Alt+Ins"),
                 PItem::new("Delete space", Cmd::DeleteSpace).key("Ctrl+Del"),
+                PItem::new("Merge pattern clips", Cmd::MergeClips(false)).key("Ctrl+G"),
+                PItem::new("Merge similar pattern clips", Cmd::MergeClips(true)).key("Shift+Ctrl+G"),
+                PItem::not_yet("Merge automation clips").key("Ctrl+Alt+G"),
+                PItem::sep(),
+                PItem::new("Pitch selected audio clips one semitone down", Cmd::PitchSelected(-1)).key("7"),
+                PItem::new("Pitch selected audio clips one semitone up", Cmd::PitchSelected(1)).key("8"),
+                PItem::new("Reverse selected audio clips", Cmd::ReverseSelected).key("9"),
+                PItem::sep(),
+                PItem::new("Automatic crossfades", Cmd::AutoCrossfades).mark(Mark::Check(s.session.project.auto_crossfades.unwrap_or(false))),
             ],
         ),
         PItem::sub(
@@ -2090,6 +2163,7 @@ pub fn options_menu(s: &State, x: f32, y: f32) -> Popup {
                 PItem::new("Consolidate arranger selection", Cmd::Consolidate).key("Ctrl+Alt+C"),
                 PItem::new("Export all arranger tracks", Cmd::ExportTracks),
                 PItem::new("Quick quantize start times", Cmd::QuantizeStarts),
+                PItem::new("Clone selected playlist track(s)", Cmd::CloneTracks).key("Shift+Ctrl+B"),
             ],
         ),
         PItem::sub("Tool", tools),
@@ -2123,6 +2197,8 @@ pub fn options_menu(s: &State, x: f32, y: f32) -> Popup {
         PItem::sub("Quantize song jumps", jump_items(s)),
         PItem::sep(),
         PItem::new("Reset empty tracks", Cmd::ResetEmptyTracks),
+        PItem::new("Collapse all grouped tracks", Cmd::CollapseAll(true)),
+        PItem::new("Expand all grouped tracks", Cmd::CollapseAll(false)),
         PItem::sep(),
         PItem::new("Prepare for performance mode", Cmd::PerfPrepare),
         PItem::new("Performance mode", Cmd::PerfToggle).key("Ctrl+P").mark(Mark::Check(crate::perform_ui::on(s))),
@@ -2354,11 +2430,13 @@ pub fn track_menu(s: &State, t: u16, x: f32, y: f32) -> Popup {
         PItem::new("Group with above track", Cmd::TrackGroup(t)).mark(Mark::Check(track_info(&s.session, t).is_some_and(|x| x.grouped))),
         PItem::new("Collapse group", Cmd::GroupCollapse(t))
             .mark(Mark::Check(group_track(&s.session, t).or(Some(t)).and_then(|g| track_info(&s.session, g)).is_some_and(|x| x.collapsed))),
+        PItem::new("Merge pattern clips", Cmd::MergeTrack(t)),
         PItem::sep(),
         PItem::new("Insert one", Cmd::TrackInsert(t)),
         PItem::new("Delete one", Cmd::TrackDelete(t)),
         PItem::new("Move up", Cmd::TrackUp(t)),
         PItem::new("Move down", Cmd::TrackDown(t)),
+        PItem::new("Clone...", Cmd::CloneTrack(t)),
         PItem::sep(),
         PItem::sub("Performance settings", perf_items(&s.session, t)),
     ];
@@ -2608,6 +2686,18 @@ pub fn press_grid(app: &mut App, grid: Rect, right: bool) {
         return app.invalidate();
     }
 
+    // Audio clip handles: Alt+click resets one, a right click opens its menu (spec: ui/playlist-fades-gain.md §1, §2).
+    if let Some((ci, h)) = hit.and_then(|ci| handle_at(s, &g, ci, x, y).map(|h| (ci, h))) {
+        if right {
+            s.playlist.popup = Some(crate::clip_handles::menu(s, ci, h, x, y));
+            return;
+        }
+        if alt {
+            crate::clip_handles::reset(s, ci, h);
+            app.invalidate();
+            return;
+        }
+    }
     // Audio clip handles: fades, fade tensions, gain (§9a).
     if let (Some(ci), false) = (hit, right) {
         if let Some(h) = handle_at(s, &g, ci, x, y) {
@@ -2640,7 +2730,15 @@ pub fn press_grid(app: &mut App, grid: Rect, right: bool) {
         // "(disabled)"), the second click is a plain one.
         if !right && matches!(tool, PlTool::Draw | PlTool::Paint | PlTool::Select) {
             let audio = audio_clip_row(&s.session, &c);
-            if audio.is_some() || matches!(c.source, ClipSource::Pattern(_)) {
+            // An automation clip opens its settings, unless the press is on one of its points (spec:
+            // ui/automation-targets.md §2).
+            let auto = match c.source {
+                ClipSource::Channel(ch) if s.session.project.automation(ch).is_some() && point_near(&s.session, &g, ci, x, y).is_none() => {
+                    s.session.project.channels.iter().position(|k| k.index == ch)
+                }
+                _ => None,
+            };
+            if audio.is_some() || auto.is_some() || matches!(c.source, ClipSource::Pattern(_)) {
                 let now = crate::anim::now();
                 let double = s.playlist.last_clip.is_some_and(|(i, t)| i == ci && now.duration_since(t).as_millis() < 450);
                 s.playlist.last_clip = (!double).then_some((ci, now));
@@ -2654,6 +2752,11 @@ pub fn press_grid(app: &mut App, grid: Rect, right: bool) {
                             s.session.pending_open = Some(row);
                             app.focus_channel(row);
                         }
+                    } else if let Some(row) = auto {
+                        // Not a hosted plugin: its window is the channel window, opened now.
+                        s.rack.select_only(row);
+                        app.focus_channel(row);
+                        app.open_channel_window(row);
                     } else {
                         run(app, Cmd::ClipEditSource(ci));
                     }
@@ -3621,11 +3724,13 @@ pub fn start_edit(s: &mut State, target: EditTarget, at: (f32, f32)) {
         EditTarget::SlotName(t, k) => crate::edit::mixer::slot_name(&s.session, t, k).unwrap_or_default(),
         EditTarget::MemberName(t, k, id) => crate::edit::container::member(&s.session, t, k, id).map(|m| m.shown().to_string()).unwrap_or_default(),
         EditTarget::MixerInsert(_) => "2".into(),
-        EditTarget::MixerGroup(_) => String::new(),
+        EditTarget::MixerGroup(_) | EditTarget::MixerSubmix(_) => String::new(),
         EditTarget::Chords => crate::chord_tool::last(),
         EditTarget::TypeIn(t, norm) => crate::typein_ui::text(s, t, norm),
+        EditTarget::Handle(i, h) => clips(&s.session).get(i).map(|c| crate::clip_handles::text(c, h)).unwrap_or_default(),
     };
-    s.playlist.edit = Some(TextEdit { target, text, at, sel: false });
+    let sel = matches!(target, EditTarget::Handle(..));
+    s.playlist.edit = Some(TextEdit { target, text, at, sel });
 }
 
 /// Enter in the text box.
@@ -3646,6 +3751,11 @@ pub fn commit_edit(s: &mut State) {
             }
             return;
         }
+    }
+    // Create submix...'s names join its routing step (spec: ui/mixer-selection.md §1.1): no playlist step first.
+    if let EditTarget::MixerSubmix(n) = e.target {
+        crate::mixer::name_submix(s, n, &e.text);
+        return;
     }
     snapshot(&mut s.session);
     let text = e.text.trim().to_string();
@@ -3691,6 +3801,7 @@ pub fn commit_edit(s: &mut State) {
             let base = if text.is_empty() { "Marker".to_string() } else { text };
             add_markers(s, vec![TimeMarker::new(a, &format!("{base} -  start")), TimeMarker::new(b, &format!("{base} -  end"))]);
         }
+        EditTarget::Handle(i, h) => crate::clip_handles::commit(s, i, h, &text),
         EditTarget::PointValue(ch, i) => {
             if let Some(v) = parse_value(&s.session, ch, &text) {
                 let beat = s.session.project.automation(ch).and_then(|a| a.points.get(i)).map_or(0.0, |p| p.beat);
@@ -3727,6 +3838,8 @@ pub fn commit_edit(s: &mut State) {
             crate::history::settle(&mut s.session);
             crate::mixer::create_group(s, n, &text);
         }
+        // Above, before the playlist step.
+        EditTarget::MixerSubmix(_) => {}
         EditTarget::Chords => s.message = Some(crate::chord_tool::write(s, &text)),
         // A pattern number the project holds no pattern for gets one, named.
         EditTarget::PatternName(n) => {
@@ -3755,6 +3868,13 @@ pub fn run(app: &mut App, cmd: Cmd) -> Option<String> {
     // Commands that need the whole app.
     match cmd {
         Cmd::Browser(b) => return app.browser_cmd(b),
+        // A handle's Type in value...: the box where its menu was (spec: ui/playlist-fades-gain.md §2).
+        Cmd::Handle(i, crate::clip_handles::HCmd::TypeIn(h)) => {
+            let at = was.as_ref().map_or(app.mouse, |p| (p.x, p.y));
+            start_edit(&mut app.state, EditTarget::Handle(i, h), at);
+            app.invalidate();
+            return None;
+        }
         Cmd::Plugin(c) => return crate::plugin_menu::run(app, c),
         Cmd::Project(c) => return crate::project_picker::run(app, c),
         Cmd::Rack(c) => return crate::rack::run(app, c),
@@ -3870,6 +3990,11 @@ pub fn run(app: &mut App, cmd: Cmd) -> Option<String> {
             return None;
         }
         Cmd::Preset(c) => return crate::presets_ui::run(app, c),
+        Cmd::Piano(c @ (crate::piano_tools::NCmd::ScaleMenu | crate::piano_tools::NCmd::ScaleRoot(_))) => {
+            crate::piano_tools::scale_menu(app, c, was.as_ref());
+            app.invalidate();
+            return None;
+        }
         Cmd::Piano(c) => {
             let m = crate::piano_tools::run(app, c);
             app.invalidate();
@@ -4307,11 +4432,68 @@ pub fn run(app: &mut App, cmd: Cmd) -> Option<String> {
             arr_edit(s, ARRANGER_EDIT, |s| delete(s, vec![i]));
             None
         }
+        Cmd::PitchSelected(d) => {
+            let idx = crate::clip_props::selected_audio(s);
+            crate::clip_props::pitch(s, &idx, d);
+            None
+        }
+        Cmd::ReverseSelected => {
+            let idx = crate::clip_props::selected_audio(s);
+            crate::clip_props::reverse(s, &idx);
+            None
+        }
+        Cmd::ClipPitch(i, d) => {
+            let idx = crate::clip_props::menu_targets(s, i);
+            crate::clip_props::pitch(s, &idx, d);
+            None
+        }
+        Cmd::ClipReverse(i) => {
+            let idx = crate::clip_props::menu_targets(s, i);
+            crate::clip_props::reverse(s, &idx);
+            None
+        }
+        Cmd::PitchSelectedCents(d) => {
+            let idx = crate::clip_props::selected_audio(s);
+            crate::clip_props::pitch_cents(s, &idx, d);
+            None
+        }
+        Cmd::ClipResetPitch(i) => {
+            let idx = crate::clip_props::menu_targets(s, i);
+            crate::clip_props::reset_pitch(s, &idx);
+            None
+        }
+        Cmd::Handle(i, c) => crate::clip_handles::run(s, i, c),
+        Cmd::AutoCrossfades => {
+            let on = !s.session.project.auto_crossfades.unwrap_or(false);
+            match crate::control_ui::command(s, "Automatic crossfades", None, vec![Command::SetAutoCrossfades { on }]) {
+                Ok(_) => Some(format!("Automatic crossfades: {}", if on { "on" } else { "off" })),
+                Err(e) => Some(e),
+            }
+        }
+        Cmd::Chop(i, unit) => {
+            let idx = crate::clip_chop::targets(s, i);
+            let seed = s.session.song_pos as u64 ^ 0x9e37_79b9;
+            crate::clip_chop::chop(s, &idx, unit, seed);
+            None
+        }
+
+        Cmd::MergeClips(everywhere) => crate::playlist_merge::merge_selected(s, everywhere),
+        Cmd::MergeTrack(t) => crate::playlist_merge::merge_track(s, t),
+        Cmd::CloneTracks => {
+            let tracks = crate::playlist_merge::selected_tracks(s);
+            crate::playlist_merge::clone_tracks(s, &tracks)
+        }
+        Cmd::CloneTrack(t) => crate::playlist_merge::clone_tracks(s, &[t]),
+        Cmd::CollapseAll(on) => {
+            crate::playlist_merge::collapse_all(s, on);
+            None
+        }
         Cmd::ClipUnique(i) if clips(&s.session).get(i).is_some_and(|c| source_kind(&s.session, c.source) == PickKind::Audio) => make_unique_audio(s, i),
         Cmd::ClipUnique(i) => {
             make_unique(s, &[i]).first().map(|n| format!("Made unique: pattern {n}"))
         }
         Cmd::ClipUniqueSample(i) => Some(make_unique_sample(s, i)),
+        Cmd::ClipAutomate(i, pan) => crate::auto_targets::automate_clip(s, i, pan),
         Cmd::ClipEditSource(i) => {
             if let Some(ClipSource::Pattern(n)) = clips(&s.session).get(i).map(|c| c.source) {
                 s.set_pattern(n);
@@ -4678,23 +4860,36 @@ pub enum Render {
     /// Consolidate: the clips `used` (arranger indices) over `a..b` render to `file` (claimed empty beforehand,
     /// `claim_consolidated`); they are muted and a clip of it goes on `track` at `a`.
     Consolidate { a: u32, b: u32, used: Vec<usize>, track: u16, file: PathBuf },
-    /// Export all playlist tracks: `todo` tracks are still to render, one at a time, from `audible` clips, each file
-    /// `end` ticks long, into `dir`.
-    Tracks { todo: Vec<u16>, audible: Vec<Clip>, end: u32, dir: PathBuf, written: usize },
+    /// Export all playlist tracks (and FILE ▸ Export all playlist track groups, `crate::group_export`): `todo` files
+    /// are still to render, one at a time, from `audible` clips, into `dir`.
+    Tracks { todo: Vec<Part>, audible: Vec<Clip>, dir: PathBuf, written: usize },
+    /// Disk recording ▸ Render armed tracks: the files go on the playlist at `at` (`crate::disk_rec_menu::place`).
+    Armed { at: u32 },
+}
+
+/// One file of a track export: the clips of `tracks`, ticks `0..end` (and what rings on past it with `ring`),
+/// written as `name`.wav.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Part {
+    pub tracks: Vec<u16>,
+    pub name: String,
+    pub end: u32,
+    pub ring: bool,
 }
 
 /// A render's job: one 32-bit float WAV, `name` in `dir`, ticks `0..ticks` exactly (the span fixes the length, so
-/// the files of a track export line up), insert and master effects as the engine plays them.
-fn render_job(s: &State, dir: &Path, name: &str, ticks: u32) -> crate::export::Job {
+/// the files of a track export line up), or with `ring` on until the tail is quiet; insert and master effects as the
+/// engine plays them.
+pub(crate) fn render_job(s: &State, dir: &Path, name: &str, ticks: u32, ring: bool) -> crate::export::Job {
     let mut j = crate::pattern_render_ui::job(s, dir, name);
-    j.options.tail = crate::export::Tail::Cut;
+    j.options.tail = if ring { crate::export::Tail::Ring } else { crate::export::Tail::Cut };
     j.options.master_fx = true;
     j.span = Some((0, u64::from(ticks.max(1))));
     j.tempo = (s.session.project.tick_tempo(s.tempo()), f64::from(ticks) / f64::from(s.session.project.ppq.max(1)));
     j
 }
 
-fn render_dir(s: &State) -> PathBuf {
+pub(crate) fn render_dir(s: &State) -> PathBuf {
     s.session.path.as_ref().and_then(|p| p.parent()).map(|d| d.join("Rendered")).unwrap_or_else(|| std::env::temp_dir().join("Lemon Studio").join("Rendered"))
 }
 
@@ -4709,31 +4904,48 @@ pub fn export_tracks(app: &mut App) -> String {
     let s = &app.state;
     let audible: Vec<Clip> = clips(&s.session).iter().filter(|c| !c.muted && track_on(&s.session, c.track)).copied().collect();
     let Some(end) = audible.iter().map(|c| c.end()).max() else { return "Export tracks: the arranger has no clips to play".into() };
-    let mut todo: Vec<u16> = audible.iter().map(|c| c.track).collect();
-    todo.sort_unstable();
-    todo.dedup();
-    todo.reverse(); // popped from the end: the first track first
+    let mut tracks: Vec<u16> = audible.iter().map(|c| c.track).collect();
+    tracks.sort_unstable();
+    tracks.dedup();
+    let todo = tracks
+        .into_iter()
+        .map(|t| {
+            let name = file_safe(&track_name(&s.session, t));
+            Part { tracks: vec![t], name: format!("{:02} {name}", t + 1), end, ring: false }
+        })
+        .collect();
     let stem = s.session.path.as_ref().and_then(|p| p.file_stem()).map_or_else(|| "Untitled".to_string(), |n| n.to_string_lossy().into_owned());
     let dir = render_dir(s).join(format!("{stem} tracks"));
     if let Err(e) = std::fs::create_dir_all(&dir) {
         return format!("Export tracks: {e}");
     }
-    app.playlist_render = Some(Render::Tracks { todo, audible, end, dir, written: 0 });
+    start_parts(app, todo, audible, dir)
+}
+
+/// `name` with the characters a file name can't hold as "_".
+pub fn file_safe(name: &str) -> String {
+    name.chars().map(|c| if r#"<>:"/\|?*"#.contains(c) { '_' } else { c }).collect()
+}
+
+/// Starts a track export of `todo` (in order) from the `audible` clips into `dir`.
+pub fn start_parts(app: &mut App, mut todo: Vec<Part>, audible: Vec<Clip>, dir: PathBuf) -> String {
+    todo.reverse(); // popped from the end: the first part first
+    app.playlist_render = Some(Render::Tracks { todo, audible, dir, written: 0 });
     next_track(app)
 }
 
 /// Starts the next track of an Export all playlist tracks, or ends it.
 fn next_track(app: &mut App) -> String {
-    let Some(Render::Tracks { todo, audible, end, dir, written }) = &mut app.playlist_render else { return String::new() };
-    let Some(t) = todo.pop() else {
+    let Some(Render::Tracks { todo, audible, dir, written }) = &mut app.playlist_render else { return String::new() };
+    let Some(part) = todo.pop() else {
         let m = format!("Exported {written} track{} to {}", if *written == 1 { "" } else { "s" }, dir.display());
         app.playlist_render = None;
         return m;
     };
-    let (end, dir, mine): (u32, PathBuf, Vec<Clip>) = (*end, dir.clone(), audible.iter().filter(|c| c.track == t).copied().collect());
+    let (dir, mine): (PathBuf, Vec<Clip>) = (dir.clone(), audible.iter().filter(|c| part.tracks.contains(&c.track)).copied().collect());
     let s = &app.state;
-    let name: String = track_name(&s.session, t).chars().map(|c| if r#"<>:"/\|?*"#.contains(c) { '_' } else { c }).collect();
-    let job = render_job(s, &dir, &format!("{:02} {name}", t + 1), end);
+    let t = part.tracks[0];
+    let job = render_job(s, &dir, &part.name, part.end, part.ring);
     let mut p = crate::rack::play_project(s);
     if let Some(arr) = p.arrangement_mut() {
         arr.clips = mine;
@@ -4801,7 +5013,7 @@ pub fn consolidate(app: &mut App) -> String {
         Err(e) => return format!("Consolidate: {e}"),
     };
     let stem = file.file_stem().map_or_else(String::new, |n| n.to_string_lossy().into_owned());
-    let job = render_job(s, &dir, &stem, b - a);
+    let job = render_job(s, &dir, &stem, b - a, false);
     let track = free_track(s, track_after_used(s), a, b);
     app.playlist_render = Some(Render::Consolidate { a, b, used: use_idx, track, file });
     app.start_export_of(job, p, true);
@@ -4878,6 +5090,8 @@ impl App {
                 format!("Consolidate: {e}")
             }
             (Render::Tracks { .. }, Err(e)) => format!("Export tracks: {e}"),
+            (Render::Armed { .. }, Err(e)) => format!("Render armed tracks: {e}"),
+            (Render::Armed { at }, Ok((_, files))) => crate::disk_rec_menu::place(&mut self.state, at, &files),
             (Render::Consolidate { a, b, used, track, file }, Ok((_, files))) => match files.first() {
                 Some(f) => consolidate_place(&mut self.state, a, b, &used, track, f),
                 None => {
@@ -4885,8 +5099,8 @@ impl App {
                     "Consolidate: no file was written".into()
                 }
             },
-            (Render::Tracks { todo, audible, end, dir, written }, Ok(_)) => {
-                self.playlist_render = Some(Render::Tracks { todo, audible, end, dir, written: written + 1 });
+            (Render::Tracks { todo, audible, dir, written }, Ok(_)) => {
+                self.playlist_render = Some(Render::Tracks { todo, audible, dir, written: written + 1 });
                 next_track(self)
             }
         };
@@ -4943,6 +5157,8 @@ pub fn key(app: &mut App, key: &crate::keys::Key, ctrl: bool, alt: bool) -> bool
         Key::Character(c) if ctrl && c.eq_ignore_ascii_case("c") => Cmd::Copy,
         Key::Character(c) if ctrl && c.eq_ignore_ascii_case("x") => Cmd::Cut,
         Key::Character(c) if ctrl && c.eq_ignore_ascii_case("v") => Cmd::Paste,
+        Key::Character(c) if ctrl && shift && !alt && c.eq_ignore_ascii_case("b") => Cmd::CloneTracks,
+        Key::Character(c) if ctrl && !alt && c.eq_ignore_ascii_case("g") => Cmd::MergeClips(shift),
         Key::Character(c) if ctrl && c.eq_ignore_ascii_case("b") => Cmd::Duplicate,
         Key::Character(c) if ctrl && c.eq_ignore_ascii_case("z") => Cmd::Undo,
         Key::Character(c) if alt && !ctrl && c.eq_ignore_ascii_case("m") => Cmd::Mute(!shift),
@@ -4955,6 +5171,19 @@ pub fn key(app: &mut App, key: &crate::keys::Key, ctrl: bool, alt: bool) -> bool
         Key::Character(c) if shift && !ctrl && !alt && c.eq_ignore_ascii_case("g") => Cmd::GroupClips,
         Key::Character(c) if alt && !ctrl && (c.eq_ignore_ascii_case("g") || c.eq_ignore_ascii_case("u")) => Cmd::UngroupClips,
         Key::Named(NamedKey::End) if !ctrl && !alt => Cmd::ZoomSelection,
+        // 7 / 8 pitch the selected audio clips, 9 reverses them, while the typing keyboard is off (spec:
+        // ui/playlist-clip-properties.md §1).
+        // By the key's place (the digit row), whatever the layout types there. Alt+7 / Alt+8 move by a cent.
+        Key::Character(_) if !ctrl && !shift && !app.typing_on() && [7, 8, 9].iter().any(|&d| app.digit_key(key, d)) => {
+            match ([7, 8].into_iter().find(|&d| app.digit_key(key, d)), alt) {
+                (Some(7), false) => Cmd::PitchSelected(-1),
+                (Some(8), false) => Cmd::PitchSelected(1),
+                (Some(7), true) => Cmd::PitchSelectedCents(-1),
+                (Some(_), true) => Cmd::PitchSelectedCents(1),
+                (_, false) => Cmd::ReverseSelected,
+                (None, true) => return false,
+            }
+        }
         Key::Named(NamedKey::Tab) if shift && !ctrl && !alt => Cmd::CycleSnap,
         // The global snap on / off (spec: ui/global-snap.md §1).
         Key::Named(NamedKey::Backspace) if !ctrl && !alt => {
@@ -4968,6 +5197,7 @@ pub fn key(app: &mut App, key: &crate::keys::Key, ctrl: bool, alt: bool) -> bool
             Cmd::Tool(PlTool::from_letter(c).expect("checked"))
         }
         Key::Named(NamedKey::Delete) if ctrl => Cmd::DeleteSpace,
+        // Ctrl+Alt+Ins (Slice and insert space) is Insert space here: it already slices (spec: ui/playlist-chop.md §2).
         Key::Named(NamedKey::Insert) if ctrl => Cmd::InsertSpace,
         Key::Named(NamedKey::Delete) => Cmd::Delete,
         Key::Named(NamedKey::PageUp) => Cmd::ZoomIn,
@@ -5313,6 +5543,9 @@ pub fn clip_menu(s: &crate::session::Session, i: usize, x: f32, y: f32) -> Popup
         PickKind::Audio => {
             items.push(PItem::new("Make unique", Cmd::ClipUnique(i)));
             items.push(PItem::new("Make unique as sample", Cmd::ClipUniqueSample(i)));
+            items.extend(crate::clip_props::menu_items(&c, i));
+            items.extend(crate::clip_chop::menu_items(i));
+            items.push(crate::auto_targets::automate_item(i));
         }
         PickKind::Automation => {}
     }
