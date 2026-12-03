@@ -12,6 +12,7 @@
   <a href="https://github.com/ItsAlphaNeon/Lemon-Studio/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/ItsAlphaNeon/Lemon-Studio/ci.yml?branch=main&style=flat-square&label=CI"></a>
   <a href="LICENSE"><img alt="License: GPL-3.0-or-later" src="https://img.shields.io/badge/license-GPL--3.0--or--later-blue?style=flat-square"></a>
   <img alt="Status: pre-alpha" src="https://img.shields.io/badge/status-pre--alpha-ffe066?style=flat-square">
+  <a href="https://getlemonstudio.app/download/"><img alt="Newest nightly" src="https://img.shields.io/github/v/release/ItsAlphaNeon/Lemon-Studio?include_prereleases&filter=nightly-*&style=flat-square&label=nightly&color=262f78"></a>
   <a href="https://discord.gg/yC2uCuGs3M"><img alt="Discord" src="https://img.shields.io/badge/discord-join_the_server-5865f2?style=flat-square&logo=discord&logoColor=white"></a>
 </p>
 
@@ -130,10 +131,19 @@ Every change is built and tested on all three.
 
 ### Download
 
-**No builds have been released yet.** The first ones are coming soon, and they'll be on the
-[download page](https://getlemonstudio.app/download/). They update themselves, but they aren't signed, so your system may
-stop them the first time. The [install guide](https://getlemonstudio.app/wiki/getting-started/install/) says how to open
-them.
+**Nightly builds are out.** There's no alpha yet, so the nightly is the build there is: the newest changes, built every
+night the code moves, and the least tested. Get it from the [download page](https://getlemonstudio.app/download/) or the
+[releases](https://github.com/ItsAlphaNeon/Lemon-Studio/releases):
+
+| System | Install it | Plugins for other DAWs (VST3 and CLAP) |
+|---|---|---|
+| Windows | `LemonStudioNightly.msi` | `Lemon-Studio-Nightly-Plugins-Windows-x64.zip` |
+| Linux | `LemonStudioNightly.AppImage` | `Lemon-Studio-Nightly-Plugins-Linux-x64.zip` |
+| macOS | `LemonStudioNightly.dmg` | `Lemon-Studio-Nightly-Plugins-macOS-arm64.zip` |
+
+A nightly is called Lemon Studio Nightly, with its own icon, so it can sit beside an alpha later. It updates itself to
+newer nightlies. The builds aren't signed yet, so your system may stop them the first time. The
+[install guide](https://getlemonstudio.app/wiki/getting-started/install/) says how to open them.
 
 ### Build from source
 
@@ -170,7 +180,7 @@ Start with the [getting started guide](https://getlemonstudio.app/wiki/getting-s
 | HELP menu that opens the website and wiki | ✅ |
 | Stop plugin crashes from closing Lemon Studio on macOS and Linux (done on Windows) | 🚧 |
 | Decide which gaps found by the recent audit hold up the alpha, such as the arranger's fixed 4-beat bars | ⏳ |
-| Publish the first nightly builds | ⏳ |
+| Publish the first nightly builds | ✅ |
 | Tag `v0.1.0`, the first alpha | ⏳ |
 
 Nightly builds come first. Tagged releases follow once the [alpha checklist](docs/alpha-checklist.md) is done. Every
