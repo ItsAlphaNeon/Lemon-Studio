@@ -640,20 +640,7 @@ impl Plugins {
         self.native_check(&a.desc)?;
         let plugin = a.lib.clone().create(&a.desc.id)?;
         let mut p = plugin.lock().map_err(|_| "plugin busy")?;
-        if let Some(st) = state {
-            if !p.load_state(st) {
-                eprintln!("[plugins] {} did not take its starting state", a.desc.name);
-            }
-        }
-        if self.rate == 0 {
-            self.rate = crate::transport::Transport::device_rate().unwrap_or(48000);
-        }
-        if std::env::var_os("OS_DEBUG").is_some() {
-            eprintln!("[plugins] {} activated at {} Hz", a.desc.name, self.rate);
-        }
-        if !p.activate(self.rate) {
-            return Err(format!("{} could not start", a.desc.name));
-        }
+        self.start(&mut *p, &a.desc.name, state)?;
         // Trimmed audio clips start their note further into the sample (spec: plugins/lemon-sampler.md §7).
         p.use_start_param(SAMPLE_START);
         // A note's own pan and mod X / Y reach the built-in Lemon instruments only (spec: audio/voice-levels.md); audio
@@ -707,17 +694,31 @@ impl Plugins {
         self.native_check(&a.desc)?;
         let plugin = a.lib.clone().create(&a.desc.id)?;
         let mut p = plugin.lock().map_err(|_| "plugin busy")?;
-        if let Some(st) = state {
-            p.load_state(st);
-        }
+        self.start(&mut *p, &a.desc.name, state)?;
+        drop(p);
+        Ok((plugin, a.desc.name))
+    }
+
+    /// Starts a new instance: activated at the device rate, then given its starting `state` (issue #458). Activation
+    /// gives the plugin its sample rate and block size and turns it on (VST 2 `effSetSampleRate`, `effSetBlockSize`,
+    /// `effMainsChanged`; VST 3 `setupProcessing`, `setActive`; CLAP `activate`), and every format takes a state while
+    /// active: a plugin that works its state out at the rate it was given (one divided by it) needs that rate first.
+    fn start(&mut self, p: &mut dyn os_host::Plugin, name: &str, state: Option<&[u8]>) -> Result<(), String> {
         if self.rate == 0 {
             self.rate = crate::transport::Transport::device_rate().unwrap_or(48000);
         }
-        if !p.activate(self.rate) {
-            return Err(format!("{} could not start", a.desc.name));
+        if std::env::var_os("OS_DEBUG").is_some() {
+            eprintln!("[plugins] {name} activated at {} Hz", self.rate);
         }
-        drop(p);
-        Ok((plugin, a.desc.name))
+        if !p.activate(self.rate) {
+            return Err(format!("{name} could not start"));
+        }
+        if let Some(st) = state {
+            if !p.load_state(st) {
+                eprintln!("[plugins] {name} did not take its starting state");
+            }
+        }
+        Ok(())
     }
 
     /// The user just added the instance under `key` (a new channel's plugin, a new effect in a slot): its window opens
@@ -2041,5 +2042,50 @@ mod slot_tests {
         println!("late blocks in 3 s: {any} with the lock taken at any moment, {between} between blocks");
         assert!(any > 0, "the plain lock makes it late (else the test shows nothing)");
         assert_eq!(between, 0);
+    }
+}
+
+#[cfg(test)]
+mod state_order_tests {
+    use super::*;
+    use crate::order_probe::{self, Log};
+    use os_host::{Format, Kind};
+
+    fn probes(format: Format, log: &Log) -> Plugins {
+        let mut pl = Plugins::default();
+        pl.available = vec![order_probe::available("Probe Synth", format, Kind::Instrument, log)];
+        pl.effects = vec![order_probe::available("Probe Fx", format, Kind::Effect, log)];
+        pl.rate = 48000;
+        pl
+    }
+
+    fn take(log: &Log) -> Vec<String> {
+        std::mem::take(&mut *log.lock().unwrap())
+    }
+
+    /// Every way an instance is started from a saved state (a channel's plugin, a mixer slot's, a container's members;
+    /// project open, FLP import, undo and presets all come through these) gives the plugin its sample rate, block size
+    /// and activation before the state, in every format: a plugin that works its state out at the rate it was given
+    /// must not get the state first (issue #458).
+    #[test]
+    fn saved_states_reach_plugins_after_activation() {
+        for format in [Format::Clap, Format::Vst3, Format::Vst2] {
+            let log = Log::default();
+            let mut pl = probes(format, &log);
+            let st = [9u8, 9, 9];
+            pl.create_with(0, 0, Some(&st)).unwrap();
+            assert_eq!(take(&log), ["activate 48000", "state"], "{format:?} channel");
+            assert_eq!(pl.state(0), Some(st.to_vec()), "{format:?}: the channel's instance holds its state");
+            pl.create_effect(2, 1, 0, Some(&st)).unwrap();
+            assert_eq!(take(&log), ["activate 48000", "state"], "{format:?} mixer slot");
+            assert_eq!(pl.state(fx_key(2, 1)), Some(st.to_vec()));
+            pl.instantiate(0, Some(&st)).unwrap();
+            assert_eq!(take(&log), ["activate 48000", "state"], "{format:?} container instrument");
+            pl.instantiate_effect(0, Some(&st)).unwrap();
+            assert_eq!(take(&log), ["activate 48000", "state"], "{format:?} container effect");
+            // Without a state: activation only.
+            pl.create_with(1, 0, None).unwrap();
+            assert_eq!(take(&log), ["activate 48000"]);
+        }
     }
 }
