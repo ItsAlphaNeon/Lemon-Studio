@@ -409,6 +409,74 @@ mod tests {
         assert_eq!(a.state.session.project.mixer[2].slots[1], saved.mixer[2].slots[1]);
     }
 
+    /// A saved project reopened: its third-party plugins (VST 3, CLAP, VST 2) and native plugins get their sample rate,
+    /// block size and activation before the state the file holds, as a plugin that works its state out at that rate
+    /// needs (issue #458: one divided by a rate it had not been given yet). The probe refuses a state before a rate.
+    #[test]
+    fn reopened_projects_activate_plugins_before_their_state() {
+        use os_session::order_probe::{self, Log};
+        use os_host::Kind;
+        let path = std::env::temp_dir().join(format!("openstudio-state-order-{}.flp", std::process::id()));
+        let log = Log::default();
+        let probes = |pl: &mut Plugins| {
+            pl.available = vec![order_probe::available("Probe Synth", Format::Vst3, Kind::Instrument, &log), order_probe::available("Probe Keys", Format::Vst2, Kind::Instrument, &log)];
+            pl.effects = vec![order_probe::available("Probe Fx", Format::Clap, Kind::Effect, &log)];
+        };
+        let mut a = App::new(None);
+        a.state.session.project = crate::locked::Locked::new(crate::projects::test_project());
+        a.state.session.file = None;
+        a.state.session.path = None;
+        probes(&mut a.state.session.plugins);
+        a.state.session.plugins.set_rate(48000);
+        let synth = crate::projects::add_plugin_channel(a.state.session.project.get_mut(), "Probe Synth");
+        let keys = crate::projects::add_plugin_channel(a.state.session.project.get_mut(), "Probe Keys");
+        for (row, index, st) in [(synth, 0, [4u8, 5]), (keys, 1, [6, 7])] {
+            a.state.session.plugins.create(row, index).unwrap();
+            a.state.session.hosted_rows.push(row);
+            assert!(a.state.session.plugins.set_state(row, &st));
+        }
+        a.state.session.project.get_mut().mixer[3].slots[2] = Some(crate::plugins::new_slot("Probe Fx"));
+        a.state.session.plugins.create_effect(3, 2, 0, None).unwrap();
+        assert!(a.state.session.plugins.set_state(fx_key(3, 2), &[8, 9]));
+        a.save_to(path.clone());
+        assert!(a.state.message.as_deref().is_some_and(|m| m.starts_with("Saved")), "{:?}", a.state.message);
+        drop(a);
+        log.lock().unwrap().clear();
+
+        let mut b = App::new(None);
+        probes(&mut b.state.session.plugins);
+        b.state.session.plugins.set_rate(48000);
+        b.open(path.clone());
+        b.sync_wrapped();
+        let _ = std::fs::remove_file(&path);
+        assert!(b.state.session.hosted_rows.contains(&synth) && b.state.session.hosted_rows.contains(&keys), "{:?}", b.state.message);
+        let rate = 48000;
+        let calls = log.lock().unwrap().clone();
+        let one = [format!("activate {rate}"), "state".to_string()];
+        assert_eq!(calls, [&one[..], &one[..], &one[..]].concat(), "each instance: activated, then its state");
+        assert_eq!(b.state.session.plugins.state(synth), Some(vec![4, 5]));
+        assert_eq!(b.state.session.plugins.state(keys), Some(vec![6, 7]));
+        assert_eq!(b.state.session.plugins.state(fx_key(3, 2)), Some(vec![8, 9]));
+
+        // Native plugins named by an opened project: the same order.
+        log.lock().unwrap().clear();
+        let mut c = App::new(None);
+        c.state.session.project = crate::locked::Locked::new(crate::projects::test_project());
+        c.state.session.plugins.available = vec![order_probe::available("Harmor", Format::Native, Kind::Instrument, &log)];
+        c.state.session.plugins.effects = vec![order_probe::available("Fruity Balance", Format::Native, Kind::Effect, &log)];
+        c.state.session.plugins.set_rate(48000);
+        let harmor = crate::projects::add_plugin_channel(c.state.session.project.get_mut(), "Harmor");
+        c.state.session.project.get_mut().channels[harmor].plugin_state = Some(vec![1, 2, 3]);
+        c.state.session.project.get_mut().mixer[2].slots[1] = Some(SlotPlugin { id: os_model::Id::NONE, name: "Fruity Balance".into(), state: vec![5, 6] });
+        c.host_native();
+        assert!(c.state.session.hosted_rows.contains(&harmor));
+        let rate = 48000;
+        let one = [format!("activate {rate}"), "state".to_string()];
+        assert_eq!(*log.lock().unwrap(), [&one[..], &one[..]].concat());
+        assert_eq!(c.state.session.plugins.state(harmor), Some(vec![1, 2, 3]));
+        assert_eq!(c.state.session.plugins.state(fx_key(2, 1)), Some(vec![5, 6]));
+    }
+
     /// An opened project's plugin channels and mixer slots that name installed native plugins are hosted by them,
     /// started from the file's state; a plugin that is not installed is reported and kept; the states of hosted
     /// instances are saved, except for one that did not give the file's state back, whose file bytes are kept
