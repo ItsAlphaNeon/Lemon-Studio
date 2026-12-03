@@ -171,6 +171,11 @@ pub fn render(o: &Opts) -> Result<(), String> {
     let peak = audio.iter().fold(0.0f32, |m, v| m.max(v.abs()));
     eprintln!("RENDERED {:.2} s (song {:.2} s) at {} Hz in {:.1} s, peak {peak:.3}", audio.len() as f64 / 2.0 / rate as f64, len as f64 / rate as f64, o.rate, t1.elapsed().as_secs_f64());
     crate::project_io::reset_hosted(&mut ses);
+    // The instances let go are destroyed now, on this thread, as the window does at exit: left on the retired list
+    // they were destroyed in the process's exit, after Windows had ended their threads, and a plugin that joins a
+    // thread of its own in its destructor (Citrus) aborted the process: a render that had written its file exited 127.
+    drop(ses);
+    crate::plugins::sweep_retired();
     written.map_err(|e| format!("{}: {e}", o.out.display()))
 }
 
@@ -312,6 +317,9 @@ mod tests {
         let file = os_flp::project::create(&p).expect("create");
         std::fs::write(&flp, file.to_bytes().expect("bytes")).unwrap();
         render(&Opts { hosted: Hosted::Builtin, seconds: Some(1.5), ..Opts::new(flp, out.clone()) }).expect("render");
+        // Its Lemon Sampler is destroyed before the render returns, not left for the process's exit (where a plugin
+        // that joins its own thread aborted a finished command-line render).
+        assert_eq!(crate::plugins::retired_count(), 0, "a render destroys the instances it hosted");
 
         let wav = std::fs::read(&out).unwrap();
         let at = wav.windows(4).position(|w| w == b"data").expect("data chunk") + 8;
