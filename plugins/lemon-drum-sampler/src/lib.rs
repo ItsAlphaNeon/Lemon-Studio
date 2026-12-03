@@ -70,10 +70,19 @@ impl Shared {
     /// Rebuilds what the voices play from the saved state, opening the samples it names.
     pub fn rebuild(&self, params: &DrumParams) {
         let st = params.state();
-        let mut n = 0;
-        let kit = dsp::Kit::new(&st, &mut |_, _, stored| {
-            let file = Self::file_for(params, n, stored);
-            n += 1;
+        // The given files are one per layer in state order, empty layers included (only layers with a sample are
+        // opened): a layer's file is found by its pad's first layer plus its own place.
+        let first: Vec<usize> = st
+            .pads()
+            .iter()
+            .scan(0, |n, p| {
+                let at = *n;
+                *n += p.layers.len();
+                Some(at)
+            })
+            .collect();
+        let kit = dsp::Kit::new(&st, &mut |i, j, stored| {
+            let file = Self::file_for(params, first.get(i).map_or(usize::MAX, |f| f + j), stored);
             self.sample(&file)
         });
         if let Ok(mut k) = self.kit.lock() {
@@ -311,6 +320,63 @@ pub(crate) mod tests {
         assert!(l.iter().any(|v| v.abs() > 0.2));
         assert!(sh.load(&params, 2, "Z:\\nowhere.wav").is_err());
         let _ = std::fs::remove_file(p);
+    }
+
+    /// Issue #467: a kit saved and opened again plays on every pad the sample put on it. The host gives a file for
+    /// every layer, the empty pads' layers included, so a layer's file is found by its place among all layers.
+    #[test]
+    fn a_reopened_kit_plays_each_pad_its_own_sample() {
+        let files = [(4usize, wav("reopen-a", 0.2)), (1, wav("reopen-b", 0.5)), (9, wav("reopen-c", 0.8))];
+        let params = DrumParams::default();
+        let sh = Shared::default();
+        for (pad, f) in &files {
+            sh.load(&params, *pad, &f.to_string_lossy()).unwrap();
+        }
+        // Saved, then opened as the host opens a project: every layer's stored path given back resolved.
+        let fl = params.raw_copy();
+        let given: Vec<String> = params::stored_paths(&fl);
+        let blob = params::plugin_state_from_fl(&fl, &given);
+        let json = std::str::from_utf8(&blob[8..]).unwrap();
+        let v: serde_json::Value = serde_json::from_str(json).unwrap();
+        let fields: std::collections::BTreeMap<String, String> = v["fields"]
+            .as_object()
+            .unwrap()
+            .iter()
+            .map(|(k, v)| (k.clone(), v.as_str().unwrap().to_string()))
+            .collect();
+        let reopened = DrumParams::default();
+        reopened.deserialize_fields(&fields);
+        let sh = Shared::default();
+        sh.rebuild(&reopened);
+        let kit = sh.kit.lock().unwrap().clone().unwrap();
+        let st = reopened.state();
+        for (pad, f) in &files {
+            assert_eq!(st.pad(*pad).unwrap().layers[0].path, f.to_string_lossy());
+            let want = sh.sample(&f.to_string_lossy()).unwrap();
+            let got = sh.pad_sample(*pad).unwrap_or_else(|| panic!("pad {pad} has no sample"));
+            assert!(Arc::ptr_eq(&got, &want), "pad {pad} plays another pad's sample");
+        }
+        // And by ear: each pad's key sounds at its own sample's level (pads alike but for their samples).
+        let amps = [0.2f32, 0.5, 0.8];
+        let ratios: Vec<f32> = files
+            .iter()
+            .zip(amps)
+            .map(|((pad, _), amp)| {
+                let mut e = dsp::Engine::new(44100.0);
+                e.set_kit(Some(kit.clone()));
+                e.note_on(st.pad(*pad).unwrap().key as u8, 1.0, None);
+                let (mut l, mut r) = (vec![0.0; 2048], vec![0.0; 2048]);
+                e.render(&mut l, &mut r);
+                l.iter().fold(0.0f32, |m, v| m.max(v.abs())) / amp
+            })
+            .collect();
+        assert!(
+            ratios[0] > 0.0 && ratios.iter().all(|r| (r / ratios[0] - 1.0).abs() < 0.05),
+            "peak / sample level per pad: {ratios:?}"
+        );
+        for (_, f) in &files {
+            let _ = std::fs::remove_file(f);
+        }
     }
 
     /// The host's files for the layers follow their layers through edits.
