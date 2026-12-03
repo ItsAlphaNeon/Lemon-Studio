@@ -255,6 +255,56 @@ fn chunks(b: &[u8]) -> Vec<(&[u8], &[u8])> {
     out
 }
 
+/// The (bank, program) of every preset in font file `path`, sorted, read without the sample data: what a MIDI file's
+/// import needs to choose each channel's preset before any player opens the font.
+pub fn preset_ids(path: &Path) -> Result<Vec<(u16, u16)>, String> {
+    use std::io::{Read, Seek, SeekFrom};
+    let not_sf2 = || "not a SoundFont 2 file".to_string();
+    let mut f = std::fs::File::open(path).map_err(|e| e.to_string())?;
+    let len = f.metadata().map_err(|e| e.to_string())?.len();
+    let mut h = [0u8; 12];
+    f.read_exact(&mut h).map_err(|_| not_sf2())?;
+    if &h[0..4] != b"RIFF" || &h[8..12] != b"sfbk" {
+        return Err(not_sf2());
+    }
+    loop {
+        f.read_exact(&mut h[..8]).map_err(|_| "missing pdta".to_string())?;
+        let size = u64::from(u32_at(&h, 4));
+        if size > len {
+            return Err(not_sf2());
+        }
+        if &h[0..4] == b"LIST" && size >= 4 {
+            f.read_exact(&mut h[8..12]).map_err(|_| not_sf2())?;
+            if &h[8..12] == b"pdta" {
+                let mut body = vec![0u8; (size - 4) as usize];
+                f.read_exact(&mut body).map_err(|_| not_sf2())?;
+                let phdr = chunks(&body).into_iter().find(|(id, _)| *id == b"phdr").map(|(_, b)| b).ok_or("missing phdr")?;
+                if phdr.len() % 38 != 0 || phdr.len() < 38 {
+                    return Err("bad phdr chunk".into());
+                }
+                // The last header is the terminal one (EOP), not a preset.
+                let mut ids: Vec<(u16, u16)> = phdr.chunks_exact(38).rev().skip(1).map(|p| (u16_at(p, 22), u16_at(p, 20))).collect();
+                ids.sort_unstable();
+                return Ok(ids);
+            }
+            f.seek(SeekFrom::Current((size - 4 + (size & 1)) as i64)).map_err(|e| e.to_string())?;
+        } else {
+            f.seek(SeekFrom::Current((size + (size & 1)) as i64)).map_err(|e| e.to_string())?;
+        }
+    }
+}
+
+/// The preset a General MIDI channel plays of presets `ids` (bank, program), asked for (`bank`, `program`): that one;
+/// else for drums (bank 128) the standard kit (128, 0) or the font's first kit; else the program in bank 0, or in the
+/// first melodic bank that has it; else the font's first preset. `None` for a font with no presets.
+pub fn general_midi_preset(ids: &[(u16, u16)], bank: u16, program: u16) -> Option<(u16, u16)> {
+    let has = |b: u16, p: u16| ids.contains(&(b, p)).then_some((b, p));
+    let first = |f: &dyn Fn(&(u16, u16)) -> bool| ids.iter().copied().filter(|x| f(x)).min();
+    has(bank, program)
+        .or_else(|| if bank == 128 { has(128, 0).or_else(|| first(&|x| x.0 == 128)) } else { has(0, program).or_else(|| first(&|x| x.0 < 128 && x.1 == program)) })
+        .or_else(|| ids.iter().copied().min())
+}
+
 impl Font {
     pub fn open(path: &Path) -> Result<Font, String> {
         let b = std::fs::read(path).map_err(|e| e.to_string())?;
@@ -551,5 +601,44 @@ pub(crate) mod tests {
         assert_eq!(v[0].gens[g::VOLENV_ATTACK], -12000);
         assert_eq!(v[0].mods.len(), 10);
         assert_eq!(f.data[1], 1000);
+    }
+
+    /// The presets' ids come from the headers alone, past an odd-sized chunk's pad byte and the sample data.
+    #[test]
+    fn preset_ids_skip_the_samples() {
+        let p = std::env::temp_dir().join(format!("lemon-sf-ids-{}.sf2", std::process::id()));
+        std::fs::write(&p, named_font_bytes(&[0; 9], 44100, (0, 0), &[], 55, "odd", "p")).unwrap();
+        assert_eq!(preset_ids(&p), Ok(vec![(0, 55)]));
+        std::fs::write(&p, b"RIFF   WAVE").unwrap();
+        assert!(preset_ids(&p).is_err());
+        let _ = std::fs::remove_file(&p);
+    }
+
+    /// On real fonts, the header read agrees with the whole parse:
+    /// `OS_SF2="a.sf2;b.sf2" cargo test -p lemon-soundfont preset_ids_match_real_fonts -- --ignored`
+    #[test]
+    #[ignore]
+    fn preset_ids_match_real_fonts() {
+        let files = std::env::var("OS_SF2").expect("OS_SF2: font files, separated by ;");
+        for f in files.split(';').filter(|f| !f.is_empty()) {
+            let p = Path::new(f);
+            let ids = preset_ids(p).unwrap();
+            let all: Vec<(u16, u16)> = Font::open(p).unwrap().presets.iter().map(|x| (x.bank, x.program)).collect();
+            assert_eq!(ids, all, "{f}");
+            println!("{f}: {} presets", ids.len());
+        }
+    }
+
+    #[test]
+    fn general_midi_presets_fall_back_by_kind() {
+        let ids = [(0, 0), (0, 25), (8, 25), (8, 30), (128, 0), (128, 16)];
+        assert_eq!(general_midi_preset(&ids, 8, 25), Some((8, 25)));
+        assert_eq!(general_midi_preset(&ids, 3, 25), Some((0, 25)));
+        assert_eq!(general_midi_preset(&ids, 0, 30), Some((8, 30)));
+        assert_eq!(general_midi_preset(&ids, 0, 40), Some((0, 0)));
+        assert_eq!(general_midi_preset(&ids, 128, 16), Some((128, 16)));
+        assert_eq!(general_midi_preset(&ids, 128, 40), Some((128, 0)));
+        assert_eq!(general_midi_preset(&[(0, 1), (128, 8)], 128, 40), Some((128, 8)));
+        assert_eq!(general_midi_preset(&[], 0, 0), None);
     }
 }

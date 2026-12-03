@@ -134,7 +134,7 @@ pub fn new_instrument(app: &mut crate::app::App, t: u16, index: usize) -> Option
     let s = &mut app.state;
     let sampler = crate::plugin_menu::is_sampler(&d);
     crate::control_ui::settle_ids(s);
-    let first = vec![Command::AddChannel { name: None, plugin: (!sampler).then(|| d.name.clone()), sample: None, track: None, kind: None, color: None, target: None, points: Vec::new(), children: Vec::new() }];
+    let first = vec![Command::AddChannel { name: None, plugin: (!sampler).then(|| d.name.clone()), sample: None, track: None, kind: None, color: None, target: None, points: Vec::new(), children: Vec::new(), state: None }];
     let id_of = |r: &[serde_json::Value]| r.first().and_then(|v| v["channel"].as_u64()).map(|id| id as u32);
     let made = crate::control_ui::command_then(s, TRACK_MODE, first, |s, r| {
         let row = id_of(r).and_then(|id| s.session.project.channels.iter().position(|c| c.id.0 == id));

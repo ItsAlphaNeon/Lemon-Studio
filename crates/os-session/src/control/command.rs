@@ -94,6 +94,10 @@ pub enum Command {
         points: Vec<PointIn>,
         #[serde(default)]
         children: Vec<u32>,
+        /// A built-in plugin's saved state as the project file keeps it (the original's), which its instance starts
+        /// from: a MIDI file import's SoundFont players, each with its font and preset.
+        #[serde(default)]
+        state: Option<Vec<u8>>,
     },
     /// Audio file `path` as a clip at `position` on playlist track `track` (1-based; on an instrument track, the next
     /// free one below), on a new audio clip channel (through `mixer`, a mixer track's id, when given; else the track's
@@ -725,7 +729,11 @@ fn member_at(s: &crate::session::Session, container: u32, member: u32) -> Result
 /// The identity and name of the plugin `plugin` names (its identity, else its name): an effect, or an instrument.
 fn plugin_named(s: &crate::session::Session, plugin: &str, instrument: bool) -> Result<(String, String), Error> {
     let list = if instrument { &s.plugins.available } else { &s.plugins.effects };
-    let a = list.iter().find(|a| a.desc.uid() == plugin).or_else(|| list.iter().find(|a| a.desc.name == plugin)).ok_or_else(|| format!("no {} {plugin}", if instrument { "instrument" } else { "effect" }))?;
+    let a = list
+        .iter()
+        .find(|a| crate::plugins::same_uid(&a.desc.uid(), plugin))
+        .or_else(|| list.iter().find(|a| a.desc.name == plugin))
+        .ok_or_else(|| format!("no {} {plugin}", if instrument { "instrument" } else { "effect" }))?;
     Ok((a.desc.uid(), a.desc.name.clone()))
 }
 
@@ -1253,6 +1261,28 @@ pub enum Region {
 }
 
 impl Taken {
+    /// A copy of a part of the project as it was, which putting back restores whatever was done to it since (not an
+    /// add's or a delete's undo, a parameter's or a plugin state's, which are made from what the command did).
+    fn is_snapshot(&self) -> bool {
+        matches!(
+            self,
+            Taken::Settings(_)
+                | Taken::Channel(_)
+                | Taken::Track(_)
+                | Taken::Pattern(_)
+                | Taken::Lfo(..)
+                | Taken::Arrangement(_)
+                | Taken::Project(_)
+                | Taken::Mutes(_)
+                | Taken::Locks(_)
+                | Taken::Points(..)
+                | Taken::Zips(_)
+                | Taken::Start(..)
+                | Taken::Groups(_)
+                | Taken::TracksOn(_)
+        )
+    }
+
     /// `region` as it is now (`None`: it names nothing).
     pub fn of(s: &crate::session::Session, region: Region) -> Option<Taken> {
         let p = &s.project;
@@ -1848,7 +1878,18 @@ impl Command {
         // `Taken::Links`, not by following the rows again).
         let rows_before = matches!(self, Command::MoveChannel { .. } | Command::DeleteChannel { .. } | Command::CloneChannel { .. })
             .then(|| s.project.channels.iter().map(|c| c.id.0).collect::<Vec<u32>>());
-        let result = self.change(s)?;
+        let result = match self.change(s) {
+            Ok(r) => r,
+            // A command checks what it is given as it goes, so a late check (one of several settings) finds the earlier
+            // ones written. What it took is the region as it was: put back, a command that fails leaves nothing,
+            // whichever check failed.
+            Err(e) => {
+                if taken.is_snapshot() {
+                    let _ = Command::Put(Box::new(taken)).change(s);
+                }
+                return Err(e);
+            }
+        };
         if let Some(before) = rows_before {
             let now: std::collections::HashMap<u32, usize> = s.project.channels.iter().enumerate().map(|(r, c)| (c.id.0, r)).collect();
             let map: Vec<Option<usize>> = before.iter().map(|id| now.get(id).copied()).collect();
@@ -1968,8 +2009,8 @@ impl Command {
                 none
             }
 
-            Command::AddChannel { name, plugin, sample, track, kind: Some(kind), color, target, points, children } => {
-                if plugin.is_some() || (sample.is_some() && kind != "audio_clip") {
+            Command::AddChannel { name, plugin, sample, track, kind: Some(kind), color, target, points, children, state } => {
+                if plugin.is_some() || state.is_some() || (sample.is_some() && kind != "audio_clip") {
                     return Err("a channel of a kind has no plugin, nor a sample unless an audio clip's".into());
                 }
                 let track = track.map(|t| track_number(&s.project, t)).transpose()?;
@@ -2051,11 +2092,16 @@ impl Command {
                 // The views select the new clip (`View::AudioClipAdded`).
                 Ok(serde_json::json!({ "channel": ch, "clip": c.id.0 }))
             }
-            Command::AddChannel { name, plugin, sample, track, .. } => {
+            Command::AddChannel { name, plugin, sample, track, state, .. } => {
                 let track = track.map(|t| track_number(&s.project, t)).transpose()?;
                 let sampler = plugin.as_deref().is_none_or(|p| p == crate::plugins::LEMON_SAMPLER);
                 if !sampler && sample.is_some() {
                     return Err("a sample goes into a sampler channel (no plugin)".into());
+                }
+                // A built-in recreation is kept under the original's id, and its sync hosts it from the stored state.
+                let built_in = plugin.as_deref().is_some_and(|p| crate::osc3::file_name(p) != p);
+                if state.as_ref().is_some_and(|b| b.is_empty() || sampler || !built_in) {
+                    return Err("a saved state goes to a built-in plugin's channel, and is not empty".into());
                 }
                 let midi_out = plugin.as_deref() == Some(crate::lemon_midi_out::LEMON_MIDI_OUT);
                 let row = match &plugin {
@@ -2075,6 +2121,10 @@ impl Command {
                 if let Some(t) = track {
                     ch.mixer_track = t;
                 }
+                let stored = state.is_some();
+                if stored {
+                    ch.plugin_state = state;
+                }
                 if let Some(path) = sample.filter(|p| !p.is_empty()) {
                     crate::edit::rack::auto_name(&s.settings, ch, std::path::Path::new(&path));
                     crate::edit::rack::read_tags(&s.settings, ch, std::path::Path::new(&path));
@@ -2087,7 +2137,7 @@ impl Command {
                 s.touched.views.push(crate::session::View::RackAutosize);
                 s.control.settle(s.project.get_mut());
                 let id = s.project.channels[row].id;
-                if !sampler && !midi_out && !container {
+                if !sampler && !midi_out && !container && !stored {
                     s.control.host.push(super::HostReq::Instrument { channel: id, plugin: plugin.unwrap_or_default() });
                 }
                 Ok(id_result("channel", id))

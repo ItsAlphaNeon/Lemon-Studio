@@ -18,11 +18,19 @@ Each release has:
 
 - `LemonStudio.exe` (a nightly: `LemonStudioNightly.exe`)
 - `LemonStudio.AppImage` (a nightly: `LemonStudioNightly.AppImage`), built on Ubuntu 22.04 by [tools/package/appimage.sh](../tools/package/appimage.sh)
-- `LemonStudio-<version>-macos-aarch64.zip`, holding `Lemon Studio.app` (a nightly: `Lemon Studio Nightly.app`), signed
-  ad hoc and not notarized
-- `LemonStudio-Plugins-<version>-<platform>.zip`: the VST3 and CLAP plugins for other DAWs, with a `README.txt` on where they go
+- `LemonStudio-<version>-macos-aarch64.zip`, holding `Lemon Studio.app` (a nightly: `Lemon-Studio-Nightly-macOS-arm64.zip`,
+  holding `Lemon Studio Nightly.app`), signed ad hoc and not notarized
+- `LemonStudio-Plugins-<version>-<platform>.zip` (a nightly: `Lemon-Studio-Nightly-Plugins-<Windows-x64|Linux-x64|macOS-arm64>.zip`):
+  the VST3 and CLAP plugins for other DAWs, with a `README.txt` on where they go
+- the installers, for a first install ([installers.md](installers.md)): `LemonStudio.msi`
+  (a nightly: `LemonStudioNightly.msi`), built by
+  [tools/package/windows/build.sh](../tools/package/windows/build.sh) with the plugins in them; and `LemonStudio.dmg`
+  (`LemonStudioNightly.dmg`), built by [tools/package/dmg.sh](../tools/package/dmg.sh). The updater never uses them
 - `nightly.json` or `stable.json`, and its minisign signature (`.minisig`)
 - `LICENSE` and `THIRD-PARTY-NOTICES.txt`
+
+The build jobs name the files as above for a stable release; the publish job gives a nightly's zips their names
+([tools/package/names.py](../tools/package/names.py)), which the manifest and the release notes use too.
 
 The `.exe` and the AppImage have no version in their names: an update replaces the file in place, keeping its name, so
 shortcuts to it never break. The release's title and Lemon Studio itself say which version it is.

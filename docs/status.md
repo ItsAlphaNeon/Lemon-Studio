@@ -645,9 +645,12 @@ and Touch controller. Kept with the program's settings, not the project. Which w
 ## ✅ MIDI files
 
 - FILE ▸ Import ▸ MIDI file... (or a .mid dropped on the window): the Import MIDI data form picks the tracks, the
-  MIDI channels, the instrument (Lemon Trio, Citrus or Lemon Sampler) and the options; a new project, or the file
-  added to this one as one undo step. A channel per track (or per MIDI channel) with its notes, volume, pan and pitch
-  bends, the tempo changes, time signatures and markers, in a channel group named after the file
+  MIDI channels, the instrument (Lemon Trio, Citrus, Lemon Sampler or Lemon SoundFont Player) and the options; a new
+  project, or the file added to this one as one undo step. A channel per track (or per MIDI channel) with its notes,
+  volume, pan and pitch bends, the tempo changes, time signatures and markers, in a channel group named after the file
+- With Lemon SoundFont Player, Accept asks for a SoundFont and every new channel plays it, at its track's General MIDI
+  program and bank (MIDI channel 10 at the drum kit), or the nearest preset the font has. One preset per channel: a
+  program change later in the track is not followed
 - The modifier held while choosing the file picks whether the form shows (General ▸ Input ▸ Manage shortcuts, MIDI
   import window)
 - FILE ▸ Export MIDI... (Shift+Ctrl+M): the current pattern, or the song's pattern clips, with a track per channel

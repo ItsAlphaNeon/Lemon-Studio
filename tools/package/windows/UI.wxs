@@ -1,0 +1,233 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Copyright (C) 2026 ItsAlphaNeon
+  SPDX-License-Identifier: GPL-3.0-or-later
+  This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+
+  The .msi's dialogs, in Pith as far as Windows Installer allows (docs/installers.md): each dialog's background is
+  art/<channel>/msi.bmp (tools/package/art.py, which draws it for 370 x 270 dialog units: the mark and name in the top
+  44, the page's card from 44 to 230, the buttons' strip from 238), the text is light on it, and the buttons and check
+  boxes are Windows' own. A check box's own text would be dark, so each has an empty one and a text beside it.
+
+  Windows Installer's quirks, found by trying: the background is in the tab order (TabSkip="no"), or it is drawn over
+  the buttons and check boxes; and a text colour of 236,236,236 (Pith's #ececec) comes out black, so the light text is
+  white and 224,224,224 instead (both checked).
+
+  Shown whenever the .msi is opened (a quiet install from the command line skips them).
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Fragment>
+    <Binary Id="LemonBg" SourceFile="$(Art)\msi.bmp" />
+
+    <UI Id="LemonUI">
+      <TextStyle Id="Lemon_Default" FaceName="Segoe UI" Size="9" />
+      <TextStyle Id="Lemon_Title" FaceName="Segoe UI Semibold" Size="14" Red="255" Green="255" Blue="255" />
+      <TextStyle Id="Lemon_Text" FaceName="Segoe UI" Size="9" Red="224" Green="224" Blue="224" />
+      <?if $(Channel) = "nightly" ?>
+      <!-- On the nightly's night blue: art.py's SKY_DIM, which reads better there than Pith's grey. -->
+      <TextStyle Id="Lemon_Dim" FaceName="Segoe UI" Size="9" Red="195" Green="200" Blue="234" />
+      <?else?>
+      <TextStyle Id="Lemon_Dim" FaceName="Segoe UI" Size="9" Red="163" Green="163" Blue="163" />
+      <?endif?>
+      <TextStyle Id="Lemon_Lit" FaceName="Segoe UI Semibold" Size="9" Red="255" Green="224" Blue="102" />
+      <Property Id="DefaultUIFont" Value="Lemon_Default" />
+      <Property Id="ErrorDialog" Value="LemonErrorDlg" />
+
+      <!-- Installing, or a newer one over an installed one. -->
+      <Dialog Id="LemonWelcomeDlg" Width="370" Height="270" Title="[ProductName] Setup" NoMinimize="yes">
+        <Control Id="Bg" Type="Bitmap" X="0" Y="0" Width="370" Height="270" TabSkip="no" Text="LemonBg" />
+        <Control Id="Title" Type="Text" X="24" Y="56" Width="322" Height="22" Transparent="yes" NoPrefix="yes"
+                 Text="{\Lemon_Title}Install [ProductName]" HideCondition="WIX_UPGRADE_DETECTED" />
+        <Control Id="UpdateTitle" Type="Text" X="24" Y="56" Width="322" Height="22" Transparent="yes" NoPrefix="yes"
+                 Text="{\Lemon_Title}Update [ProductName]" ShowCondition="WIX_UPGRADE_DETECTED" Hidden="yes" />
+        <?if $(Channel) = "nightly" ?>
+        <!-- A nightly says so first, in lemon. -->
+        <Control Id="NightlyLine" Type="Text" X="24" Y="84" Width="322" Height="12" Transparent="yes" NoPrefix="yes"
+                 Text="{\Lemon_Lit}A nightly build: the newest changes, and the least tested." HideCondition="WIX_UPGRADE_DETECTED" />
+        <Control Id="Intro" Type="Text" X="24" Y="97" Width="322" Height="28" Transparent="yes" NoPrefix="yes"
+                 Text="{\Lemon_Dim}It installs beside Lemon Studio, for you only, with no administrator rights, and updates itself to newer nightlies." HideCondition="WIX_UPGRADE_DETECTED" />
+        <?else?>
+        <Control Id="Intro" Type="Text" X="24" Y="84" Width="322" Height="36" Transparent="yes" NoPrefix="yes"
+                 Text="{\Lemon_Dim}[ProductName] is installed for you only, in your own folders. It doesn't need administrator rights, and it updates itself." HideCondition="WIX_UPGRADE_DETECTED" />
+        <?endif?>
+        <Control Id="UpdateIntro" Type="Text" X="24" Y="84" Width="322" Height="36" Transparent="yes" NoPrefix="yes" Hidden="yes"
+                 Text="{\Lemon_Dim}[ProductName] is installed already. This puts this version in its place, and keeps your shortcuts, settings and choices." ShowCondition="WIX_UPGRADE_DETECTED" />
+        <Control Id="Plugins" Type="CheckBox" X="24" Y="134" Width="10" Height="10" Property="INSTALLPLUGINS" CheckBoxValue="1"
+                 HideCondition="WIX_UPGRADE_DETECTED" />
+        <Control Id="PluginsText" Type="Text" X="38" Y="133" Width="308" Height="12" Transparent="yes" NoPrefix="yes"
+                 Text="{\Lemon_Text}Install the VST3 and CLAP plugins for other DAWs" HideCondition="WIX_UPGRADE_DETECTED" />
+        <Control Id="PluginsNote" Type="Text" X="38" Y="146" Width="308" Height="12" Transparent="yes" NoPrefix="yes"
+                 Text="{\Lemon_Dim}[ProductName] has them built in. These are for using them in other DAWs."
+                 HideCondition="WIX_UPGRADE_DETECTED OR (LEMONFOREIGNPLUGINS AND NOT LEMONPLUGINSVST3)" />
+        <!-- Lemon plugins are there already, and no install of Lemon Studio put them there (Package.wxs). -->
+        <Control Id="ForeignNote" Type="Text" X="38" Y="146" Width="308" Height="28" Transparent="yes" NoPrefix="yes" Hidden="yes"
+                 Text="{\Lemon_Dim}Some are installed already. Ticked, these replace them, and are removed with [ProductName]."
+                 ShowCondition="NOT WIX_UPGRADE_DETECTED AND LEMONFOREIGNPLUGINS AND NOT LEMONPLUGINSVST3" />
+        <Control Id="Desktop" Type="CheckBox" X="24" Y="184" Width="10" Height="10" Property="DESKTOPSHORTCUT" CheckBoxValue="1"
+                 HideCondition="WIX_UPGRADE_DETECTED" />
+        <Control Id="DesktopText" Type="Text" X="38" Y="183" Width="308" Height="12" Transparent="yes" NoPrefix="yes"
+                 Text="{\Lemon_Text}Add a shortcut to the desktop" HideCondition="WIX_UPGRADE_DETECTED" />
+        <Control Id="Version" Type="Text" X="24" Y="210" Width="322" Height="12" Transparent="yes" NoPrefix="yes"
+                 Text="{\Lemon_Dim}Version [ARPCOMMENTS]" />
+        <Control Id="Install" Type="PushButton" X="236" Y="245" Width="56" Height="17" Default="yes" Text="&amp;Install"
+                 HideCondition="WIX_UPGRADE_DETECTED">
+          <Publish Event="EndDialog" Value="Return" />
+        </Control>
+        <Control Id="Update" Type="PushButton" X="236" Y="245" Width="56" Height="17" Text="&amp;Update" Hidden="yes"
+                 ShowCondition="WIX_UPGRADE_DETECTED">
+          <Publish Event="EndDialog" Value="Return" />
+        </Control>
+        <Control Id="Cancel" Type="PushButton" X="300" Y="245" Width="56" Height="17" Cancel="yes" Text="Cancel">
+          <Publish Event="SpawnDialog" Value="LemonCancelDlg" />
+        </Control>
+      </Dialog>
+
+      <!-- Opened again once installed: repair or remove. -->
+      <Dialog Id="LemonMaintenanceDlg" Width="370" Height="270" Title="[ProductName] Setup" NoMinimize="yes">
+        <Control Id="Bg" Type="Bitmap" X="0" Y="0" Width="370" Height="270" TabSkip="no" Text="LemonBg" />
+        <Control Id="Title" Type="Text" X="24" Y="56" Width="322" Height="22" Transparent="yes" NoPrefix="yes"
+                 Text="{\Lemon_Title}[ProductName] is installed" />
+        <Control Id="Intro" Type="Text" X="24" Y="84" Width="322" Height="48" Transparent="yes" NoPrefix="yes"
+                 Text="{\Lemon_Dim}Repair puts back what is missing, keeping the program's newer version if it has updated itself. Uninstall removes the program, its shortcuts and the plugins it installed. Your settings and projects are kept either way." />
+        <Control Id="Repair" Type="PushButton" X="172" Y="245" Width="56" Height="17" Text="&amp;Repair">
+          <Publish Event="ReinstallMode" Value="ecmus" />
+          <Publish Event="Reinstall" Value="ALL" />
+          <Publish Event="EndDialog" Value="Return" />
+        </Control>
+        <Control Id="Remove" Type="PushButton" X="236" Y="245" Width="56" Height="17" Text="&amp;Uninstall">
+          <Publish Property="LEMONREMOVING" Value="1" />
+          <Publish Event="Remove" Value="ALL" />
+          <Publish Event="EndDialog" Value="Return" />
+        </Control>
+        <Control Id="Cancel" Type="PushButton" X="300" Y="245" Width="56" Height="17" Cancel="yes" Default="yes" Text="Cancel">
+          <Publish Event="SpawnDialog" Value="LemonCancelDlg" />
+        </Control>
+      </Dialog>
+
+      <Dialog Id="LemonProgressDlg" Width="370" Height="270" Title="[ProductName] Setup" Modeless="yes" NoMinimize="yes">
+        <Control Id="Bg" Type="Bitmap" X="0" Y="0" Width="370" Height="270" TabSkip="no" Text="LemonBg" />
+        <Control Id="Title" Type="Text" X="24" Y="56" Width="322" Height="22" Transparent="yes" NoPrefix="yes"
+                 Text="{\Lemon_Title}Installing [ProductName]" HideCondition="LEMONREMOVING" />
+        <Control Id="RemoveTitle" Type="Text" X="24" Y="56" Width="322" Height="22" Transparent="yes" NoPrefix="yes" Hidden="yes"
+                 Text="{\Lemon_Title}Uninstalling [ProductName]" ShowCondition="LEMONREMOVING" />
+        <!-- Not Windows Installer's own action text: that replaces the text, style and all, and comes out black. -->
+        <Control Id="Wait" Type="Text" X="24" Y="100" Width="322" Height="12" Transparent="yes" NoPrefix="yes"
+                 Text="{\Lemon_Dim}This takes a moment." />
+        <Control Id="Progress" Type="ProgressBar" X="24" Y="116" Width="322" Height="8" ProgressBlocks="yes" Text="Progress">
+          <Subscribe Event="SetProgress" Attribute="Progress" />
+        </Control>
+        <Control Id="Cancel" Type="PushButton" X="300" Y="245" Width="56" Height="17" Cancel="yes" Default="yes" Text="Cancel">
+          <Publish Event="SpawnDialog" Value="LemonCancelDlg" />
+        </Control>
+      </Dialog>
+
+      <Dialog Id="LemonExitDlg" Width="370" Height="270" Title="[ProductName] Setup" NoMinimize="yes">
+        <Control Id="Bg" Type="Bitmap" X="0" Y="0" Width="370" Height="270" TabSkip="no" Text="LemonBg" />
+        <Control Id="Title" Type="Text" X="24" Y="56" Width="322" Height="22" Transparent="yes" NoPrefix="yes"
+                 Text="{\Lemon_Title}[ProductName] is installed" HideCondition="LEMONREMOVING" />
+        <Control Id="Intro" Type="Text" X="24" Y="84" Width="322" Height="36" Transparent="yes" NoPrefix="yes"
+                 Text="{\Lemon_Dim}It's in the Start menu. It checks for updates when it starts, and installs them itself." HideCondition="LEMONREMOVING" />
+        <Control Id="RemovedTitle" Type="Text" X="24" Y="56" Width="322" Height="22" Transparent="yes" NoPrefix="yes" Hidden="yes"
+                 Text="{\Lemon_Title}[ProductName] is uninstalled" ShowCondition="LEMONREMOVING" />
+        <Control Id="RemovedIntro" Type="Text" X="24" Y="84" Width="322" Height="36" Transparent="yes" NoPrefix="yes" Hidden="yes"
+                 Text="{\Lemon_Dim}Your settings and projects are still there, for when you install it again." ShowCondition="LEMONREMOVING" />
+        <Control Id="Launch" Type="CheckBox" X="24" Y="134" Width="10" Height="10" Property="LAUNCHAPP" CheckBoxValue="1"
+                 HideCondition="LEMONREMOVING" />
+        <Control Id="LaunchText" Type="Text" X="38" Y="133" Width="308" Height="12" Transparent="yes" NoPrefix="yes"
+                 Text="{\Lemon_Text}Open [ProductName] now" HideCondition="LEMONREMOVING" />
+        <Control Id="Finish" Type="PushButton" X="300" Y="245" Width="56" Height="17" Default="yes" Cancel="yes" Text="&amp;Done">
+          <Publish Event="DoAction" Value="LaunchApp" Condition="LAUNCHAPP = &quot;1&quot; AND NOT LEMONREMOVING" />
+          <Publish Event="EndDialog" Value="Return" />
+        </Control>
+      </Dialog>
+
+      <Dialog Id="LemonFatalErrorDlg" Width="370" Height="270" Title="[ProductName] Setup" NoMinimize="yes">
+        <Control Id="Bg" Type="Bitmap" X="0" Y="0" Width="370" Height="270" TabSkip="no" Text="LemonBg" />
+        <Control Id="Title" Type="Text" X="24" Y="56" Width="322" Height="22" Transparent="yes" NoPrefix="yes"
+                 Text="{\Lemon_Title}Setup didn't finish" />
+        <Control Id="Intro" Type="Text" X="24" Y="84" Width="322" Height="48" Transparent="yes" NoPrefix="yes"
+                 Text="{\Lemon_Dim}Something went wrong, and nothing was changed. To see why, run the .msi again from a command prompt with msiexec /i and /l*v setup.log, and look in setup.log." />
+        <Control Id="Finish" Type="PushButton" X="300" Y="245" Width="56" Height="17" Default="yes" Cancel="yes" Text="&amp;Close">
+          <Publish Event="EndDialog" Value="Exit" />
+        </Control>
+      </Dialog>
+
+      <Dialog Id="LemonUserExitDlg" Width="370" Height="270" Title="[ProductName] Setup" NoMinimize="yes">
+        <Control Id="Bg" Type="Bitmap" X="0" Y="0" Width="370" Height="270" TabSkip="no" Text="LemonBg" />
+        <Control Id="Title" Type="Text" X="24" Y="56" Width="322" Height="22" Transparent="yes" NoPrefix="yes"
+                 Text="{\Lemon_Title}Setup was cancelled" />
+        <Control Id="Intro" Type="Text" X="24" Y="84" Width="322" Height="36" Transparent="yes" NoPrefix="yes"
+                 Text="{\Lemon_Dim}Nothing was changed." />
+        <Control Id="Finish" Type="PushButton" X="300" Y="245" Width="56" Height="17" Default="yes" Cancel="yes" Text="&amp;Close">
+          <Publish Event="EndDialog" Value="Exit" />
+        </Control>
+      </Dialog>
+
+      <!-- Small dialogs over the others: Windows' own look. -->
+      <Dialog Id="LemonCancelDlg" Width="260" Height="85" Title="[ProductName] Setup" NoMinimize="yes">
+        <Control Id="Text" Type="Text" X="12" Y="12" Width="236" Height="30" NoPrefix="yes" Text="Cancel setup? Nothing will be changed." />
+        <Control Id="Yes" Type="PushButton" X="132" Y="57" Width="56" Height="17" Text="&amp;Yes">
+          <Publish Event="EndDialog" Value="Exit" />
+        </Control>
+        <Control Id="No" Type="PushButton" X="192" Y="57" Width="56" Height="17" Default="yes" Cancel="yes" Text="&amp;No">
+          <Publish Event="EndDialog" Value="Return" />
+        </Control>
+      </Dialog>
+
+      <Dialog Id="LemonErrorDlg" Width="270" Height="105" Title="[ProductName] Setup" ErrorDialog="yes">
+        <Control Id="ErrorText" Type="Text" X="12" Y="12" Width="246" Height="60" NoPrefix="yes" TabSkip="no" Text="Information text" />
+        <Control Id="Y" Type="PushButton" X="142" Y="80" Width="56" Height="17" TabSkip="yes" Text="&amp;Yes">
+          <Publish Event="EndDialog" Value="ErrorYes" />
+        </Control>
+        <Control Id="A" Type="PushButton" X="142" Y="80" Width="56" Height="17" TabSkip="yes" Text="Cancel">
+          <Publish Event="EndDialog" Value="ErrorAbort" />
+        </Control>
+        <Control Id="C" Type="PushButton" X="142" Y="80" Width="56" Height="17" TabSkip="yes" Text="Cancel">
+          <Publish Event="EndDialog" Value="ErrorCancel" />
+        </Control>
+        <Control Id="I" Type="PushButton" X="142" Y="80" Width="56" Height="17" TabSkip="yes" Text="&amp;Ignore">
+          <Publish Event="EndDialog" Value="ErrorIgnore" />
+        </Control>
+        <Control Id="N" Type="PushButton" X="142" Y="80" Width="56" Height="17" TabSkip="yes" Text="&amp;No">
+          <Publish Event="EndDialog" Value="ErrorNo" />
+        </Control>
+        <Control Id="O" Type="PushButton" X="142" Y="80" Width="56" Height="17" TabSkip="yes" Text="OK">
+          <Publish Event="EndDialog" Value="ErrorOk" />
+        </Control>
+        <Control Id="R" Type="PushButton" X="142" Y="80" Width="56" Height="17" TabSkip="yes" Text="&amp;Retry">
+          <Publish Event="EndDialog" Value="ErrorRetry" />
+        </Control>
+      </Dialog>
+
+      <!-- Lemon Studio is open while an upgrade or uninstall needs its file. -->
+      <Dialog Id="FilesInUse" Width="300" Height="160" Title="[ProductName] Setup" KeepModeless="yes">
+        <Control Id="Text" Type="Text" X="12" Y="12" Width="276" Height="24" NoPrefix="yes"
+                 Text="Close these programs, then choose Retry:" />
+        <Control Id="List" Type="ListBox" X="12" Y="40" Width="276" Height="84" Property="FileInUseProcess" Sunken="yes" TabSkip="yes" />
+        <Control Id="Retry" Type="PushButton" X="112" Y="135" Width="56" Height="17" Default="yes" Text="&amp;Retry">
+          <Publish Event="EndDialog" Value="Retry" />
+        </Control>
+        <Control Id="Ignore" Type="PushButton" X="172" Y="135" Width="56" Height="17" Text="&amp;Ignore">
+          <Publish Event="EndDialog" Value="Ignore" />
+        </Control>
+        <Control Id="Exit" Type="PushButton" X="232" Y="135" Width="56" Height="17" Cancel="yes" Text="E&amp;xit">
+          <Publish Event="EndDialog" Value="Exit" />
+        </Control>
+      </Dialog>
+
+      <InstallUISequence>
+        <Show Dialog="LemonWelcomeDlg" After="MigrateFeatureStates" Condition="NOT Installed" />
+        <Show Dialog="LemonMaintenanceDlg" After="LemonWelcomeDlg" Condition="Installed AND NOT RESUME AND NOT PATCH" />
+        <Show Dialog="LemonProgressDlg" Before="ExecuteAction" />
+        <Show Dialog="LemonExitDlg" OnExit="success" />
+        <Show Dialog="LemonUserExitDlg" OnExit="cancel" />
+        <Show Dialog="LemonFatalErrorDlg" OnExit="error" />
+      </InstallUISequence>
+      <AdminUISequence>
+        <Show Dialog="LemonExitDlg" OnExit="success" />
+        <Show Dialog="LemonUserExitDlg" OnExit="cancel" />
+        <Show Dialog="LemonFatalErrorDlg" OnExit="error" />
+      </AdminUISequence>
+    </UI>
+  </Fragment>
+</Wix>

@@ -121,6 +121,7 @@ pub fn sample_to_strip(app: &mut App, path: String, n: u16) -> Option<String> {
         target: None,
         points: Vec::new(),
         children: Vec::new(),
+        state: None,
     };
     let r = match crate::control_ui::command(s, crate::history::LOAD_SAMPLE, None, vec![c]) {
         Ok(r) => r,

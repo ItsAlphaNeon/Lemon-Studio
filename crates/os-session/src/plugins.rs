@@ -318,11 +318,12 @@ impl Plugins {
             if let Some(s) = p.editor_size() {
                 size(s);
             }
+            drop(p);
             if let Some(m) = &h.meter {
                 m.note_hold(t0.elapsed());
             }
             #[cfg(target_os = "linux")]
-            crate::dropout_log::held(&p.desc().name, "the UI's tick", t0);
+            crate::dropout_log::held(&h.name, "the UI's tick", t0);
         }
         (stopped, menu)
     }
@@ -639,20 +640,7 @@ impl Plugins {
         self.native_check(&a.desc)?;
         let plugin = a.lib.clone().create(&a.desc.id)?;
         let mut p = plugin.lock().map_err(|_| "plugin busy")?;
-        if let Some(st) = state {
-            if !p.load_state(st) {
-                eprintln!("[plugins] {} did not take its starting state", a.desc.name);
-            }
-        }
-        if self.rate == 0 {
-            self.rate = crate::transport::Transport::device_rate().unwrap_or(48000);
-        }
-        if std::env::var_os("OS_DEBUG").is_some() {
-            eprintln!("[plugins] {} activated at {} Hz", a.desc.name, self.rate);
-        }
-        if !p.activate(self.rate) {
-            return Err(format!("{} could not start", a.desc.name));
-        }
+        self.start(&mut *p, &a.desc.name, state)?;
         // Trimmed audio clips start their note further into the sample (spec: plugins/lemon-sampler.md §7).
         p.use_start_param(SAMPLE_START);
         // A note's own pan and mod X / Y reach the built-in Lemon instruments only (spec: audio/voice-levels.md); audio
@@ -708,17 +696,31 @@ impl Plugins {
         self.native_check(&a.desc)?;
         let plugin = a.lib.clone().create(&a.desc.id)?;
         let mut p = plugin.lock().map_err(|_| "plugin busy")?;
-        if let Some(st) = state {
-            p.load_state(st);
-        }
+        self.start(&mut *p, &a.desc.name, state)?;
+        drop(p);
+        Ok((plugin, a.desc.name))
+    }
+
+    /// Starts a new instance: activated at the device rate, then given its starting `state` (issue #458). Activation
+    /// gives the plugin its sample rate and block size and turns it on (VST 2 `effSetSampleRate`, `effSetBlockSize`,
+    /// `effMainsChanged`; VST 3 `setupProcessing`, `setActive`; CLAP `activate`), and every format takes a state while
+    /// active: a plugin that works its state out at the rate it was given (one divided by it) needs that rate first.
+    fn start(&mut self, p: &mut dyn os_host::Plugin, name: &str, state: Option<&[u8]>) -> Result<(), String> {
         if self.rate == 0 {
             self.rate = crate::transport::Transport::device_rate().unwrap_or(48000);
         }
-        if !p.activate(self.rate) {
-            return Err(format!("{} could not start", a.desc.name));
+        if std::env::var_os("OS_DEBUG").is_some() {
+            eprintln!("[plugins] {name} activated at {} Hz", self.rate);
         }
-        drop(p);
-        Ok((plugin, a.desc.name))
+        if !p.activate(self.rate) {
+            return Err(format!("{name} could not start"));
+        }
+        if let Some(st) = state {
+            if !p.load_state(st) {
+                eprintln!("[plugins] {name} did not take its starting state");
+            }
+        }
+        Ok(())
     }
 
     /// The user just added the instance under `key` (a new channel's plugin, a new effect in a slot): its window opens
@@ -855,12 +857,12 @@ impl Plugins {
 
     /// Index of the available instrument with identity `uid` (`Descriptor::uid`, e.g. `vst3:<class id>`).
     pub fn index_of_uid(&self, uid: &str) -> Option<usize> {
-        self.available.iter().position(|a| a.desc.uid() == uid)
+        self.available.iter().position(|a| same_uid(&a.desc.uid(), uid))
     }
 
     /// Index of the effect plugin with identity `uid`.
     pub fn effect_index_of_uid(&self, uid: &str) -> Option<usize> {
-        self.effects.iter().position(|a| a.desc.uid() == uid)
+        self.effects.iter().position(|a| same_uid(&a.desc.uid(), uid))
     }
 
     /// What the instance under `key` (rack row or `fx_key`) is: format, id, name, file (for project files).
@@ -1254,6 +1256,47 @@ pub const OLD_NAMES: [(&str, &str); 5] = [
     ("Open Parametric EQ 2", LEMON_EQ),
     ("Open 3x Osc", crate::osc3::LEMON_TRIO),
 ];
+
+/// Maps legacy `org.openstudio.*` CLAP ids and `OpenStudio*` VST3 class ids (bare or prefixed with `clap:` / `vst3:`)
+/// to their current `org.lemonstudio.*` / `LemonStudio*` identity, so presets, plugin preferences, saved projects, and
+/// containers written before the rename keep loading cleanly.
+pub fn canonical_uid(uid: &str) -> std::borrow::Cow<'_, str> {
+    use std::borrow::Cow;
+    let (prefix, rest) = match uid.split_once(':') {
+        Some((p, r)) if p.eq_ignore_ascii_case("clap") || p.eq_ignore_ascii_case("vst3") => (Some(p), r),
+        _ => (None, uid),
+    };
+    let mapped: Option<Cow<'static, str>> = if rest.eq_ignore_ascii_case("org.openstudio.open-sampler") {
+        Some(Cow::Borrowed("org.lemonstudio.lemon-sampler"))
+    } else if rest.eq_ignore_ascii_case("org.openstudio.open-parametric-eq-2") {
+        Some(Cow::Borrowed("org.lemonstudio.lemon-parametric-eq"))
+    } else if rest.eq_ignore_ascii_case("org.openstudio.open-3x-osc") {
+        Some(Cow::Borrowed("org.lemonstudio.lemon-trio"))
+    } else if rest.len() > "org.openstudio.".len() && rest[.."org.openstudio.".len()].eq_ignore_ascii_case("org.openstudio.") {
+        Some(Cow::Owned(format!("org.lemonstudio.{}", &rest["org.openstudio.".len()..])))
+    } else if rest.eq_ignore_ascii_case("4F70656E53747564696F53616D706C72") {
+        // Legacy VST3 FUID for "OpenStudioSamplr" -> "LemonStudioSmplr"
+        Some(Cow::Borrowed("4C656D6F6E53747564696F536D706C72"))
+    } else if rest.eq_ignore_ascii_case("4F70656E53747564696F506172455132") {
+        // Legacy VST3 FUID for "OpenStudioParEQ2" -> "LemonStudioParEQ"
+        Some(Cow::Borrowed("4C656D6F6E53747564696F5061724551"))
+    } else if rest.eq_ignore_ascii_case("4F70656E53747564696F33784F736321") {
+        // Legacy VST3 FUID for "OpenStudio3xOsc!" -> "LemonStudioTrio!"
+        Some(Cow::Borrowed("4C656D6F6E53747564696F5472696F21"))
+    } else {
+        None
+    };
+    match (prefix, mapped) {
+        (Some(p), Some(m)) => Cow::Owned(format!("{}:{m}", p.to_ascii_lowercase())),
+        (None, Some(m)) => m,
+        (_, None) => Cow::Borrowed(uid),
+    }
+}
+
+/// Whether two plugin identities refer to the same plugin (accepting legacy `org.openstudio.*` / `OpenStudio*` aliases).
+pub fn same_uid(a: &str, b: &str) -> bool {
+    a.eq_ignore_ascii_case(b) || canonical_uid(a).eq_ignore_ascii_case(&canonical_uid(b))
+}
 
 /// The Lemon effects compiled in (`LINKED_EFFECTS`) that recreate an FL mixer effect, by the plugin name a project file
 /// stores for it (file-format identifiers, kept for interop): an opened project's slot holding one is played and edited
@@ -2001,5 +2044,50 @@ mod slot_tests {
         println!("late blocks in 3 s: {any} with the lock taken at any moment, {between} between blocks");
         assert!(any > 0, "the plain lock makes it late (else the test shows nothing)");
         assert_eq!(between, 0);
+    }
+}
+
+#[cfg(test)]
+mod state_order_tests {
+    use super::*;
+    use crate::order_probe::{self, Log};
+    use os_host::{Format, Kind};
+
+    fn probes(format: Format, log: &Log) -> Plugins {
+        let mut pl = Plugins::default();
+        pl.available = vec![order_probe::available("Probe Synth", format, Kind::Instrument, log)];
+        pl.effects = vec![order_probe::available("Probe Fx", format, Kind::Effect, log)];
+        pl.rate = 48000;
+        pl
+    }
+
+    fn take(log: &Log) -> Vec<String> {
+        std::mem::take(&mut *log.lock().unwrap())
+    }
+
+    /// Every way an instance is started from a saved state (a channel's plugin, a mixer slot's, a container's members;
+    /// project open, FLP import, undo and presets all come through these) gives the plugin its sample rate, block size
+    /// and activation before the state, in every format: a plugin that works its state out at the rate it was given
+    /// must not get the state first (issue #458).
+    #[test]
+    fn saved_states_reach_plugins_after_activation() {
+        for format in [Format::Clap, Format::Vst3, Format::Vst2] {
+            let log = Log::default();
+            let mut pl = probes(format, &log);
+            let st = [9u8, 9, 9];
+            pl.create_with(0, 0, Some(&st)).unwrap();
+            assert_eq!(take(&log), ["activate 48000", "state"], "{format:?} channel");
+            assert_eq!(pl.state(0), Some(st.to_vec()), "{format:?}: the channel's instance holds its state");
+            pl.create_effect(2, 1, 0, Some(&st)).unwrap();
+            assert_eq!(take(&log), ["activate 48000", "state"], "{format:?} mixer slot");
+            assert_eq!(pl.state(fx_key(2, 1)), Some(st.to_vec()));
+            pl.instantiate(0, Some(&st)).unwrap();
+            assert_eq!(take(&log), ["activate 48000", "state"], "{format:?} container instrument");
+            pl.instantiate_effect(0, Some(&st)).unwrap();
+            assert_eq!(take(&log), ["activate 48000", "state"], "{format:?} container effect");
+            // Without a state: activation only.
+            pl.create_with(1, 0, None).unwrap();
+            assert_eq!(take(&log), ["activate 48000"]);
+        }
     }
 }

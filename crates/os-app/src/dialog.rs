@@ -128,6 +128,8 @@ pub enum Then {
     ExportReplace,
     /// "Confirm save as" for Export all playlist track groups into this folder: Yes renders over the files there.
     GroupReplace(PathBuf),
+    /// The SoundFont a MIDI file's import plays with Lemon SoundFont Player (`App::midi_font_chosen`).
+    MidiFont,
     /// File ▸ FL Studio factory content folder: the folder picked (`App::set_factory_folder`).
     FactoryFolder,
     /// FILE ▸ Save as template...: the template's name, from the save dialog (`crate::project_files`).

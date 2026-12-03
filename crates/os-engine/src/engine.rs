@@ -1212,8 +1212,10 @@ pub struct Engine {
     /// `None`: a note, which ends with a note off; the note or clip that started it, `None` for a live note), live
     /// notes waiting for the next tick (channel, key, velocity; negative = note off), this tick's events.
     inst_offs: Vec<(u64, usize, u8, Option<u32>, Option<Origin>)>,
-    /// Audio clips with fades or gain playing on instrument channels.
+    /// Audio clips with fades or gain playing on instrument channels, and a read-only channel index mirror for
+    /// multicore dispatch without aliasing active `&mut InstClip`s.
     inst_shapes: Vec<InstClip>,
+    inst_shape_channels: Vec<usize>,
     /// The name the next audio clip voice on an instrument gets (`Instrument::voice_start`).
     next_voice: u32,
     /// Live notes for instrument channels waiting for the next tick (channel, key, velocity or -1 for an end, MIDI
@@ -1230,6 +1232,7 @@ pub struct Engine {
     /// instrument (spec: audio/note-rules.md).
     inst_notes: Vec<(usize, u32, notes::Note)>,
     note_voices: Vec<notes::Voices>,
+    note_rules: Vec<notes::Rules>,
     /// Per instrument channel: the frames of the ticks its instrument missed (still busy after `BUSY_WAIT`) and the
     /// notes it missed (channel, note); both are made up when it is reached again, so it stays in time with the song.
     inst_owed: Vec<usize>,
@@ -1536,7 +1539,7 @@ impl Engine {
                         slot_mix: m.slot_mix.map(mix_level),
                         slot_smart: m.slot_cpu.map(|c| c.smart_disable),
                         routes,
-                        latency: (m.latency_out, m.latency_in),
+                        latency: m.latency(),
                         input: if m.monitored() { m.audio_in } else { -1 },
                         output: m.audio_out,
                         rec: rec::Arm::of(m),
@@ -1798,6 +1801,7 @@ impl Engine {
             io: None,
             inst_offs: Vec::with_capacity(64),
             inst_shapes: Vec::new(),
+            inst_shape_channels: Vec::new(),
             next_voice: 0,
             inst_live: Vec::with_capacity(64),
             inst_later: Vec::new(),
@@ -1806,6 +1810,7 @@ impl Engine {
             inst_tuning: Vec::new(),
             inst_notes: Vec::with_capacity(64),
             note_voices: vec![notes::Voices::default(); project.channels.len()],
+            note_rules: Vec::with_capacity(project.channels.len()),
             inst_owed: Vec::new(),
             inst_missed: Vec::new(),
             busy_until: None,
@@ -2169,8 +2174,9 @@ impl Engine {
             return;
         }
         self.fade_len = ((f64::from(self.rate) * PAUSE_FADE_SECONDS).round() as u32).max(1);
-        // Out from where a fade in has got to.
-        self.fade_out = self.fade_len - self.fade_in.min(self.fade_len);
+        // Out from where a fade in has got to: at least a frame, as a fade in that has not started yet is at silence
+        // and a fade out of none would be no pause at all (fuzz campaign).
+        self.fade_out = (self.fade_len - self.fade_in.min(self.fade_len)).max(1);
         self.fade_in = 0;
     }
 
@@ -2246,6 +2252,13 @@ impl Engine {
     /// `note_on` on MIDI channel `midi` (0..15): an instrument channel's plugin gets the note, and its end, on it (MIDI
     /// channel through, spec: ui/channel-rack.md §18); other channels ignore it.
     pub fn note_on_midi(&mut self, channel: usize, key: u16, velocity: u8, midi: u8) {
+        if channel >= self.channels.len() {
+            return;
+        }
+        // A live key is down or not: pressed again while down (two keyboards, or a client), it retriggers, on every
+        // channel. One release then ends it, as the instruments' note rules count one end per start (a mono channel
+        // would keep a second start listed and its voice sounding).
+        self.note_off(channel, key);
         let Some(ch) = self.channels.get(channel) else { return };
         self.tail_done = false;
         if ch.instrument.0.is_some() {
@@ -2264,7 +2277,6 @@ impl Engine {
             Some(i) => ((i + 1) as u16, 1.0),
             None => (0, laws::playback_rate(key, 0)),
         };
-        self.note_off(channel, key); // retrigger
         self.voices.push(Voice {
             channel,
             pos: 0.0,
@@ -3394,14 +3406,18 @@ impl Engine {
                 self.held = self.fade_out == 0;
                 if self.held {
                     self.marker_paused = self.pause_at.take().or(self.marker_paused);
-                    // Held from here: the hosted instruments are let go of what they hold and ring on.
-                    self.release_instruments();
                 }
             } else {
                 self.fade_in = self.fade_in.saturating_sub(len as u32);
             }
         }
         self.instruments_out(len);
+        // Held from here: the hosted instruments are let go of what they hold and ring on. After `instruments_out`, which
+        // files the notes of this tick an instrument busy elsewhere missed: a note on among them is dropped with the
+        // others it missed, or it would reach the instrument after its note off and sound on through the pause.
+        if self.held {
+            self.release_instruments();
+        }
         for ch in &mut self.channels {
             ch.advance(len as u32);
         }
@@ -3738,7 +3754,10 @@ impl Engine {
                 // choked on the song's last tick if it still sounds then ("The end of the song"), and when it is looped
                 // or the song ends otherwise, as every clip is. Notes end with a note off.
                 let inst = self.channels[t.channel].instrument.0.as_ref();
-                let ends = t.stop > 0.0 && inst.and_then(|i| i.lock().ok()).is_some_and(|i| i.voice_ends());
+                let ends = t.stop > 0.0
+                    && inst
+                        .and_then(|i| lock_busy(i, &mut self.busy_until, self.busy_wait, self.exporting))
+                        .is_some_and(|i| i.voice_ends());
                 match t.cut {
                     Some(_) if ends => {
                         let song = !self.looping && !self.live_only && self.end_tick > t.tick;
@@ -3855,9 +3874,10 @@ impl Engine {
             });
         }
         self.inst_events.sort_by_key(|e| e.off);
-        let rules: Vec<notes::Rules> = self.channels.iter().map(|c| c.rules).collect();
+        self.note_rules.clear();
+        self.note_rules.extend(self.channels.iter().map(|c| c.rules));
         self.note_voices.resize(self.channels.len(), notes::Voices::default());
-        notes::apply(&self.inst_events, &rules, &mut self.note_voices, n as u32, &mut self.inst_notes);
+        notes::apply(&self.inst_events, &self.note_rules, &mut self.note_voices, n as u32, &mut self.inst_notes);
         let held = !self.inst_offs.is_empty()
             || self.sounding.iter().any(|&(c, _, end)| end == u64::MAX && self.channels.get(c).is_some_and(|ch| ch.instrument.0.is_some()));
         if held || !self.inst_events.is_empty() {
@@ -3879,6 +3899,8 @@ impl Engine {
         if self.inst_tuning.len() < c {
             self.inst_tuning.resize(c, InstTuning::default());
         }
+        self.inst_shape_channels.clear();
+        self.inst_shape_channels.extend(self.inst_shapes.iter().map(|s| s.channel));
         let cx = InstCx {
             n,
             rate: self.rate,
@@ -3890,7 +3912,7 @@ impl Engine {
             missed: &self.inst_missed,
             midi: &self.inst_midi,
             params: &self.params,
-            shapes: multicore::Shapes::of(&mut self.inst_shapes),
+            shapes: multicore::Shapes::of(&mut self.inst_shapes, &self.inst_shape_channels),
             held: &self.inst_held,
             auto_bypass: auto_bypass::enabled(),
         };
@@ -4549,7 +4571,7 @@ struct InstCx<'a> {
     missed: &'a [(usize, notes::Note)],
     midi: &'a [(usize, [u8; 3])],
     params: &'a param_auto::ParamAuto,
-    shapes: multicore::Shapes,
+    shapes: multicore::Shapes<'a>,
     /// Per channel: a note held or due to end (`Engine::inst_held`); the program's Auto-bypass when silent setting.
     held: &'a [bool],
     auto_bypass: bool,
@@ -4606,8 +4628,7 @@ fn instrument_job(cx: &InstCx, lane: InstLane, sc: &mut multicore::MixScratch) {
         && cx.params.channel_ticks(c).next().is_none()
         && cx.params.channel_span(c, 0, n).next().is_none()
         && fines.shift == ch.hosted_shift()
-        // SAFETY: only this channel's turn touches its clips.
-        && unsafe { cx.shapes.of_channel(c) }.next().is_none()
+        && !cx.shapes.has_channel(c)
         && !inst.active();
     if quiet_in && out.quiet.skip(true, Some(auto_bypass::hold_frames(auto_bypass::HOSTED_HOLD, cx.rate, out.delay))) {
         out.active = false;
@@ -7420,6 +7441,44 @@ mod tests {
             e.next_tick();
         }
         all_ended(&recs[0], "missed");
+    }
+
+    /// The same for a note due on the very tick the pause's fade ends, where the instrument is let go of its notes: a
+    /// riff of back-to-back notes (a note off and the next note on every tick, as a mono or legato line plays them) on
+    /// an instrument busy through the pause. That tick's note on, missed, must not reach it after the pause's note
+    /// offs: a synth with a full sustain would hold it for as long as the playback stays paused.
+    #[test]
+    fn a_note_missed_on_the_tick_the_pause_holds_does_not_start_after_it() {
+        let riff = (0..24).map(|i| Note { channel: 1, key: 60 + (i % 2) as u16 * 2, ..long_note(i, 1, 0) }).collect();
+        let mut p = project(riff, vec![]);
+        p.channels.push(Channel { index: 1, kind: ChannelKind::Plugin, ..channel() });
+        let (mut e, recs) = recorded(&p);
+        e.busy_wait = Duration::ZERO;
+        for _ in 0..3 {
+            e.next_tick();
+        }
+        // Held elsewhere from the pause through the end of its fade.
+        let rec = recs[0].clone();
+        let (tx, rx) = std::sync::mpsc::channel();
+        let holder = std::thread::spawn(move || {
+            let _g = rec.lock().unwrap();
+            tx.send(()).unwrap();
+            std::thread::sleep(Duration::from_millis(200));
+        });
+        rx.recv().unwrap();
+        e.pause();
+        for _ in 0..10 {
+            if e.held() {
+                break;
+            }
+            e.next_tick();
+        }
+        assert!(e.held(), "held");
+        holder.join().unwrap();
+        for _ in 0..4 {
+            e.next_tick();
+        }
+        all_ended(&recs[0], "missed on the hold");
     }
 
     /// Flag 4: one child per note in turn, from the first; flag 1: one at random, drawn from the project's generator

@@ -247,6 +247,8 @@ contributions that add other installers or packaging are declined.
 - [ ] **Prebuilt binaries for Windows, macOS and Linux.** The release workflow builds them, a nightly from main every
   night and a tagged release from a `vMAJOR.MINOR.PATCH` tag: a Windows `.exe`, a Linux AppImage and a macOS `.app`
   (Apple silicon), each updating itself (`lemonstudio-updater`), and the plugins for other DAWs as a zip per platform.
+  Installers for a first install go beside them: a setup `.exe` and an `.msi` for Windows, a `.dmg` for macOS
+  ([installers.md](installers.md)).
   Left: the steps under "Going live" in [releasing.md](releasing.md), its first run and trying the updates on each
   platform among them
 - [x] **Complete [THIRD-PARTY-NOTICES.txt](../THIRD-PARTY-NOTICES.txt).** Every crate that goes into a build is

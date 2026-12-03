@@ -59,6 +59,8 @@ pub mod mixer_state;
 pub mod monitor;
 pub mod note_names;
 pub mod one_click;
+#[cfg(any(test, feature = "test-util"))]
+pub mod order_probe;
 pub mod osc3;
 pub mod panic_log;
 pub mod params;

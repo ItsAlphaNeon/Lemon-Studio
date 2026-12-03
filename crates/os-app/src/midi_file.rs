@@ -52,25 +52,34 @@ pub const TRACKS_LABEL: &str = "Which tracks to import?";
 pub const CHANNELS_LABEL: &str = "Which channels to import?";
 pub const TYPE_LABEL: &str = "Channel type";
 
-/// The instrument the import's new channels play (spec §10.3).
+/// The instrument the import's new channels play (spec §10.3). Lemon SoundFont Player is Lemon Studio's own entry
+/// (issue #440): every channel plays one font chosen at the import, at its track's General MIDI program.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Instrument {
     Trio,
     Citrus,
     Sampler,
+    SoundFont,
 }
 
 impl Instrument {
-    pub const ALL: [Instrument; 3] = [Instrument::Trio, Instrument::Citrus, Instrument::Sampler];
+    pub const ALL: [Instrument; 4] = [Instrument::Trio, Instrument::Citrus, Instrument::Sampler, Instrument::SoundFont];
 
     pub fn label(self) -> &'static str {
         match self {
             Instrument::Trio => crate::osc3::LEMON_TRIO,
             Instrument::Citrus => crate::citrus::CITRUS,
             Instrument::Sampler => crate::plugins::LEMON_SAMPLER,
+            Instrument::SoundFont => crate::soundfont::LEMON_SOUNDFONT,
         }
     }
 }
+
+/// The title of the font's open dialog, which follows the form when the channel type is Lemon SoundFont Player.
+pub const FONT_TITLE: &str = "Choose a SoundFont for the new channels";
+/// General MIDI's drum channel (MIDI channel 10) and the bank SoundFonts keep drum kits in.
+const DRUM_CHANNEL: u8 = 9;
+const DRUM_BANK: u16 = 128;
 
 /// The form's settings (spec §2).
 #[derive(Debug, Clone, PartialEq)]
@@ -80,6 +89,8 @@ pub struct Options {
     /// MIDI channels 1 to 16.
     pub channels: [bool; 16],
     pub instrument: Instrument,
+    /// The SoundFont the channels play with Lemon SoundFont Player: the last one chosen this session.
+    pub font: Option<PathBuf>,
     /// FILE's form: Start new project.
     pub new_project: bool,
     /// The piano roll's form: Blend with existing data.
@@ -97,6 +108,7 @@ impl Default for Options {
             track: None,
             channels: [true; 16],
             instrument: Instrument::Trio,
+            font: None,
             new_project: true,
             blend: false,
             realign: false,
@@ -143,6 +155,8 @@ thread_local! {
     static LAST: RefCell<Option<Options>> = const { RefCell::new(None) };
     /// An import that waits for the save-changes question (Start new project): its file and settings.
     static PENDING: RefCell<Option<(PathBuf, Options)>> = const { RefCell::new(None) };
+    /// FILE's import that waits for its SoundFont's open dialog: its file, what it read and its settings.
+    static FONT_WAIT: RefCell<Option<(PathBuf, Smf, Options)>> = const { RefCell::new(None) };
 }
 
 /// The settings a form for file `f` opens with: Realign events on for a file with a leading silence (spec §10.5).
@@ -228,12 +242,16 @@ pub fn track_name(f: &Smf, i: usize) -> String {
         .unwrap_or_else(|| format!("Track {}", i + 1))
 }
 
-/// A channel the import makes: its name, its notes and channel control points (channel field 0 until placed).
+/// A channel the import makes: its name, its notes and channel control points (channel field 0 until placed), and the
+/// General MIDI bank and program its MIDI channel plays at its first note (bank 128 on MIDI channel 10), which a
+/// Lemon SoundFont Player channel takes.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Part {
     pub name: String,
     pub notes: Vec<Note>,
     pub controls: Vec<ControlPoint>,
+    pub bank: u16,
+    pub program: u8,
 }
 
 /// What a file gives at the project's PPQ (spec §3 to §6).
@@ -295,7 +313,16 @@ pub fn convert(f: &Smf, o: &Options, ppq: u16) -> Imported {
     for r in &raw {
         let k = part_of(r.track, r.channel);
         let name = if o.per_track { track_name(f, r.track) } else { format!("Channel #{}", r.channel + 1) };
-        let part = parts.entry(k).or_insert_with(|| Part { name, notes: Vec::new(), controls: Vec::new() });
+        // The part's first note (`raw` is in start order) sets its MIDI channel's bank and program.
+        let part = parts.entry(k).or_insert_with(|| {
+            let program = value_at(f, r.track, r.channel, r.start, |k| matches!(k, Ev::Program { .. })).unwrap_or(0);
+            let bank = if r.channel & 15 == DRUM_CHANNEL {
+                DRUM_BANK
+            } else {
+                u16::from(value_at(f, r.track, r.channel, r.start, |k| matches!(k, Ev::Controller { number: 0, .. })).unwrap_or(0))
+            };
+            Part { name, notes: Vec::new(), controls: Vec::new(), bank, program }
+        });
         let (s, e) = (at(r.start), at(r.end));
         part.notes.push(Note {
             position: s,
@@ -359,6 +386,32 @@ pub fn convert(f: &Smf, o: &Options, ppq: u16) -> Imported {
     imp.signatures.sort_by_key(|m| m.position);
     imp.markers.sort_by_key(|m| m.position);
     imp
+}
+
+/// What MIDI channel `channel` holds of events `kind` (program changes, a controller) when a note of track `track`
+/// starts at `tick`: the last at or before it (the track's own on a tie), else the first after it; from any track,
+/// as a MIDI channel is one whichever track sends to it. `None` without one.
+fn value_at(f: &Smf, track: usize, channel: u8, tick: u32, kind: impl Fn(&Ev) -> bool) -> Option<u8> {
+    let mut before: Option<((u32, bool), u8)> = None;
+    let mut after: Option<(u32, u8)> = None;
+    for (ti, t) in f.tracks.iter().enumerate() {
+        for e in t.events.iter().filter(|e| kind(&e.kind) && e.kind.channel() == Some(channel)) {
+            let v = match e.kind {
+                Ev::Program { program, .. } => program,
+                Ev::Controller { value, .. } => value,
+                _ => continue,
+            };
+            if e.tick <= tick {
+                let at = (e.tick, ti == track);
+                if before.is_none_or(|(b, _)| at >= b) {
+                    before = Some((at, v));
+                }
+            } else if after.is_none_or(|(a, _)| e.tick < a) {
+                after = Some((e.tick, v));
+            }
+        }
+    }
+    before.map(|b| b.1).or(after.map(|a| a.1))
 }
 
 /// Whether the form is needed for file `f` while "Show when necessary" applies: notes in more than one track or on
@@ -557,7 +610,8 @@ fn stem(path: &Path) -> String {
 /// The channels' notes go into pattern `n` with the import's control points and signature markers, the markers into
 /// the playlist; the new channels into a filter group named after the file, which the rack then shows (spec §3, §7).
 /// One undo step `IMPORT_STEP`, or (`step` false: a new project's first content) none.
-fn place(s: &mut State, imp: Imported, o: &Options, name: &str, n: u16, step: bool) {
+/// `states`: each part's channel's saved plugin state (Lemon SoundFont Player's), else none.
+fn place(s: &mut State, imp: Imported, o: &Options, states: Vec<Vec<u8>>, name: &str, n: u16, step: bool) {
     use crate::control::command::Command;
     crate::control_ui::settle_ids(s);
     let base = s.session.project.channels.len();
@@ -577,6 +631,7 @@ fn place(s: &mut State, imp: Imported, o: &Options, name: &str, n: u16, step: bo
             target: None,
             points: Vec::new(),
             children: Vec::new(),
+            state: states.get(i).cloned(),
         })
         .collect();
     if s.session.project.pattern(n).is_none() {
@@ -691,13 +746,42 @@ impl App {
         if show {
             self.show_form(Body::Project(Form::Midi(Box::new(MidiForm { path, smf, piano, o, list: None }))));
         } else {
-            self.midi_accepted(path, smf, o, piano);
+            self.midi_accepted(path, smf, o, piano, false);
+        }
+    }
+
+    /// The open dialog for the font FILE's import plays with Lemon SoundFont Player, in the last one's folder with its
+    /// name filled in; the import waits for it.
+    fn ask_font(&mut self, path: PathBuf, smf: Smf, o: Options) {
+        use crate::filedlg::{FileDlg, Mode};
+        let last = o.font.clone();
+        FONT_WAIT.set(Some((path, smf, o)));
+        let mut dlg = FileDlg::new(Mode::Open, FONT_TITLE, "soundfont", Then::MidiFont).filter("SoundFont", &["sf2"]).start(last.as_deref().and_then(Path::parent));
+        if let Some(name) = last.as_deref().and_then(Path::file_name) {
+            dlg = dlg.name(&name.to_string_lossy());
+        }
+        self.file_dialog(dlg);
+    }
+
+    /// The font's open dialog closed: the waiting import plays the font chosen; cancelled, nothing is imported.
+    pub fn midi_font_chosen(&mut self, font: Option<PathBuf>) {
+        let Some((path, smf, o)) = FONT_WAIT.take() else { return };
+        match font {
+            Some(font) => self.midi_accepted(path, smf, Options { font: Some(font), ..o }, false, false),
+            None => {
+                self.state.message = Some(format!("Did not import {}", file_name(&path)));
+                self.invalidate();
+            }
         }
     }
 
     /// The settings are chosen: the piano roll's import at once; FILE's into this project at once, into a new one
-    /// once unsaved changes are answered.
-    fn midi_accepted(&mut self, path: PathBuf, smf: Smf, o: Options, piano: bool) {
+    /// once unsaved changes are answered. FILE's import with Lemon SoundFont Player asks for the font first when
+    /// `ask` (the form was shown) or the last one is gone.
+    fn midi_accepted(&mut self, path: PathBuf, smf: Smf, o: Options, piano: bool, ask: bool) {
+        if !piano && o.instrument == Instrument::SoundFont && (ask || !o.font.as_deref().is_some_and(Path::is_file)) {
+            return self.ask_font(path, smf, o);
+        }
         // Realign for a file with a leading silence is not remembered: the next file opens as the last other import
         // left it (spec §10.5).
         let realign = if leading_silence(&smf) { LAST.with_borrow(|l| l.as_ref().is_some_and(|l| l.realign)) } else { o.realign };
@@ -730,6 +814,17 @@ impl App {
         if imp.parts.is_empty() {
             return self.tell(Kind::Info, TITLE, spans(&["", &file_name(path), " has no notes in the tracks and channels chosen."]));
         }
+        // Lemon SoundFont Player's states come first: a font that can't be used stops the import before anything changes.
+        let states = match (o.instrument, o.font.as_deref()) {
+            (Instrument::SoundFont, Some(font)) => {
+                let wants: Vec<(u16, u8)> = imp.parts.iter().map(|p| (p.bank, p.program)).collect();
+                match crate::soundfont::general_midi_states(font, &wants) {
+                    Ok(v) => v,
+                    Err(e) => return self.tell(Kind::Warning, TITLE, spans(&["Could not use ", &file_name(font), &format!(": {e}.")])),
+                }
+            }
+            _ => Vec::new(),
+        };
         let parts = imp.parts.len();
         if o.new_project {
             self.leave_project();
@@ -748,10 +843,10 @@ impl App {
             crate::playlist::load_view(s);
             // A project with nothing in it counts as saved; the import is its first change.
             self.mark_saved();
-            place(&mut self.state, imp, o, &name, 1, false);
+            place(&mut self.state, imp, o, states, &name, 1, false);
         } else {
             let n = self.state.pattern();
-            place(&mut self.state, imp, o, &name, n, true);
+            place(&mut self.state, imp, o, states, &name, n, true);
         }
         let s = &mut self.state;
         crate::piano::center_keys(s, self.piano_grid.map_or(700.0, |g| g.h));
@@ -828,7 +923,7 @@ impl App {
     /// The form closed: Accept imports; Esc and the caption's × import nothing (spec §2).
     pub fn midi_form_closed(&mut self, f: MidiForm, reply: Reply) {
         if reply == Reply::Button(Answer::Ok) {
-            self.midi_accepted(f.path, f.smf, f.o, f.piano);
+            self.midi_accepted(f.path, f.smf, f.o, f.piano, true);
         }
     }
 
@@ -1132,6 +1227,30 @@ mod tests {
         assert_eq!(c, [199, -200, 12700]);
     }
 
+    /// Each channel's General MIDI bank and program: what its MIDI channel holds at the first note, from any track
+    /// (the note's own on a tie), else the first change after it; MIDI channel 10 plays the drum bank.
+    #[test]
+    fn parts_take_their_channels_program_and_bank() {
+        let ids = |f: &Smf, o: &Options| convert(f, o, 96).parts.iter().map(|p| (p.name.clone(), p.bank, p.program)).collect::<Vec<_>>();
+        let n = |s: &str| s.to_string();
+        assert_eq!(ids(&three(96), &Options::default()), [(n("Piano"), 0, 0), (n("Bass"), 0, 0), (n("Drums"), 128, 0)]);
+        let mut f = three(96);
+        // The conductor track sets the bass's program; the bass track's own change at the same tick wins.
+        f.tracks[0].events.push(ev(0, Ev::Program { channel: 1, program: 40 }));
+        f.tracks[2].events.insert(1, ev(0, Ev::Program { channel: 1, program: 33 }));
+        f.tracks[2].events.insert(1, ev(0, Ev::Controller { channel: 1, number: 0, value: 8 }));
+        // The piano's program comes after its first note; a later change on its channel is not the one.
+        f.tracks[1].events.push(ev(200, Ev::Program { channel: 0, program: 4 }));
+        f.tracks[1].events.push(ev(300, Ev::Program { channel: 0, program: 5 }));
+        // A kit on the drum channel keeps the drum bank whatever bank it selects.
+        f.tracks[3].events.insert(1, ev(0, Ev::Program { channel: 9, program: 16 }));
+        f.tracks[3].events.insert(1, ev(0, Ev::Controller { channel: 9, number: 0, value: 1 }));
+        assert_eq!(ids(&f, &Options::default()), [(n("Piano"), 0, 4), (n("Bass"), 8, 33), (n("Drums"), 128, 16)]);
+        // Per MIDI channel, the same.
+        let per_channel = Options { per_track: false, ..Options::default() };
+        assert_eq!(ids(&f, &per_channel).iter().map(|x| (x.1, x.2)).collect::<Vec<_>>(), [(0, 4), (8, 33), (128, 16)]);
+    }
+
     fn test_app() -> App {
         let mut app = App::new(None);
         app.state.session.project = crate::locked::Locked::new(crate::projects::test_project());
@@ -1208,6 +1327,105 @@ mod tests {
         let _ = std::fs::remove_file(path);
     }
 
+    /// A font file whose presets are `ids` (bank, program), with no zones or samples: all an import reads of it.
+    #[cfg(feature = "stock-soundfont")]
+    fn write_font(tag: &str, ids: &[(u16, u16)]) -> PathBuf {
+        fn ck(id: &[u8], body: &[u8]) -> Vec<u8> {
+            let mut v = id.to_vec();
+            v.extend((body.len() as u32).to_le_bytes());
+            v.extend(body);
+            v
+        }
+        let mut phdr = Vec::new();
+        for &(bank, program) in ids.iter().chain([&(0, 0)]) {
+            phdr.extend([b'p'; 20]);
+            phdr.extend(program.to_le_bytes());
+            phdr.extend(bank.to_le_bytes());
+            phdr.extend([0u8; 14]);
+        }
+        let (mut sdta, mut pdta, mut body) = (b"sdta".to_vec(), b"pdta".to_vec(), b"sfbk".to_vec());
+        sdta.extend(ck(b"smpl", &[0u8; 64]));
+        pdta.extend(ck(b"phdr", &phdr));
+        body.extend([ck(b"LIST", &sdta), ck(b"LIST", &pdta)].concat());
+        let path = std::env::temp_dir().join(format!("os_midi_{tag}_{}.sf2", std::process::id()));
+        std::fs::write(&path, ck(b"RIFF", &body)).unwrap();
+        path
+    }
+
+    /// Issue #440: Lemon SoundFont Player as the channel type. Accept asks for the font; every channel plays it, at
+    /// its program where the font has it (else bank 0's first preset), the drums at the drum kit. Cancelled, the
+    /// import doesn't happen; a file that is not a font stops it with a warning.
+    #[cfg(feature = "stock-soundfont")]
+    #[test]
+    fn soundfont_channel_type_plays_one_font_at_each_program() {
+        let mut f = three(96);
+        f.tracks[2].events.insert(1, ev(0, Ev::Program { channel: 1, program: 33 }));
+        f.tracks[1].events.insert(1, ev(0, Ev::Program { channel: 0, program: 90 }));
+        let path = std::env::temp_dir().join(format!("os_midi_gm_{}.mid", std::process::id()));
+        std::fs::write(&path, os_smf::write(&f)).unwrap();
+        let font = write_font("gm", &[(0, 0), (0, 33), (128, 0)]);
+        let open = |app: &mut App| {
+            crate::dialog::fake::answer(Some(path.clone()));
+            app.import_midi_dialog(false);
+            app.dialog_click(crate::dialog::DHit::Form(FHit::Combo(1)));
+            app.dialog_click(crate::dialog::DHit::Form(FHit::Item(3)));
+            assert_eq!(form(app).unwrap().combo_text(1), crate::soundfont::LEMON_SOUNDFONT);
+        };
+        // Cancelled: nothing changes.
+        let mut app = test_app();
+        let before = app.state.session.project.clone();
+        open(&mut app);
+        let picks = crate::dialog::fake::shown().0;
+        crate::dialog::fake::answer(None);
+        app.dialog_click(crate::dialog::DHit::Form(FHit::Main));
+        assert_eq!(crate::dialog::fake::shown().0, picks + 1, "the font's open dialog showed");
+        assert_eq!(app.state.session.project, before);
+        // Not a font: a warning, nothing changes.
+        open(&mut app);
+        crate::dialog::fake::answer(Some(path.clone()));
+        app.dialog_click(crate::dialog::DHit::Form(FHit::Main));
+        assert_eq!(app.state.session.project, before);
+        assert!(app.state.dialogs.last().is_some_and(|d| matches!(d.body, Body::Msg(_))), "the warning shows");
+        // The font.
+        let mut app = test_app();
+        app.state.session.plugins.available = crate::plugins::builtin();
+        open(&mut app);
+        crate::dialog::fake::answer(Some(font.clone()));
+        app.dialog_click(crate::dialog::DHit::Form(FHit::Main));
+        let p = &app.state.session.project;
+        assert_eq!(p.channels.iter().map(|c| c.name.as_deref().unwrap_or("")).collect::<Vec<_>>(), ["Piano", "Bass", "Drums"]);
+        let got: Vec<(String, u32, u32)> = p
+            .channels
+            .iter()
+            .map(|c| {
+                assert!(crate::soundfont::is_soundfont(c));
+                let b = c.plugin_state.clone().unwrap();
+                let st = lemon_soundfont::state::State::parse(&b).unwrap();
+                let at = |o: usize| u32::from_le_bytes([b[o], b[o + 1], b[o + 2], b[o + 3]]);
+                (st.path(), at(8), at(4) - 1)
+            })
+            .collect();
+        let fp = font.to_string_lossy().into_owned();
+        assert_eq!(got, [(fp.clone(), 0, 0), (fp.clone(), 0, 33), (fp, 128, 0)]);
+        assert!(app.state.session.control.host.is_empty(), "the players start from their states, not as new instances");
+        // The app hosts each from its state; the step's undo and redo keep the states.
+        let rows: Vec<usize> = (0..3).collect();
+        app.sync_soundfont();
+        for &r in &rows {
+            assert!(app.state.session.hosted_rows.contains(&r), "row {r} is hosted");
+            assert_eq!(app.state.session.plugins.soundfont_file_state(r), app.state.session.project.channels[r].plugin_state, "row {r} plays its state");
+        }
+        let after = app.state.session.project.channels.clone();
+        let _ = crate::history_ui::undo(&mut app.state);
+        crate::history_ui::redo(&mut app.state);
+        let states = |c: &[os_model::Channel]| c.iter().map(|c| c.plugin_state.clone()).collect::<Vec<_>>();
+        assert_eq!(states(&app.state.session.project.channels), states(&after));
+        // The next import offers the same font.
+        assert_eq!(LAST.with_borrow(|l| l.as_ref().and_then(|o| o.font.clone())), Some(font.clone()));
+        let _ = std::fs::remove_file(path);
+        let _ = std::fs::remove_file(font);
+    }
+
     /// The piano roll's import replaces the channel's notes unless Blend is on, and selects what it brought.
     #[test]
     fn piano_roll_import() {
@@ -1277,7 +1495,7 @@ mod tests {
         // Realign chosen for an ordinary file is remembered, as the other settings are.
         LAST.set(Some(Options { realign: true, ..Options::default() }));
         let into_this = Options { realign: false, new_project: false, ..Options::default() };
-        app.midi_accepted(path.clone(), os_smf::read(&LATE_NOTE).unwrap(), into_this, false);
+        app.midi_accepted(path.clone(), os_smf::read(&LATE_NOTE).unwrap(), into_this, false, false);
         assert_eq!(LAST.with_borrow(|l| l.as_ref().map(|o| o.realign)), Some(true));
         let _ = std::fs::remove_file(path);
     }
