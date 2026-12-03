@@ -133,10 +133,15 @@ mod tests {
 
     /// A 0.1 s stereo 16-bit WAV at 44.1 kHz: a tone.
     fn wav(name: &str) -> std::path::PathBuf {
+        wav_at(name, 16000.0)
+    }
+
+    /// [`wav`] with the tone's peak at `amp` (16-bit units).
+    fn wav_at(name: &str, amp: f32) -> std::path::PathBuf {
         let frames = 4410usize;
         let mut data = Vec::new();
         for i in 0..frames {
-            let v = ((i as f32 * 0.05).sin() * 16000.0) as i16;
+            let v = ((i as f32 * 0.05).sin() * amp) as i16;
             data.extend(v.to_le_bytes());
             data.extend(v.to_le_bytes());
         }
@@ -195,4 +200,37 @@ mod tests {
         let _ = std::fs::remove_file(path);
     }
 
+    /// Issue #467: a project's kit with samples on several pads, opened again, plays each pad's own sample (the files
+    /// the host gives cover every layer, the empty pads' too).
+    #[test]
+    fn a_reopened_kit_plays_each_pad_its_own_sample() {
+        let st = &crate::settings_file::SettingsStore::memory();
+        let (a, b) = (wav_at("reopen-a", 4000.0), wav_at("reopen-b", 16000.0));
+        let mut s = State::default();
+        s.set_sample(1, &a.to_string_lossy());
+        s.set_sample(4, &b.to_string_lossy());
+        let fl = s.to_bytes();
+        let mut pl = Plugins::default();
+        pl.available = crate::plugins::builtin();
+        pl.set_rate(48000);
+        let index = pl.index_of(LEMON_DRUMS).unwrap();
+        pl.create_with(1, index, Some(&plugin_state(st, &fl))).unwrap();
+        let inst = pl.hosted[&1].plugin.clone() as SharedInstrument;
+        let mut peaks = Vec::new();
+        for pad in [1, 4] {
+            let key = s.pad(pad).unwrap().key as u8;
+            let mut i = inst.lock().unwrap();
+            i.note_on(0, key, 100.0 / 128.0);
+            peaks.push(peak(&mut *i));
+            // Let the one-shot finish before the next pad.
+            for _ in 0..4 {
+                let _ = peak(&mut *i);
+            }
+        }
+        // Pad 2 (index 1) holds the quiet sample, pad 5 the one four times louder.
+        let ratio = peaks[1] / peaks[0];
+        assert!((ratio - 4.0).abs() < 0.4, "pad peaks {peaks:?}: each pad plays its own sample");
+        let _ = std::fs::remove_file(a);
+        let _ = std::fs::remove_file(b);
+    }
 }
