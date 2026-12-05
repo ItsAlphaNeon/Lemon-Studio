@@ -642,6 +642,7 @@ dependencies = [
  "os-plugkit",
  "os-theme",
  "os-ui",
+ "rfd",
  "serde",
  "serde_json",
  "tiny-skia",

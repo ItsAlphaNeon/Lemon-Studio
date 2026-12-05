@@ -741,7 +741,8 @@ impl Logic {
         m
     }
 
-    /// The Options menu (`plugins/ogun.md`, "Controls and ranges"); what is not done is disabled.
+    /// The Options menu (`plugins/ogun.md`, "Controls and ranges"); Resynthesis (not done) and the rows Ogun itself
+    /// greys are disabled.
     fn options_menu(&self) -> MenuDef<Cmd> {
         let check = |m: &mut MenuDef<Cmd>, f: Flag, l: &str| {
             let on = ctl::get(&self.st, Field::Flag(f)) != 0;
@@ -770,7 +771,6 @@ impl Logic {
         tone.head("Portamento", Cmd::None);
         check(&mut tone, Flag::Porta, "Portamento");
         check(&mut tone, Flag::PortaVariable, "Variable time");
-        check(&mut tone, Flag::OneVoice, "Limit to 1 voice per key");
         let mut limit = Self::radios(Field::PortaLimit, &ctl::PORTA_LIMITS, i32::from(self.st.porta_limit));
         limit.sep(Cmd::None);
         tone.submenu("Limit", limit, Cmd::None);
@@ -779,8 +779,19 @@ impl Logic {
             tone.add(MenuItem::item(l).mark(Mark::Radio(self.st.quality == v as i32)), Cmd::Set(Field::Quality, v as i32));
         }
         tone.sep(Cmd::None);
-        off(&mut tone, "Key");
-        off(&mut tone, "Velocity");
+        // Key and Velocity hold the manual's switches. Ogun greys "Link key to pitch" (shown as stored), the key to
+        // seed 1 row and the velocity to attack rows (plugins/ogun.md, "The block after the ints"); link velocity to
+        // volume is stored and, as in Ogun's renders, changes nothing heard.
+        let mut key = MenuDef::new(MenuStyle::Context);
+        key.add(MenuItem::item("Link key to pitch").mark(Mark::Check(self.st.key_pitch != 0)).enabled(false), Cmd::None);
+        off(&mut key, "Link key to timbre Seed 1");
+        check(&mut key, Flag::OneVoice, "Limit to 1 voice per key");
+        tone.submenu("Key", key, Cmd::None);
+        let mut vel = MenuDef::new(MenuStyle::Context);
+        check(&mut vel, Flag::VelVol, "Link velocity to volume");
+        off(&mut vel, "Link velocity to attack time");
+        off(&mut vel, "Link velocity to attack length");
+        tone.submenu("Velocity", vel, Cmd::None);
         m.submenu("Tone", tone, Cmd::None);
         m.sep(Cmd::None);
         check(&mut m, Flag::LinkRelease, "Link timbre release to volume decay");
@@ -1773,6 +1784,33 @@ mod tests {
         assert_eq!(saved(&l).ints[crate::state::CHORUS], 0);
         l.pick(&MenuReq::Options, Cmd::Effect(Fx::Reverb(false)), 0.0, 0.0);
         assert!(!saved(&l).reverb_on);
+    }
+
+    /// Tone > Velocity > Link velocity to volume flips the state's byte 222 and is shown ticked; Tone > Key holds
+    /// the one voice switch.
+    #[test]
+    fn tone_key_and_velocity() {
+        let mut l = logic();
+        let m = l.menu(&MenuReq::Options);
+        let cmd = m.find("Link velocity to volume").unwrap();
+        assert_eq!(cmd, Cmd::Toggle(Field::Flag(Flag::VelVol)));
+        assert_eq!(m.find("Limit to 1 voice per key"), Some(Cmd::Toggle(Field::Flag(Flag::OneVoice))));
+        assert_eq!(l.st.vel_vol, 1);
+        l.pick(&MenuReq::Options, cmd.clone(), 0.0, 0.0);
+        assert_eq!(saved(&l).vel_vol, 0);
+        assert_eq!(saved(&l).stream()[222], 0);
+        let ticked = |l: &Logic| {
+            let m = l.menu(&MenuReq::Options);
+            let tone = m.items.iter().position(|it| matches!(it, MenuItem::Item { label, .. } if label == "Tone")).unwrap();
+            let tone = m.sub(tone).unwrap();
+            let vel = tone.items.iter().position(|it| matches!(it, MenuItem::Item { label, .. } if label == "Velocity")).unwrap();
+            let vel = tone.sub(vel).unwrap();
+            matches!(&vel.items[0], MenuItem::Item { mark: Mark::Check(true), enabled: true, .. })
+        };
+        assert!(!ticked(&l));
+        l.pick(&MenuReq::Options, cmd, 0.0, 0.0);
+        assert_eq!(saved(&l).vel_vol, 1);
+        assert!(ticked(&l));
     }
 
     /// The hint names what the mouse is over; About shows and goes.
