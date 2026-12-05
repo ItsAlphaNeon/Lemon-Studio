@@ -351,12 +351,24 @@ impl FaderGroup {
     }
 }
 
+/// The setting that keeps the layout combo's choice for the next start, by its name (Lemon Studio's own).
+const LAYOUT_KEY: &str = "mixer_layout";
+
+/// The layout chosen last, if it is one that is drawn; Wide otherwise.
+fn saved_layout() -> u8 {
+    crate::prefs::text(LAYOUT_KEY)
+        .and_then(|name| LAYOUTS.iter().position(|l| *l == name))
+        .map(|i| i as u8)
+        .filter(|&l| crate::views::mixer::layout_strip_w(l).is_some())
+        .unwrap_or(WIDE)
+}
+
 /// How many meter readings a waveform keeps: more than the tallest meter has pixels.
 pub const WAVE_LEN: usize = 600;
 
 impl Default for MixerUi {
     fn default() -> Self {
-        MixerUi { sel: Vec::new(), layout: WIDE, meters: Vec::new(),
+        MixerUi { sel: Vec::new(), layout: saved_layout(), meters: Vec::new(),
             meter_cfg: Default::default(), meter_at: None, solo: None, wheel_grab: None, waveforms: false, waves: Vec::new(), extra: true,
             faders: FaderGroup::default(), move_grab: None, submix: None }
     }
@@ -1878,6 +1890,7 @@ fn run_now(app: &mut App, c: MCmd) -> Option<String> {
         MCmd::Layout(l) => {
             if crate::views::mixer::layout_strip_w(l).is_some() {
                 s.mixer.layout = l;
+                crate::prefs::set_text(LAYOUT_KEY, LAYOUTS[usize::from(l)]);
             }
             None
         }
@@ -2455,6 +2468,7 @@ mod tests {
                 continue;
             }
             assert_eq!(a.state.mixer.layout, i);
+            assert_eq!(MixerUi::default().layout, i, "{l} is kept for the next start");
             let on = layout_menu(&a.state, 0.0, 0.0).items.into_iter().find(|it| it.label == l).unwrap().mark;
             assert_eq!(on, Mark::Radio(true), "{l} ticked");
             let d = docks(&a.state);
