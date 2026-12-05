@@ -1144,6 +1144,12 @@ pub struct State {
     /// spec: ui/close-windows.md §2).
     pub no_focus: bool,
     pub show_browser: bool,
+    /// The chord the keys held on the MIDI devices and the typing and touch keyboards make, if they make one
+    /// (`App::typing_lit_changed`; shown by Show detected MIDI chords near the status bar).
+    pub chord_held: Option<String>,
+    /// Browser options > Auto-hide put the browser away (spec: ui/browser.md §4): it comes back at the window's left
+    /// edge (`crate::browser::autohide_move`).
+    pub browser_tucked: bool,
     pub rack_pos: (f32, f32),
     pub rack_size: (f32, f32),
     /// Horizontal step scroll of the rack, pixels.
@@ -1341,9 +1347,14 @@ impl State {
         self.z.iter().rev().copied().find(|&w| self.is_max(w))
     }
 
+    /// Whether the browser panel is on screen: switched on, and not put away by Auto-hide.
+    pub fn browser_shown(&self) -> bool {
+        self.show_browser && !self.browser_tucked
+    }
+
     /// The workspace: right of the browser, below the toolbar.
     pub fn work_rect(&self) -> Rect {
-        let left = if self.show_browser { views::browser_w(self) } else { 0.0 };
+        let left = if self.browser_shown() { views::browser_w(self) } else { 0.0 };
         let top = views::work_y(self);
         Rect::new(left, top, (self.screen.0 - left).max(0.0), (self.screen.1 - top).max(0.0))
     }
@@ -1618,6 +1629,8 @@ impl App {
                 z: vec![Win::Playlist, Win::ChannelRack],
                 no_focus: false,
                 show_browser: true,
+                chord_held: None,
+                browser_tucked: false,
                 rack_pos: crate::arrange::RACK_POS,
                 rack_size: views::rack::DEFAULT_SIZE,
                 rack_scroll_x: 0.0,
@@ -5779,6 +5792,9 @@ impl App {
     pub fn mouse_move(&mut self, x: f32, y: f32) -> bool {
         self.mouse = (x, y);
         self.hold_moved(x, y);
+        if self.drag.is_none() && crate::browser::autohide_move(&mut self.state, x, y) {
+            self.invalidate();
+        }
         // A drag between windows came onto another surface: its ghost leaves the one it was drawn on.
         if self.cross_drag() && self.state.drag_on != self.state.surface {
             self.state.drag_on = self.state.surface;
@@ -8410,6 +8426,15 @@ impl App {
         let channels = &self.state.session.project.channels;
         let midi = self.state.session.midi_play.lit().chain(self.state.touch.held.map(|(key, row)| (row, u16::from(key))));
         self.state.piano.typed = self.typing_held.iter().map(|&(_, row, key)| (row, key)).chain(midi).filter_map(|(row, key)| Some((channels.get(row)?.index, i32::from(key)))).collect();
+        // Show detected MIDI chords near the status bar (spec: ui/toolbar-menu.md §8): the held keys' chord.
+        let keys: Vec<i32> = self.state.piano.typed.iter().map(|&(_, k)| k).collect();
+        let chord = crate::chord_stamp::name_of_keys(&keys);
+        if chord != self.state.chord_held {
+            self.state.chord_held = chord;
+            if self.state.toolbar.chords {
+                self.invalidate();
+            }
+        }
         match self.piano_grid {
             Some(g) => self.damage_rect(Rect::new(g.x - 73.0, g.y, 73.0, g.h)),
             None => self.invalidate(),
@@ -9823,6 +9848,7 @@ impl App {
             Switch::Separators => s.toolbar.separators = !s.toolbar.separators,
             Switch::Flat => s.toolbar.flat = !s.toolbar.flat,
             Switch::HintBar => s.toolbar.hint_bar = !s.toolbar.hint_bar,
+            Switch::Chords => s.toolbar.chords = !s.toolbar.chords,
             Switch::Hide => {
                 s.toolbar.hidden = !s.toolbar.hidden;
                 s.bar.editing = false;
@@ -14654,6 +14680,27 @@ mod tests {
         }
         fake::live(false);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Show detected MIDI chords near the status bar (spec: ui/toolbar-menu.md §8): the chord of the keys held on the
+    /// typing keyboard is kept while they are held; the entry ticks and unticks.
+    #[test]
+    fn held_keys_name_their_chord() {
+        let mut app = App::new(None);
+        app.state.toggles.push("typing");
+        let entry = |app: &App| crate::views::menus::toolbar_items(&app.state).into_iter().find(|i| i.label.starts_with("Show detected MIDI chords")).unwrap();
+        assert_eq!((entry(&app).enabled, entry(&app).mark), (true, crate::playlist::Mark::Check(false)));
+        app.toolbar_switch(crate::views::toolbar::Switch::Chords);
+        assert_eq!(entry(&app).mark, crate::playlist::Mark::Check(true));
+        for code in [KeyCode::KeyZ, KeyCode::KeyC] {
+            assert!(app.typing_key(code, true, false, false));
+        }
+        assert_eq!(app.state.chord_held, None, "C and E alone are no chord of the list");
+        assert!(app.typing_key(KeyCode::KeyB, true, false, false));
+        assert_eq!(app.state.chord_held.as_deref(), Some("C Major"));
+        app.typing_key(KeyCode::KeyB, false, false, false);
+        assert_eq!(app.state.chord_held, None);
+        app.toolbar_switch(crate::views::toolbar::Switch::Chords);
     }
 
     /// The wheel in an open menu (spec: ui/menus.md "The wheel in menus"): a notch lights the next row that can be
@@ -23058,7 +23105,7 @@ mod tests {
         }
         app.act(Action::Clock);
         let next = App::new(None);
-        assert_eq!(next.state.toolbar, Opts { separators: false, flat: true, hint_bar: true, hidden: false });
+        assert_eq!(next.state.toolbar, Opts { separators: false, flat: true, hint_bar: true, hidden: false, chords: false });
         assert_eq!(next.state.clock.mode, crate::clock::Mode::Msc);
     }
 
@@ -23252,7 +23299,7 @@ mod tests {
         let mut app = App::new(None);
         app.state.session.project = crate::locked::Locked::new(test_project());
         frame(&mut app, &mut c, None);
-        assert_eq!(app.state.toolbar, Opts { separators: true, flat: false, hint_bar: false, hidden: false });
+        assert_eq!(app.state.toolbar, Opts { separators: true, flat: false, hint_bar: false, hidden: false, chords: false });
         // The menu, from the hint panel and from bare background.
         let open = |app: &mut App, c: &mut Canvas, (x, y): (f32, f32)| {
             app.mouse_move(x, y);
@@ -23274,7 +23321,7 @@ mod tests {
             ("Edit", true, Mark::Check(false)),
             ("Separators", true, Mark::Check(true)),
             ("Flat buttons", true, Mark::Check(false)),
-            ("Show detected MIDI chords near the status bar", false, Mark::Check(false)),
+            ("Show detected MIDI chords near the status bar", true, Mark::Check(false)),
             ("Status bar", true, Mark::Check(false)),
             ("Hide", true, Mark::Check(false)),
         ] {

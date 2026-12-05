@@ -183,6 +183,8 @@ impl App {
                 }
                 save_opts(&s.browser_opts);
                 s.browser_scroll = s.browser_scroll.min(view::max_scroll(s));
+                // Auto-hide: the browser stays until the mouse next leaves it (`autohide_move`).
+                s.browser_tucked = false;
             }
             BCmd::History(dir) => {
                 let pos = s.browser_hist_pos as isize + dir;
@@ -355,7 +357,7 @@ impl App {
     /// Whether the mouse is over the docked browser.
     pub fn over_browser(&self) -> bool {
         let (x, y) = self.mouse;
-        self.state.show_browser && x < crate::views::browser_w(&self.state) && y >= crate::views::work_y(&self.state)
+        self.state.browser_shown() && x < crate::views::browser_w(&self.state) && y >= crate::views::work_y(&self.state)
     }
 
     /// Whether typed letters belong to the browser search (the typing keyboard leaves them alone).
@@ -529,7 +531,7 @@ impl App {
 
     /// A hovered row's scrolling label (spec §9): repainted whenever its offset moves; the scroll ends with the hover.
     pub fn marquee_tick(&mut self, now: std::time::Instant) {
-        let hovered = self.state.show_browser && matches!(self.hover, Some(Action::BrowserRow(_)));
+        let hovered = self.state.browser_shown() && matches!(self.hover, Some(Action::BrowserRow(_)));
         let m = self.state.browser_marquee.get_mut();
         let Some(mq) = m.as_ref() else { return };
         if !hovered {
@@ -1224,6 +1226,25 @@ pub fn row_menu(s: &crate::app::State, row: &view::Row) -> Vec<PItem> {
     items
 }
 
+/// How far right of the browser the mouse goes before Auto-hide puts it away.
+const AUTOHIDE_MARGIN: f32 = 24.0;
+
+/// Browser options > Auto-hide (spec §4), on a mouse move to (`x`, `y`): the browser goes away once the mouse is well
+/// right of it, and comes back when the mouse reaches the window's left edge under the toolbar. It stays while its
+/// search box has the keys or one of its menus is open. Returns whether it came or went.
+pub fn autohide_move(s: &mut crate::app::State, x: f32, y: f32) -> bool {
+    let was = s.browser_tucked;
+    if !s.show_browser || !view::opt(s, view::OPT_AUTOHIDE) {
+        s.browser_tucked = false;
+    } else if was {
+        s.browser_tucked = !(x <= 1.0 && y >= crate::views::work_y(s));
+    } else {
+        let busy = s.browser_search_focus || s.playlist.popup.is_some() || s.menu_open.is_some();
+        s.browser_tucked = !busy && x > crate::views::browser_w(s) + AUTOHIDE_MARGIN;
+    }
+    s.browser_tucked != was
+}
+
 /// The browser options menu, from the FL screenshot (spec §4).
 pub fn options_menu(s: &crate::app::State) -> Vec<PItem> {
     let b = |label: &'static str, c: BCmd| PItem::new(label, Cmd::Browser(c));
@@ -1255,7 +1276,7 @@ pub fn options_menu(s: &crate::app::State) -> Vec<PItem> {
         b("Send previous to selected channel", BCmd::Send(-1)).key("Shift+Up"),
         b("Send next to selected channel", BCmd::Send(1)).key("Shift+Down"),
         PItem::head("View"),
-        dead("Auto-hide", view::OPT_AUTOHIDE),
+        t("Auto-hide", view::OPT_AUTOHIDE),
         dead("Hide while dragging (when detached)", view::OPT_HIDEDRAG),
         dead("Auto contrast text", view::OPT_CONTRAST),
         PItem::sub("Show icons and text on tabs", vec![PItem::not_yet("Contents not captured yet")]),
@@ -1379,6 +1400,32 @@ mod tests {
 
     use crate::app::{Action, App};
     use os_ui::Canvas;
+
+    /// Options > Auto-hide (spec §4): the browser goes once the mouse is well right of it, the workspace taking its
+    /// place, and comes back at the window's left edge; off, it stays.
+    #[test]
+    fn auto_hide_puts_the_browser_away_and_brings_it_back() {
+        let mut app = App::new(None);
+        let (bw, top) = (crate::views::browser_w(&app.state), crate::views::work_y(&app.state));
+        let auto = options_menu(&app.state).into_iter().find(|i| i.label == "Auto-hide").unwrap();
+        assert_eq!((auto.enabled, auto.mark), (true, Mark::Check(false)));
+        app.mouse_move(bw + 200.0, top + 100.0);
+        assert!(app.state.browser_shown(), "off: the browser stays");
+        crate::playlist::run(&mut app, auto.cmd);
+        app.state.browser_opts.insert(view::OPT_AUTOHIDE);
+        assert!(app.state.browser_shown(), "it stays until the mouse leaves it");
+        app.mouse_move(bw + 10.0, top + 100.0);
+        assert!(app.state.browser_shown(), "just past its edge: still there");
+        app.mouse_move(bw + 200.0, top + 100.0);
+        assert!(!app.state.browser_shown() && app.state.show_browser);
+        assert_eq!(app.state.work_rect().x, 0.0, "the workspace takes its place");
+        app.mouse_move(40.0, top + 100.0);
+        assert!(!app.state.browser_shown(), "only the edge brings it back");
+        app.mouse_move(0.0, top + 100.0);
+        assert!(app.state.browser_shown());
+        assert_eq!(app.state.work_rect().x, bw);
+        app.state.browser_opts.remove(view::OPT_AUTOHIDE);
+    }
 
     /// A temporary folder holding `files` (paths relative to it; audio files get a short WAV, others nothing).
     fn folder(name: &str, files: &[&str]) -> std::path::PathBuf {

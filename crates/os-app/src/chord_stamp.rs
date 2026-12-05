@@ -274,7 +274,12 @@ pub fn detect(keys: &[i32]) -> Option<(u8, usize)> {
 /// The chord name of notes (§4): the root's name, then the chord's short name.
 pub fn name_of(notes: &[Note]) -> Option<String> {
     let keys: Vec<i32> = notes.iter().map(|n| i32::from(n.key)).collect();
-    let (root, k) = detect(&keys)?;
+    name_of_keys(&keys)
+}
+
+/// The chord name of keys, as `name_of` gives it for notes.
+pub fn name_of_keys(keys: &[i32]) -> Option<String> {
+    let (root, k) = detect(keys)?;
     Some(format!("{} {}", os_model::NOTE_NAMES[usize::from(root)], advanced_label(k)))
 }
 
