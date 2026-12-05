@@ -149,6 +149,9 @@ pub enum Then {
     PerfMarkers(u8, u8),
     /// The update offered (`crate::update`): Install (Yes), Skip this version (No) or Later (Cancel).
     Update(crate::update::Found),
+    /// Merge automation clips' links question for these clips (`crate::playlist_merge::links_chosen`): Keep the first
+    /// clip's links (Yes), Merge all links (No), Delete all links (Ok) or Cancel.
+    MergeAutomation(Vec<usize>),
 }
 
 /// What waits for the save-changes question.

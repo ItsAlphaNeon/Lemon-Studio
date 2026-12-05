@@ -216,6 +216,9 @@ pub enum MCmd {
     RenderArmed,
     /// A track's input (true) or output latency setting: Reset (`None`), or Set in ms / samples / beats (the value box).
     Latency(u16, bool, Option<crate::typein::LatUnit>),
+    /// The latency menus' check: the input clock's (true) Adjust position of recorded audio, the track latency's Delay
+    /// audio output; on or off.
+    LatencyCheck(u16, bool, bool),
     /// The track menu's Group entries (spec: ui/mixer.md §6.1 "Group, Layout and CPU entries"): Separator on or off for
     /// the target tracks, Create group... (its name box, then `create_group`), Auto color group, Select ▸ Group.
     Separator(u16),
@@ -688,6 +691,22 @@ pub fn set_latency(s: &mut State, t: u16, input: bool, ms: f32) {
         return;
     }
     s.message = Some(format!("{} - {} latency: {}", name(&s.session, t), if input { "Input" } else { "Track" }, latency_text(ms)));
+}
+
+/// Turns track `t`'s Adjust position of recorded audio (`input`) or Delay audio output on or off: one undo step, "Track
+/// latency", saved with the project (event 236 flags 0x8000 / 0x4000); playback takes it at once.
+pub fn set_latency_check(s: &mut State, t: u16, input: bool, on: bool) {
+    track_ids(s);
+    if track(&s.session, t).is_none_or(|m| (if input { m.adjust_recorded } else { m.delay_output }) == on) {
+        return;
+    }
+    let c = if input { set_track!(s, t, adjust_recorded: on) } else { set_track!(s, t, delay_output: on) };
+    if let Some(e) = c.and_then(|c| apply(s, LATENCY, vec![c])) {
+        s.message = Some(e);
+        return;
+    }
+    let what = if input { "Adjust position of recorded audio" } else { "Delay audio output" };
+    s.message = Some(format!("{} - {what}: {}", name(&s.session, t), if on { "on" } else { "off" }));
 }
 
 /// The undo step of a latency setting.
@@ -1726,6 +1745,10 @@ fn run_now(app: &mut App, c: MCmd) -> Option<String> {
             crate::typein_ui::open(s, crate::typein::Target::Latency(t, input, u), at);
             None
         }
+        MCmd::LatencyCheck(t, input, on) => {
+            set_latency_check(s, t, input, on);
+            None
+        }
         MCmd::CreateGroup(n) => {
             crate::playlist::start_edit(s, EditTarget::MixerGroup(n), at);
             None
@@ -2283,10 +2306,14 @@ pub fn input_items(s: &crate::session::Session, t: u16, marked: bool) -> Option<
 }
 
 /// The input clock's (`input`) or the track latency combo's menu (spec: audio/track-io.md §1.1, §2.6): Reset, Set in
-/// ms / samples / beats; the original's other entries are greyed (its own greyed ones checked as it shows them).
+/// ms / samples / beats, and the checks Adjust position of recorded audio (input) and Delay audio output (greyed on the
+/// master, which has no direct output of its own). Set from ▸ and Bypass track latency compensation stay greyed at FL's
+/// defaults: Lemon shows no track's measured plugin delay to set from, and the bypass needs engine states and a saved
+/// place that are not established.
 pub fn latency_menu(s: &crate::session::Session, t: u16, input: bool, x: f32, y: f32) -> Popup {
     use crate::typein::LatUnit;
     let now = track(s, t).map_or(0.0, |m| if input { m.latency_in } else { m.latency_out });
+    let check = |on: bool| Cmd::Mixer(MCmd::LatencyCheck(t, input, !on));
     let set = |label: &'static str, u: LatUnit| PItem::new(label, Cmd::Mixer(MCmd::Latency(t, input, Some(u))));
     let reset = PItem::new("Reset", Cmd::Mixer(MCmd::Latency(t, input, None)));
     let mut items = vec![
@@ -2297,12 +2324,15 @@ pub fn latency_menu(s: &crate::session::Session, t: u16, input: bool, x: f32, y:
         set("Set in beats...", LatUnit::Beats),
     ];
     if input {
-        items.extend([PItem::sep(), PItem::not_yet("Adjust position of recorded audio").mark(Mark::Check(true))]);
+        let on = track(s, t).is_none_or(|m| m.adjust_recorded);
+        items.extend([PItem::sep(), PItem::new("Adjust position of recorded audio", check(on)).mark(Mark::Check(on))]);
     } else {
+        let on = track(s, t).is_none_or(|m| m.delay_output);
+        let delay = PItem::new("Delay audio output", check(on)).mark(Mark::Check(on));
         items.extend([
             PItem::sub("Set from", vec![PItem::not_yet("(nothing to set it from)")]),
             PItem::sep(),
-            PItem::not_yet("Delay audio output").mark(Mark::Check(true)),
+            if t == 0 { delay.off() } else { delay },
             PItem::head("Bypass track latency compensation"),
             PItem::not_yet("Never").mark(Mark::Radio(true)),
             PItem::not_yet("Always").mark(Mark::Radio(false)),
@@ -2506,7 +2536,8 @@ mod tests {
         assert_eq!(out[0].0, "Track latency: (none)");
         assert_eq!(out[1], ("Reset".to_string(), false), "nothing to reset");
         assert!(out[2..5].iter().all(|(_, on)| *on));
-        assert!(out.iter().any(|(l, on)| l == "Delay audio output" && !on));
+        assert!(out.iter().any(|(l, on)| l == "Delay audio output" && *on));
+        assert!(out.iter().any(|(l, on)| l == "Never" && !on), "the bypass stays greyed");
         let input = labels(&latency_menu(&a.state.session, 2, true, 0.0, 0.0));
         assert_eq!(input[0].0, "Input latency: (none)");
         assert_eq!(input.last().unwrap().0, "Adjust position of recorded audio");
@@ -2534,6 +2565,35 @@ mod tests {
         crate::history_ui::undo(&mut a.state);
         assert_eq!(track(&a.state.session, 2).unwrap().latency_in, 0.0);
         assert_eq!(track(&a.state.session, 2).unwrap().latency_out, 12.5);
+    }
+
+    /// The latency menus' checks, Adjust position of recorded audio and Delay audio output: on by default, each click one
+    /// "Track latency" step that undoes; Delay audio output is greyed on the master.
+    #[test]
+    fn latency_checks_toggle_and_undo() {
+        let mut a = app();
+        a.state.session.control.settle(a.state.session.project.get_mut());
+        let entry = |a: &App, t: u16, input: bool, label: &str| {
+            let m = latency_menu(&a.state.session, t, input, 0.0, 0.0);
+            let i = m.items.iter().find(|i| i.label == label).unwrap();
+            (i.enabled, i.mark == Mark::Check(true), i.cmd.clone())
+        };
+        let (enabled, on, cmd) = entry(&a, 2, false, "Delay audio output");
+        assert!(enabled && on);
+        assert_eq!(cmd, Cmd::Mixer(MCmd::LatencyCheck(2, false, false)));
+        assert!(!entry(&a, 0, false, "Delay audio output").0, "greyed on the master");
+        run(&mut a, MCmd::LatencyCheck(2, false, false));
+        assert!(!track(&a.state.session, 2).unwrap().delay_output);
+        assert!(!entry(&a, 2, false, "Delay audio output").1, "unchecked");
+        let (enabled, on, _) = entry(&a, 2, true, "Adjust position of recorded audio");
+        assert!(enabled && on);
+        run(&mut a, MCmd::LatencyCheck(2, true, false));
+        assert!(!track(&a.state.session, 2).unwrap().adjust_recorded);
+        assert!(track(&a.state.session, 3).unwrap().delay_output, "other tracks keep theirs");
+        crate::history_ui::undo(&mut a.state);
+        assert!(track(&a.state.session, 2).unwrap().adjust_recorded);
+        crate::history_ui::undo(&mut a.state);
+        assert!(track(&a.state.session, 2).unwrap().delay_output);
     }
 
     /// spec: audio/track-io.md §1.3, §1.4, §2.3: the record menu; choosing an input asks once; the edits undo, arming
