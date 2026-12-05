@@ -2275,6 +2275,11 @@ impl App {
                     crate::mixer::external_only(&mut self.state, t);
                 }
             }
+            Then::MergeAutomation(idx) => {
+                if let Some(m) = crate::playlist_merge::links_chosen(&mut self.state, &idx, &reply) {
+                    self.state.message = Some(m);
+                }
+            }
             Then::SavePreset(key) => {
                 if let Some(p) = file {
                     self.state.message = crate::presets_ui::save_chosen(self, key, p);
