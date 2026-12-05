@@ -28,8 +28,23 @@ pub fn layout_strip_w(layout: u8) -> Option<f32> {
         mx::WIDE => Some(STRIP_W),
         mx::WIDE_2 => Some(52.0),
         mx::WIDE_3 => Some(60.0),
+        mx::WIDE_ALT => Some(STRIP_W),
         _ => None,
     }
+}
+
+/// Height (unscaled) of the name row under the meter in an "alt" layout (Lemon Studio's choice, not measured).
+pub const NAME_ROW: f32 = 18.0;
+
+/// Whether mixer layout `layout` puts the track names under the peak meters (the "alt" layouts, spec §6.4).
+pub fn names_under(layout: u8) -> bool {
+    layout == mx::WIDE_ALT
+}
+
+/// The name row under an "alt" layout's meter: from the shortened meter's bottom `y0` to Wide's meter bottom `y1`,
+/// across the strip less 2 px each side.
+pub fn name_row(left: f32, w: f32, y0: f32, y1: f32) -> Rect {
+    Rect::new(left + 2.0, y0 + 2.0, w - 4.0, y1 - y0 - 2.0)
 }
 
 /// The insert strips' pitch in the current mixer layout.
@@ -430,10 +445,13 @@ fn title_tools(ui: &mut Ui, s: &State, r: Rect) {
     let hov = ui.hit(pb, Action::Mix(MHit::AddAfter), "Add a new track after the selected track");
     let ink = ui.hover_ink(hov, pb, ui.t.tx(0xc4ccd0), ui.t.tx(0xffffff));
     icons::draw(ui.c, Icon::Plus, Rect::new(r.x + 110.0 + px, y - 7.0, 14.0, 14.0), ink);
-    let lb = Rect::new(r.x + 130.0 + px, r.y + 2.0, 50.0, 20.0);
+    // The combo shows the current layout's name; its hit rect is at least 50 px and grows with a longer name.
+    let label = mx::LAYOUTS.get(usize::from(s.mixer.layout)).copied().unwrap_or("Wide");
+    let lw = (ui.c.text_width(Font::new(17), label) + 8.0).max(50.0);
+    let lb = Rect::new(r.x + 130.0 + px, r.y + 2.0, lw, 20.0);
     let hov = ui.hit(lb, Action::Mix(MHit::Layout), "Mixer layout");
     let ink = ui.hover_ink(hov, lb, ui.t.tx(0xb8c4cb), ui.t.tx(0xffffff));
-    ui.c.text(Font::new(17), r.x + 134.0 + px, r.y + 2.0, ink, "Wide");
+    ui.c.text(Font::new(17), r.x + 134.0 + px, r.y + 2.0, ink, label);
 }
 
 fn mix(a: Color, b: Color, t: f32) -> Color {
@@ -599,8 +617,11 @@ fn strip(ui: &mut Ui, s: &State, n: u16, left: f32, w: f32, bottom: f32, f: &Fra
     ui.c.fill_rrect(Rect::new(left + 1.0, ly.y(PANEL_Y0), w - 2.0, ly.y(PANEL_Y1) - ly.y(PANEL_Y0)), 9.0, ui.t.s(0x1d1f21));
     ui.c.fill_rect(Rect::new(left + 1.0, ly.y(PANEL_Y0), w - 2.0, 12.0), ui.t.s(0x1d1f21));
 
-    // Meter slot with its tick marks; the selected strip gets a green frame.
-    let meter = Rect::new(mx - 7.5, ly.y(METER_Y0), 16.0, ly.y(METER_Y1) - ly.y(METER_Y0));
+    // Meter slot with its tick marks; the selected strip gets a green frame. An "alt" layout shortens it by the
+    // name's row under it.
+    let names_under = names_under(s.mixer.layout);
+    let meter_y1 = if names_under { METER_Y1 - NAME_ROW } else { METER_Y1 };
+    let meter = Rect::new(mx - 7.5, ly.y(METER_Y0), 16.0, ly.y(meter_y1) - ly.y(METER_Y0));
     if lemon {
         ui.c.fill_rrect(meter, lk::r_small(t), ui.t.s(0x191d1e));
         ui.c.fill_rrect(Rect::new(meter.x + 2.0, meter.y + 2.0, 12.0, meter.h - 4.0), 2.5, ui.t.s(0x232729));
@@ -639,18 +660,32 @@ fn strip(ui: &mut Ui, s: &State, n: u16, left: f32, w: f32, bottom: f32, f: &Fra
         });
     // Change icon... (Lemon Studio's design): the icon at the bottom of the name's column, the name above it.
     let icon = crate::playlist::window_icon(&s.session.project, crate::playlist::TRACK_ICON_KEY + usize::from(n));
-    if let Some(ic) = icon {
-        icons::draw(ui.c, ic, Rect::new(sx - 9.0, meter.bottom() - 12.0, 12.0, 12.0), name_c);
+    if names_under {
+        // "alt" layouts (spec: ui/mixer.md §6.4): the name in a row under the peak meter, across the strip, clipped;
+        // the icon (if any) leads it. Lemon Studio's drawing: FL's alt views were not measured.
+        let row = name_row(left, w, ly.y(meter_y1), ly.y(METER_Y1));
+        ui.c.push_clip(row);
+        let mut x = row.x + 1.0;
+        if let Some(ic) = icon {
+            icons::draw(ui.c, ic, Rect::new(x, row.y + (row.h - 12.0) / 2.0, 12.0, 12.0), name_c);
+            x += 14.0;
+        }
+        ui.c.text_mid(Font::new(13), x, row.y + row.h / 2.0, name_c, &name);
+        ui.c.pop_clip();
+    } else {
+        if let Some(ic) = icon {
+            icons::draw(ui.c, ic, Rect::new(sx - 9.0, meter.bottom() - 12.0, 12.0, 12.0), name_c);
+        }
+        let lead = if icon.is_some() { 15.0 } else { 0.0 };
+        ui.c.push_clip(Rect::new(c0 + 2.0, ly.y(PANEL_Y0), 20.0, ly.y(METER_Y1) - ly.y(PANEL_Y0)));
+        // View ▸ Names at top: the name ends at the column's top instead of starting above the LED.
+        let mut y0 = meter.bottom() - 1.0 - lead;
+        if mx::view_opts::names_top() {
+            y0 = y0.min(ly.y(PANEL_Y0) + 4.0 + ui.c.text_width(Font::new(15), &name));
+        }
+        ui.c.text_vertical(Font::new(15), sx - 7.0, y0, name_c, &name);
+        ui.c.pop_clip();
     }
-    let lead = if icon.is_some() { 15.0 } else { 0.0 };
-    ui.c.push_clip(Rect::new(c0 + 2.0, ly.y(PANEL_Y0), 20.0, ly.y(METER_Y1) - ly.y(PANEL_Y0)));
-    // View ▸ Names at top: the name ends at the column's top instead of starting above the LED.
-    let mut y0 = meter.bottom() - 1.0 - lead;
-    if mx::view_opts::names_top() {
-        y0 = y0.min(ly.y(PANEL_Y0) + 4.0 + ui.c.text_width(Font::new(15), &name));
-    }
-    ui.c.text_vertical(Font::new(15), sx - 7.0, y0, name_c, &name);
-    ui.c.pop_clip();
 
     let enabled = track.is_none_or(|m| m.enabled);
     ui.hit(Rect::new(kx - 7.0, ly.y(LED_Y) - 7.0, 14.0, 14.0), Action::Mix(MHit::Led(n)), "Mute / solo");

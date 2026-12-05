@@ -167,7 +167,7 @@ pub enum MCmd {
     RouteFrom { src: u16, only: bool, side: bool },
     /// Create submix...: the other selected tracks routed to this one, then its name box (`selection::create_submix`).
     Submix(u16),
-    /// Layout menu: pick a layout that is drawn (Wide, Wide 2, Wide 3; the others are greyed out).
+    /// Layout menu: pick a layout that is drawn (Wide, Wide 2, Wide 3, Wide alt; the others are greyed out).
     Layout(u8),
     /// Options ▸ Cable physics: open / close the cables' debug panel (Lemon Studio's own).
     CablePhysics,
@@ -278,6 +278,8 @@ pub const WIDE: u8 = 3;
 /// Indices of "Wide 2" and "Wide 3": Wide's strip, wider (`views::mixer::layout_strip_w`).
 pub const WIDE_2: u8 = 4;
 pub const WIDE_3: u8 = 5;
+/// Index of "Wide alt": Wide with the names under the peak meters (`views::mixer::names_under`).
+pub const WIDE_ALT: u8 = 6;
 
 /// Mixer state that is not project data.
 pub struct MixerUi {
@@ -1373,9 +1375,9 @@ pub fn options_menu(s: &State, x: f32, y: f32) -> Popup {
 }
 
 /// Layout combo menu (§6.4): Wide, Wide 2 and Wide 3 are drawn (the same strip at 44, 52 and 60 px; only 44 was
-/// measured, the wider two are Lemon Studio's choice). Compact and Compact 2 (narrower strips need the strip's
-/// controls re-laid out), the two "alt" layouts (names under the peak meters) and Extra large (each track's effects
-/// listed under it) are not drawn yet and stay greyed out.
+/// measured, the wider two are Lemon Studio's choice), and Wide alt (Wide with the names in a row under the peak
+/// meters, the meters shortened for it). Compact, Compact 2 and Compact alt (narrower strips need the strip's controls
+/// re-laid out) and Extra large (each track's effects listed under it) are not drawn yet and stay greyed out.
 pub fn layout_menu(s: &State, x: f32, y: f32) -> Popup {
     let mut items = Vec::new();
     for (i, &l) in LAYOUTS.iter().enumerate() {
@@ -2443,7 +2445,8 @@ mod tests {
             let i = i as u8;
             let items = layout_menu(&a.state, 0.0, 0.0).items;
             let it = items.iter().find(|it| it.label == l).unwrap();
-            let drawn = [WIDE, WIDE_2, WIDE_3].contains(&i);
+            let drawn = [WIDE, WIDE_2, WIDE_3, WIDE_ALT].contains(&i);
+            assert_eq!(crate::views::mixer::names_under(i), i == WIDE_ALT, "{l}: names under the meters");
             assert_eq!(it.enabled, drawn, "{l}");
             let before = a.state.mixer.layout;
             run(&mut a, MCmd::Layout(i));
@@ -2468,7 +2471,22 @@ mod tests {
             assert_eq!(hit(&a, MHit::Strip(0)).w, STRIP_W, "the master keeps Wide's width");
             seen.push(d.w);
         }
-        assert_eq!(seen, [STRIP_W, 52.0, 60.0]);
+        assert_eq!(seen, [STRIP_W, 52.0, 60.0, STRIP_W]);
+        // Wide alt: the name's row spans the strip (less 2 px a side) right under the shortened meter, ending where
+        // Wide's meter ends.
+        use crate::views::mixer::{name_row, NAME_ROW};
+        let row = name_row(10.0, STRIP_W, 400.0, 400.0 + NAME_ROW);
+        assert_eq!((row.x, row.w, row.y, row.bottom()), (12.0, STRIP_W - 4.0, 402.0, 400.0 + NAME_ROW));
+        let led_at = |a: &mut App, l: u8| {
+            run(a, MCmd::Layout(l));
+            let Ok(mut c) = os_ui::Canvas::new(1920, 1080, 1.0) else { return None };
+            a.paint(&mut c, None);
+            let led = a.hits.iter().rev().find(|x| x.action == crate::app::Action::Mix(MHit::Led(1))).map(|x| x.rect).unwrap();
+            Some(led)
+        };
+        // The controls under the name row stay put (the meter shrinks instead).
+        assert_eq!(led_at(&mut a, WIDE), led_at(&mut a, WIDE_ALT));
+        assert_eq!(layout_menu(&a.state, 0.0, 0.0).items.iter().find(|it| it.label == "Wide alt").unwrap().mark, Mark::Radio(true));
         run(&mut a, MCmd::Layout(WIDE));
         assert_eq!(docks(&a.state).w, STRIP_W);
     }
