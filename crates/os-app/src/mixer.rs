@@ -167,7 +167,7 @@ pub enum MCmd {
     RouteFrom { src: u16, only: bool, side: bool },
     /// Create submix...: the other selected tracks routed to this one, then its name box (`selection::create_submix`).
     Submix(u16),
-    /// Layout menu: Wide (the only layout drawn; the others are greyed out).
+    /// Layout menu: pick a layout that is drawn (Wide, Wide 2, Wide 3, Wide alt; the others are greyed out).
     Layout(u8),
     /// Options ▸ Cable physics: open / close the cables' debug panel (Lemon Studio's own).
     CablePhysics,
@@ -216,6 +216,9 @@ pub enum MCmd {
     RenderArmed,
     /// A track's input (true) or output latency setting: Reset (`None`), or Set in ms / samples / beats (the value box).
     Latency(u16, bool, Option<crate::typein::LatUnit>),
+    /// The latency menus' check: the input clock's (true) Adjust position of recorded audio, the track latency's Delay
+    /// audio output; on or off.
+    LatencyCheck(u16, bool, bool),
     /// The track menu's Group entries (spec: ui/mixer.md §6.1 "Group, Layout and CPU entries"): Separator on or off for
     /// the target tracks, Create group... (its name box, then `create_group`), Auto color group, Select ▸ Group.
     Separator(u16),
@@ -270,8 +273,13 @@ pub enum MCmd {
 }
 
 pub const LAYOUTS: [&str; 8] = ["Compact", "Compact 2", "Compact alt", "Wide", "Wide 2", "Wide 3", "Wide alt", "Extra large"];
-/// Index of "Wide" (the only layout drawn).
+/// Index of "Wide" (the default layout).
 pub const WIDE: u8 = 3;
+/// Indices of "Wide 2" and "Wide 3": Wide's strip, wider (`views::mixer::layout_strip_w`).
+pub const WIDE_2: u8 = 4;
+pub const WIDE_3: u8 = 5;
+/// Index of "Wide alt": Wide with the names under the peak meters (`views::mixer::names_under`).
+pub const WIDE_ALT: u8 = 6;
 
 /// Mixer state that is not project data.
 pub struct MixerUi {
@@ -343,12 +351,24 @@ impl FaderGroup {
     }
 }
 
+/// The setting that keeps the layout combo's choice for the next start, by its name (Lemon Studio's own).
+const LAYOUT_KEY: &str = "mixer_layout";
+
+/// The layout chosen last, if it is one that is drawn; Wide otherwise.
+fn saved_layout() -> u8 {
+    crate::prefs::text(LAYOUT_KEY)
+        .and_then(|name| LAYOUTS.iter().position(|l| *l == name))
+        .map(|i| i as u8)
+        .filter(|&l| crate::views::mixer::layout_strip_w(l).is_some())
+        .unwrap_or(WIDE)
+}
+
 /// How many meter readings a waveform keeps: more than the tallest meter has pixels.
 pub const WAVE_LEN: usize = 600;
 
 impl Default for MixerUi {
     fn default() -> Self {
-        MixerUi { sel: Vec::new(), layout: WIDE, meters: Vec::new(),
+        MixerUi { sel: Vec::new(), layout: saved_layout(), meters: Vec::new(),
             meter_cfg: Default::default(), meter_at: None, solo: None, wheel_grab: None, waveforms: false, waves: Vec::new(), extra: true,
             faders: FaderGroup::default(), move_grab: None, submix: None }
     }
@@ -688,6 +708,22 @@ pub fn set_latency(s: &mut State, t: u16, input: bool, ms: f32) {
         return;
     }
     s.message = Some(format!("{} - {} latency: {}", name(&s.session, t), if input { "Input" } else { "Track" }, latency_text(ms)));
+}
+
+/// Turns track `t`'s Adjust position of recorded audio (`input`) or Delay audio output on or off: one undo step, "Track
+/// latency", saved with the project (event 236 flags 0x8000 / 0x4000); playback takes it at once.
+pub fn set_latency_check(s: &mut State, t: u16, input: bool, on: bool) {
+    track_ids(s);
+    if track(&s.session, t).is_none_or(|m| (if input { m.adjust_recorded } else { m.delay_output }) == on) {
+        return;
+    }
+    let c = if input { set_track!(s, t, adjust_recorded: on) } else { set_track!(s, t, delay_output: on) };
+    if let Some(e) = c.and_then(|c| apply(s, LATENCY, vec![c])) {
+        s.message = Some(e);
+        return;
+    }
+    let what = if input { "Adjust position of recorded audio" } else { "Delay audio output" };
+    s.message = Some(format!("{} - {what}: {}", name(&s.session, t), if on { "on" } else { "off" }));
 }
 
 /// The undo step of a latency setting.
@@ -1350,7 +1386,10 @@ pub fn options_menu(s: &State, x: f32, y: f32) -> Popup {
     Popup { x, y, items, sub: None, scroll: [0; 2] }
 }
 
-/// Layout combo menu (§6.4): only Wide is drawn, the other layouts are greyed out.
+/// Layout combo menu (§6.4): Wide, Wide 2 and Wide 3 are drawn (the same strip at 44, 52 and 60 px; only 44 was
+/// measured, the wider two are Lemon Studio's choice), and Wide alt (Wide with the names in a row under the peak
+/// meters, the meters shortened for it). Compact, Compact 2 and Compact alt (narrower strips need the strip's controls
+/// re-laid out) and Extra large (each track's effects listed under it) are not drawn yet and stay greyed out.
 pub fn layout_menu(s: &State, x: f32, y: f32) -> Popup {
     let mut items = Vec::new();
     for (i, &l) in LAYOUTS.iter().enumerate() {
@@ -1358,7 +1397,8 @@ pub fn layout_menu(s: &State, x: f32, y: f32) -> Popup {
             items.push(PItem::sep());
         }
         let on = Mark::Radio(s.mixer.layout == i as u8);
-        items.push(if i as u8 == WIDE { PItem::new(l, Cmd::Mixer(MCmd::Layout(i as u8))) } else { PItem::not_yet(l) }.mark(on));
+        let drawn = crate::views::mixer::layout_strip_w(i as u8).is_some();
+        items.push(if drawn { PItem::new(l, Cmd::Mixer(MCmd::Layout(i as u8))) } else { PItem::not_yet(l) }.mark(on));
     }
     Popup { x, y, items, sub: None, scroll: [0; 2] }
 }
@@ -1726,6 +1766,10 @@ fn run_now(app: &mut App, c: MCmd) -> Option<String> {
             crate::typein_ui::open(s, crate::typein::Target::Latency(t, input, u), at);
             None
         }
+        MCmd::LatencyCheck(t, input, on) => {
+            set_latency_check(s, t, input, on);
+            None
+        }
         MCmd::CreateGroup(n) => {
             crate::playlist::start_edit(s, EditTarget::MixerGroup(n), at);
             None
@@ -1842,8 +1886,14 @@ fn run_now(app: &mut App, c: MCmd) -> Option<String> {
             app.open_track_render(tracks);
             return None;
         }
-        // Wide is the layout shown; the others are greyed out in the menu.
-        MCmd::Layout(_) => None,
+        // Only a drawn layout is taken (the others are greyed out in the menu). Not saved (Lemon Studio's state).
+        MCmd::Layout(l) => {
+            if crate::views::mixer::layout_strip_w(l).is_some() {
+                s.mixer.layout = l;
+                crate::prefs::set_text(LAYOUT_KEY, LAYOUTS[usize::from(l)]);
+            }
+            None
+        }
         MCmd::CablePhysics => {
             let c = s.cables.get_mut();
             c.debug = !c.debug;
@@ -2224,7 +2274,7 @@ impl App {
         // The master and the docked strips are fixed; a middle one scrolls into the mixer's last painted view.
         let place = crate::views::mixer::docks(&self.state).place(t).filter(|&(p, _)| p == 1);
         if let (Some(bar), Some((_, left))) = (self.bar(crate::app::Scroll::MixerX), place) {
-            let w = crate::views::mixer::STRIP_W;
+            let w = crate::views::mixer::strip_w(&self.state);
             let scroll = self.state.mixer_scroll;
             if left < scroll {
                 self.scroll_set(crate::app::Scroll::MixerX, left);
@@ -2283,10 +2333,14 @@ pub fn input_items(s: &crate::session::Session, t: u16, marked: bool) -> Option<
 }
 
 /// The input clock's (`input`) or the track latency combo's menu (spec: audio/track-io.md §1.1, §2.6): Reset, Set in
-/// ms / samples / beats; the original's other entries are greyed (its own greyed ones checked as it shows them).
+/// ms / samples / beats, and the checks Adjust position of recorded audio (input) and Delay audio output (greyed on the
+/// master, which has no direct output of its own). Set from ▸ and Bypass track latency compensation stay greyed at FL's
+/// defaults: Lemon shows no track's measured plugin delay to set from, and the bypass needs engine states and a saved
+/// place that are not established.
 pub fn latency_menu(s: &crate::session::Session, t: u16, input: bool, x: f32, y: f32) -> Popup {
     use crate::typein::LatUnit;
     let now = track(s, t).map_or(0.0, |m| if input { m.latency_in } else { m.latency_out });
+    let check = |on: bool| Cmd::Mixer(MCmd::LatencyCheck(t, input, !on));
     let set = |label: &'static str, u: LatUnit| PItem::new(label, Cmd::Mixer(MCmd::Latency(t, input, Some(u))));
     let reset = PItem::new("Reset", Cmd::Mixer(MCmd::Latency(t, input, None)));
     let mut items = vec![
@@ -2297,12 +2351,15 @@ pub fn latency_menu(s: &crate::session::Session, t: u16, input: bool, x: f32, y:
         set("Set in beats...", LatUnit::Beats),
     ];
     if input {
-        items.extend([PItem::sep(), PItem::not_yet("Adjust position of recorded audio").mark(Mark::Check(true))]);
+        let on = track(s, t).is_none_or(|m| m.adjust_recorded);
+        items.extend([PItem::sep(), PItem::new("Adjust position of recorded audio", check(on)).mark(Mark::Check(on))]);
     } else {
+        let on = track(s, t).is_none_or(|m| m.delay_output);
+        let delay = PItem::new("Delay audio output", check(on)).mark(Mark::Check(on));
         items.extend([
             PItem::sub("Set from", vec![PItem::not_yet("(nothing to set it from)")]),
             PItem::sep(),
-            PItem::not_yet("Delay audio output").mark(Mark::Check(true)),
+            if t == 0 { delay.off() } else { delay },
             PItem::head("Bypass track latency compensation"),
             PItem::not_yet("Never").mark(Mark::Radio(true)),
             PItem::not_yet("Always").mark(Mark::Radio(false)),
@@ -2388,6 +2445,64 @@ mod tests {
         run(&mut a, MCmd::CreateGroup(12));
         a.state.playlist.edit = None;
         assert!(!track(&a.state.session, 12).unwrap().separator);
+    }
+
+    /// Layout combo (spec: ui/mixer.md §6.4): Wide, Wide 2 and Wide 3 are selectable and give 44, 52 and 60 px strips
+    /// (Lemon Studio's widths), the strip's controls centred; the other five stay greyed and cannot be taken.
+    #[test]
+    fn layout_menu_width_variants() {
+        use crate::views::mixer::{docks, inset, STRIP_W};
+        let mut a = app();
+        let mut seen = Vec::new();
+        for (i, &l) in LAYOUTS.iter().enumerate() {
+            let i = i as u8;
+            let items = layout_menu(&a.state, 0.0, 0.0).items;
+            let it = items.iter().find(|it| it.label == l).unwrap();
+            let drawn = [WIDE, WIDE_2, WIDE_3, WIDE_ALT].contains(&i);
+            assert_eq!(crate::views::mixer::names_under(i), i == WIDE_ALT, "{l}: names under the meters");
+            assert_eq!(it.enabled, drawn, "{l}");
+            let before = a.state.mixer.layout;
+            run(&mut a, MCmd::Layout(i));
+            if !drawn {
+                assert_eq!(a.state.mixer.layout, before, "{l} is not taken");
+                continue;
+            }
+            assert_eq!(a.state.mixer.layout, i);
+            assert_eq!(MixerUi::default().layout, i, "{l} is kept for the next start");
+            let on = layout_menu(&a.state, 0.0, 0.0).items.into_iter().find(|it| it.label == l).unwrap().mark;
+            assert_eq!(on, Mark::Radio(true), "{l} ticked");
+            let d = docks(&a.state);
+            // Painted: the strip and its hit rect take the width, the LED sits on the centred knob column.
+            let Ok(mut c) = os_ui::Canvas::new(1920, 1080, 1.0) else { return };
+            let ws = &mut a.state.wins[crate::app::Win::Mixer.slot().unwrap()];
+            (ws.maxed, ws.rect) = (false, os_ui::Rect::new(100.0, 100.0, 900.0, 500.0));
+            a.state.z = vec![crate::app::Win::Mixer];
+            a.paint(&mut c, None);
+            let hit = |a: &App, h: MHit| a.hits.iter().rev().find(|x| x.action == crate::app::Action::Mix(h)).map(|x| x.rect).unwrap();
+            let (s1, s2, led) = (hit(&a, MHit::Strip(1)), hit(&a, MHit::Strip(2)), hit(&a, MHit::Led(1)));
+            assert_eq!((s1.w, s2.x - s1.x), (d.w, d.w), "{l}");
+            assert_eq!(led.x + led.w / 2.0 - s1.x, 22.0 + inset(d.w), "{l}");
+            assert_eq!(hit(&a, MHit::Strip(0)).w, STRIP_W, "the master keeps Wide's width");
+            seen.push(d.w);
+        }
+        assert_eq!(seen, [STRIP_W, 52.0, 60.0, STRIP_W]);
+        // Wide alt: the name's row spans the strip (less 2 px a side) right under the shortened meter, ending where
+        // Wide's meter ends.
+        use crate::views::mixer::{name_row, NAME_ROW};
+        let row = name_row(10.0, STRIP_W, 400.0, 400.0 + NAME_ROW);
+        assert_eq!((row.x, row.w, row.y, row.bottom()), (12.0, STRIP_W - 4.0, 402.0, 400.0 + NAME_ROW));
+        let led_at = |a: &mut App, l: u8| {
+            run(a, MCmd::Layout(l));
+            let Ok(mut c) = os_ui::Canvas::new(1920, 1080, 1.0) else { return None };
+            a.paint(&mut c, None);
+            let led = a.hits.iter().rev().find(|x| x.action == crate::app::Action::Mix(MHit::Led(1))).map(|x| x.rect).unwrap();
+            Some(led)
+        };
+        // The controls under the name row stay put (the meter shrinks instead).
+        assert_eq!(led_at(&mut a, WIDE), led_at(&mut a, WIDE_ALT));
+        assert_eq!(layout_menu(&a.state, 0.0, 0.0).items.iter().find(|it| it.label == "Wide alt").unwrap().mark, Mark::Radio(true));
+        run(&mut a, MCmd::Layout(WIDE));
+        assert_eq!(docks(&a.state).w, STRIP_W);
     }
 
     /// Dock to ▸ (radio) and Allow threaded processing (check), saved in the track; docked strips are drawn after the
@@ -2506,7 +2621,8 @@ mod tests {
         assert_eq!(out[0].0, "Track latency: (none)");
         assert_eq!(out[1], ("Reset".to_string(), false), "nothing to reset");
         assert!(out[2..5].iter().all(|(_, on)| *on));
-        assert!(out.iter().any(|(l, on)| l == "Delay audio output" && !on));
+        assert!(out.iter().any(|(l, on)| l == "Delay audio output" && *on));
+        assert!(out.iter().any(|(l, on)| l == "Never" && !on), "the bypass stays greyed");
         let input = labels(&latency_menu(&a.state.session, 2, true, 0.0, 0.0));
         assert_eq!(input[0].0, "Input latency: (none)");
         assert_eq!(input.last().unwrap().0, "Adjust position of recorded audio");
@@ -2534,6 +2650,35 @@ mod tests {
         crate::history_ui::undo(&mut a.state);
         assert_eq!(track(&a.state.session, 2).unwrap().latency_in, 0.0);
         assert_eq!(track(&a.state.session, 2).unwrap().latency_out, 12.5);
+    }
+
+    /// The latency menus' checks, Adjust position of recorded audio and Delay audio output: on by default, each click one
+    /// "Track latency" step that undoes; Delay audio output is greyed on the master.
+    #[test]
+    fn latency_checks_toggle_and_undo() {
+        let mut a = app();
+        a.state.session.control.settle(a.state.session.project.get_mut());
+        let entry = |a: &App, t: u16, input: bool, label: &str| {
+            let m = latency_menu(&a.state.session, t, input, 0.0, 0.0);
+            let i = m.items.iter().find(|i| i.label == label).unwrap();
+            (i.enabled, i.mark == Mark::Check(true), i.cmd.clone())
+        };
+        let (enabled, on, cmd) = entry(&a, 2, false, "Delay audio output");
+        assert!(enabled && on);
+        assert_eq!(cmd, Cmd::Mixer(MCmd::LatencyCheck(2, false, false)));
+        assert!(!entry(&a, 0, false, "Delay audio output").0, "greyed on the master");
+        run(&mut a, MCmd::LatencyCheck(2, false, false));
+        assert!(!track(&a.state.session, 2).unwrap().delay_output);
+        assert!(!entry(&a, 2, false, "Delay audio output").1, "unchecked");
+        let (enabled, on, _) = entry(&a, 2, true, "Adjust position of recorded audio");
+        assert!(enabled && on);
+        run(&mut a, MCmd::LatencyCheck(2, true, false));
+        assert!(!track(&a.state.session, 2).unwrap().adjust_recorded);
+        assert!(track(&a.state.session, 3).unwrap().delay_output, "other tracks keep theirs");
+        crate::history_ui::undo(&mut a.state);
+        assert!(track(&a.state.session, 2).unwrap().adjust_recorded);
+        crate::history_ui::undo(&mut a.state);
+        assert!(track(&a.state.session, 2).unwrap().delay_output);
     }
 
     /// spec: audio/track-io.md §1.3, §1.4, §2.3: the record menu; choosing an input asks once; the edits undo, arming

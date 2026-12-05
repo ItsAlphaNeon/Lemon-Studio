@@ -3,11 +3,11 @@
 // This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
 
 //! Merging pattern clips and working on whole playlist tracks: Edit ▸ Merge pattern clips (Ctrl+G) and Merge similar
-//! pattern clips (Shift+Ctrl+G), the track menu's Merge pattern clips and Clone..., Tools ▸ Clone selected playlist
+//! pattern clips (Shift+Ctrl+G), Merge automation clips (Ctrl+Alt+G), the track menu's Merge pattern clips and Clone..., Tools ▸ Clone selected playlist
 //! track(s) (Shift+Ctrl+B), and the ▸ menu's Collapse / Expand all grouped tracks. Each is one undo step.
 // spec: ui/playlist-merge-tracks.md
 
-use os_model::{Clip, ClipSource};
+use os_model::{AutoMode, AutoPoint, ChannelKind, Clip, ClipSource};
 
 use crate::app::State;
 use crate::control::command::{ClipIn, Command, ControlIn, LockIn, NoteIn};
@@ -223,6 +223,186 @@ pub fn merge_selected(s: &mut State, everywhere: bool) -> Option<String> {
     } else {
         format!("Merged into pattern {number}")
     })
+}
+
+/// The automation clips of `idx` that play (a muted clip is left as it is), sorted by position then track: the first
+/// is the left-most (§2's starting point).
+fn automation_clips(s: &State, idx: &[usize]) -> Vec<usize> {
+    let all = clips(&s.session);
+    let p = &s.session.project;
+    let is_auto = |c: &Clip| match c.source {
+        ClipSource::Channel(i) => {
+            p.channels.iter().any(|x| x.index == i && x.kind == ChannelKind::Automation) && p.automation(i).is_some()
+        }
+        ClipSource::Pattern(_) => false,
+    };
+    let mut v: Vec<usize> = idx.iter().copied().filter(|&i| all.get(i).is_some_and(|c| is_auto(c) && !c.muted)).collect();
+    v.sort_by_key(|&i| (all[i].position, all[i].track, i));
+    v.dedup();
+    v
+}
+
+/// The targets of the automation clip `c` plays.
+fn clip_targets<'a>(s: &'a State, c: &Clip) -> &'a [u32] {
+    match c.source {
+        ClipSource::Channel(i) => s.session.project.automation(i).map_or(&[][..], |a| a.targets.as_slice()),
+        ClipSource::Pattern(_) => &[],
+    }
+}
+
+/// What the merged clip does with the clips' links (§2's question).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Links {
+    /// The first (left-most) clip's.
+    First,
+    /// Every clip's, in the clips' order, each once.
+    All,
+    /// None: the merged clip is not linked.
+    None,
+}
+
+/// The curve clips `group` (sorted, `automation_clips`) play, as one curve from the first clip's position, in beats.
+/// Each clip plays from where the clips before it stop (an overlapped part goes to the earlier clip) to its end; its
+/// part of its own curve is cut at both ends by a point holding the curve's value there. Between two clips that do not
+/// touch, the value of the earlier one's end holds, then the curve jumps to the next one's start.
+fn merged_points(s: &State, group: &[usize]) -> Vec<AutoPoint> {
+    let p = &s.session.project;
+    let all = clips(&s.session);
+    let ppq = f64::from(p.ppq.max(1));
+    let p0 = all[group[0]].position;
+    let beat = |t: u32| f64::from(t - p0) / ppq;
+    let mut out: Vec<AutoPoint> = Vec::new();
+    let mut covered = p0;
+    for &i in group {
+        let c = &all[i];
+        let ClipSource::Channel(ch) = c.source else { continue };
+        let Some(pts) = p.automation(ch).map(|a| a.points.as_slice()).filter(|v| !v.is_empty()) else { continue };
+        let (a, b) = (c.position.max(covered), c.end());
+        if a >= b {
+            continue;
+        }
+        covered = b;
+        let w0 = c.window.filter(|w| w.0 >= 0.0).map_or(0.0, |w| w.0);
+        let (from, to) = (w0 + f64::from(a - c.position) / ppq, w0 + f64::from(b - c.position) / ppq);
+        let at = |x: f64| os_model::curve::value_at(pts, x).unwrap_or(0.0);
+        // The hold over a gap: the last value up to this clip's start.
+        if let Some(last) = out.last().copied() {
+            if beat(a) > last.beat {
+                out.push(AutoPoint::new(beat(a), last.value));
+            }
+        }
+        if out.is_empty() {
+            // The merged curve starts as the first clip's does.
+            out.push(AutoPoint { beat: 0.0, value: at(from), tension: 0.0, mode: AutoMode::Single, id: os_model::Id::NONE, ..pts[0] });
+        } else {
+            out.push(AutoPoint::new(beat(a), at(from)));
+        }
+        for x in pts.iter().filter(|x| x.beat > from && x.beat < to) {
+            out.push(AutoPoint { beat: beat(a) + x.beat - from, id: os_model::Id::NONE, ..*x });
+        }
+        // The cut end takes the shape of the segment it cuts (that of the next point; a flat one past the last).
+        let mut end = AutoPoint::new(beat(b), at(to));
+        if let Some(x) = pts.iter().find(|x| x.beat >= to) {
+            (end.mode, end.tension) = (x.mode, x.tension);
+        }
+        out.push(end);
+    }
+    out
+}
+
+/// Applies a merge of automation clips `group` (sorted): a clone of the first clip's channel (its LFO, range and
+/// name with " #2") holds the merged curve and the links `links` asks for, and one clip of it on the first clip's
+/// track replaces the clips. One undo step. The message to show.
+fn apply_automation(s: &mut State, group: &[usize], links: Links) -> Option<String> {
+    crate::control_ui::settle_ids(s);
+    let all = clips(&s.session);
+    let first = all[group[0]];
+    let ClipSource::Channel(ch) = first.source else { return None };
+    let channel = s.session.project.channels.iter().find(|c| c.index == ch)?.id.0;
+    let points: Vec<_> = merged_points(s, group).iter().map(crate::control::command::PointIn::of).collect();
+    let targets: Vec<u32> = match links {
+        Links::First => clip_targets(s, &first).to_vec(),
+        Links::All => {
+            let mut v: Vec<u32> = Vec::new();
+            for &i in group {
+                for &t in clip_targets(s, &all[i]) {
+                    if !v.contains(&t) {
+                        v.push(t);
+                    }
+                }
+            }
+            v
+        }
+        Links::None => Vec::new(),
+    };
+    let start = first.position;
+    let end = group.iter().map(|&i| all[i].end()).max().unwrap_or(start + 1);
+    let gone = group.to_vec();
+    let then = move |s: &State, r: &[serde_json::Value]| -> Vec<Command> {
+        let Some(id) = r.first().and_then(|v| v["channel"].as_u64()).map(|v| v as u32) else { return Vec::new() };
+        let p = &s.session.project;
+        let Some(index) = p.channels.iter().find(|c| c.id.0 == id).map(|c| c.index) else { return Vec::new() };
+        let mut list: Vec<ClipIn> = clips(&s.session)
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| !gone.contains(i))
+            .map(|(_, c)| ClipIn::of(c, p))
+            .collect();
+        let mut c = ClipIn::of(&Clip::new(start, (end - start).max(1), first.track, ClipSource::Channel(index)), p);
+        c.id = None;
+        list.push(c);
+        vec![
+            Command::SetPoints { channel: id, points },
+            Command::SetTargets { channel: id, targets },
+            Command::SetClips { clips: list },
+        ]
+    };
+    let made = crate::control_ui::command_then(s, ARRANGER_EDIT, vec![Command::CloneChannel { channel, at_end: true }], then);
+    if let Err(e) = made {
+        return Some(e);
+    }
+    s.playlist.sel.clear();
+    Some(format!("Merged {} automation clips", group.len()))
+}
+
+/// Edit ▸ Merge automation clips (Ctrl+Alt+G, §2): the selected automation clips become one clip, from the left-most
+/// one. When they are on different tracks, or do not all drive the same targets, a question asks what to do with
+/// their links first (`links_chosen`).
+pub fn merge_automation(app: &mut crate::app::App) -> Option<String> {
+    use crate::dialog::{spans, Answer, Kind, Msg, Then};
+    let s = &app.state;
+    let group = automation_clips(s, &s.playlist.sel);
+    if group.len() < 2 {
+        return Some("Merge automation clips: select two or more automation clips".into());
+    }
+    let all = clips(&s.session);
+    let one_track = group.iter().all(|&i| all[i].track == all[group[0]].track);
+    let same_links = group.iter().all(|&i| clip_targets(s, &all[i]) == clip_targets(s, &all[group[0]]));
+    if one_track && same_links {
+        return apply_automation(&mut app.state, &group, Links::First);
+    }
+    let text = "The automation clips have different links. What should the merged clip do with them?";
+    let m = Msg::new(Kind::Question, "Merge automation clips", spans(&[text]), &[Answer::Yes, Answer::No, Answer::Ok, Answer::Cancel], Then::MergeAutomation(group))
+        .labelled(&["Keep first clip's links", "Merge all links", "Delete all links", "Cancel"]);
+    app.show_msg(m);
+    None
+}
+
+/// The links question's answer (`merge_automation`): Keep the first clip's links (Yes), Merge all links (No) or
+/// Delete all links (Ok) merges clips `group`; Cancel (and the caption's ×) leaves them.
+pub fn links_chosen(s: &mut State, group: &[usize], reply: &crate::dialog::Reply) -> Option<String> {
+    use crate::dialog::{Answer, Reply};
+    let links = match reply {
+        Reply::Button(Answer::Yes) => Links::First,
+        Reply::Button(Answer::No) => Links::All,
+        Reply::Button(Answer::Ok) => Links::None,
+        _ => return None,
+    };
+    // The clips still as they were asked about (the question is modal, so they are).
+    if automation_clips(s, group).len() != group.len() {
+        return None;
+    }
+    apply_automation(s, group, links)
 }
 
 /// The track menu's Merge pattern clips (§1): the pattern clips on track `t` (0-based).
@@ -452,6 +632,101 @@ mod tests {
         let merge = m.items.iter().find(|i| i.label == "Merge pattern clips").expect("track entry").cmd.clone();
         run(&mut app, merge);
         assert!(layout(&app).contains(&(1536, 768, 3, ClipSource::Pattern(3))));
+    }
+
+    /// Automation clip channels Tempo (0 to 1 over 4 beats) and Swing (1 to 0 over 4 beats); their channel indexes and
+    /// the PPQ. No clips.
+    fn auto_app() -> (App, u16, u16, u32) {
+        let mut app = App::new(None);
+        app.state.session.project = crate::locked::Locked::new(crate::projects::test_project());
+        app.state.session.control.settle(app.state.session.project.get_mut());
+        let tempo = crate::playlist::automation_channel(&mut app.state, os_model::target::TEMPO, "Tempo", vec![AutoPoint::new(0.0, 0.0), AutoPoint::new(4.0, 1.0)]);
+        let swing = crate::playlist::automation_channel(&mut app.state, os_model::target::MAIN_SWING, "Swing", vec![AutoPoint::new(0.0, 1.0), AutoPoint::new(4.0, 0.0)]);
+        app.state.session.control.settle(app.state.session.project.get_mut());
+        let p = &app.state.session.project;
+        let (a, b) = (p.channels[tempo].index, p.channels[swing].index);
+        let ppq = u32::from(p.ppq);
+        arr_mut(&mut app.state.session).clips.clear();
+        (app, a, b, ppq)
+    }
+
+    /// The merged clip (the only one left) and its curve as (beat, value) and targets.
+    fn merged(app: &App) -> (Clip, Vec<(f64, f64)>, Vec<u32>) {
+        let all = clips(&app.state.session);
+        assert_eq!(all.len(), 1, "{all:?}");
+        let ClipSource::Channel(ch) = all[0].source else { panic!("not an automation clip") };
+        let a = app.state.session.project.automation(ch).expect("automation");
+        let pts = a.points.iter().map(|p| (p.beat, (p.value * 1000.0).round() / 1000.0)).collect();
+        (all[0], pts, a.targets.clone())
+    }
+
+    /// Ctrl+Alt+G: two clips of the Tempo curve on one track (beats 0-2, and beats 2-4 of it) become one clip of a new
+    /// channel playing the whole curve, with Tempo's link; no question. One undo step.
+    #[test]
+    fn merge_automation_clips_on_one_track() {
+        let (mut app, tempo, _, ppq) = auto_app();
+        let channels = app.state.session.project.channels.len();
+        {
+            let mut second = Clip::new(2 * ppq, 2 * ppq, 0, ClipSource::Channel(tempo));
+            second.window = Some((2.0, 4.0));
+            arr_mut(&mut app.state.session).clips = vec![Clip::new(0, 2 * ppq, 0, ClipSource::Channel(tempo)), second];
+        }
+        app.state.playlist.sel = vec![0, 1];
+        assert!(crate::playlist::key(&mut app, &crate::keys::Key::Character("g".into()), true, true));
+        assert!(app.state.dialogs.is_empty());
+        assert_eq!(app.state.message, Some("Merged 2 automation clips".into()));
+        let (c, pts, targets) = merged(&app);
+        assert_eq!((c.position, c.length, c.track), (0, 4 * ppq, 0));
+        assert_ne!(c.source, ClipSource::Channel(tempo));
+        assert_eq!(pts, [(0.0, 0.0), (2.0, 0.5), (2.0, 0.5), (4.0, 1.0)]);
+        assert_eq!(targets, [os_model::target::TEMPO]);
+        assert_eq!(app.state.session.project.channels.len(), channels + 1);
+        crate::history_ui::undo(&mut app.state);
+        assert_eq!(clips(&app.state.session).len(), 2);
+        assert_eq!(app.state.session.project.channels.len(), channels);
+    }
+
+    /// Clips on different tracks: the question asks about the links. Merge all links drives both targets; the gap
+    /// between the clips holds the first one's last value; the merged clip sits on the left-most clip's track. Delete
+    /// all links leaves the clip unlinked; Cancel merges nothing.
+    #[test]
+    fn merge_automation_clips_asks_about_links() {
+        use crate::dialog::{Answer, Body, Reply};
+        let (mut app, tempo, swing, ppq) = auto_app();
+        let place = |app: &mut App| {
+            arr_mut(&mut app.state.session).clips = vec![
+                Clip::new(4 * ppq, 2 * ppq, 2, ClipSource::Channel(swing)),
+                Clip::new(0, 2 * ppq, 1, ClipSource::Channel(tempo)),
+            ];
+            app.state.playlist.sel = vec![0, 1];
+        };
+        let ask = |app: &mut App, answer: Answer| {
+            let pop = options_menu(&app.state, 0.0, 0.0);
+            let edit = &pop.items.iter().find(|i| i.label == "Edit").unwrap().children;
+            let item = edit.iter().find(|i| i.label == "Merge automation clips").expect("entry");
+            assert!(item.enabled, "the entry works");
+            run(app, item.cmd.clone());
+            let m = app.state.dialogs.pop().expect("the links question");
+            let Body::Msg(m) = m.body else { panic!("a message box") };
+            assert_eq!(m.labels, ["Keep first clip's links", "Merge all links", "Delete all links", "Cancel"]);
+            app.dialog_done(m.then, Reply::Button(answer));
+        };
+        place(&mut app);
+        ask(&mut app, Answer::Cancel);
+        assert_eq!(clips(&app.state.session).len(), 2);
+        ask(&mut app, Answer::No);
+        let (c, pts, targets) = merged(&app);
+        assert_eq!((c.position, c.length, c.track), (0, 6 * ppq, 1));
+        assert_eq!(pts, [(0.0, 0.0), (2.0, 0.5), (4.0, 0.5), (4.0, 1.0), (6.0, 0.5)]);
+        assert_eq!(targets, [os_model::target::TEMPO, os_model::target::MAIN_SWING]);
+        crate::history_ui::undo(&mut app.state);
+        place(&mut app);
+        ask(&mut app, Answer::Ok);
+        assert!(merged(&app).2.is_empty());
+        crate::history_ui::undo(&mut app.state);
+        place(&mut app);
+        ask(&mut app, Answer::Yes);
+        assert_eq!(merged(&app).2, [os_model::target::TEMPO]);
     }
 
     /// Shift+Ctrl+B clones the selected clips' track right below it, with its name and clips; the tracks below move

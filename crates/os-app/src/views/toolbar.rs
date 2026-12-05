@@ -45,11 +45,14 @@ pub struct Opts {
     pub hint_bar: bool,
     /// Toolbar and menu bar hidden, the browser and workspace up to the window's top (§5).
     pub hidden: bool,
+    /// Show detected MIDI chords near the status bar (§1): the chord of the keys held on a MIDI device, the typing
+    /// keyboard or the touch keyboard, named in the status panel and the hint bar.
+    pub chords: bool,
 }
 
 impl Default for Opts {
     fn default() -> Self {
-        Opts { separators: true, flat: false, hint_bar: false, hidden: false }
+        Opts { separators: true, flat: false, hint_bar: false, hidden: false, chords: false }
     }
 }
 
@@ -64,6 +67,7 @@ impl Opts {
             flat: flag("toolbar_flat_buttons", d.flat),
             hint_bar: flag("toolbar_hint_bar", d.hint_bar),
             hidden: false,
+            chords: flag("toolbar_midi_chords", d.chords),
         }
     }
 
@@ -73,6 +77,7 @@ impl Opts {
         set_flag("toolbar_separators", self.separators);
         set_flag("toolbar_flat_buttons", self.flat);
         set_flag("toolbar_hint_bar", self.hint_bar);
+        set_flag("toolbar_midi_chords", self.chords);
     }
 }
 
@@ -85,6 +90,8 @@ pub enum Switch {
     Flat,
     HintBar,
     Hide,
+    /// Show detected MIDI chords near the status bar.
+    Chords,
 }
 
 /// The toolbar's rows, the bottom edge excepted, in a band `width` px wide: one band, repainted whole while the
@@ -96,6 +103,11 @@ pub fn band(s: &State, width: f32) -> Rect {
 /// The floating hint bar: 400 x 82 at the window's left edge, its bottom 2 px above the window's (§4).
 pub fn hint_bar_rect(s: &State) -> Rect {
     Rect::new(0.0, s.screen.1 - 84.0, 400.0, 82.0)
+}
+
+/// The chord to name beside the hint: the keys held now, while Show detected MIDI chords near the status bar is on.
+fn chord_shown(s: &State) -> Option<&str> {
+    s.toolbar.chords.then_some(s.chord_held.as_deref()).flatten()
 }
 
 /// The floating hint bar (§4): a near-black panel with the hint at its top left and a round grip at its right, over
@@ -111,7 +123,12 @@ pub fn paint_hint_bar(ui: &mut Ui, s: &State, f: &FrameInfo) {
     ui.c.fill_rect_gradient(Rect::new(r.x, r.y + half, r.w, r.h - half), mid, edge, 0.0);
     let hint: &str = if !f.hint.is_empty() { &f.hint } else { s.message.as_deref().unwrap_or("") };
     let font = Font::new(14);
-    let (w, lh) = (r.w - 50.0, ui.c.line_height(font));
+    let chord = chord_shown(s);
+    let cw = chord.map_or(0.0, |c| ui.c.text_width(font, c) + 12.0);
+    if let Some(c) = chord {
+        ui.c.text_right(font, r.right() - 40.0, r.y + 5.0, t.accent, c);
+    }
+    let (w, lh) = (r.w - 50.0 - cw, ui.c.line_height(font));
     let chars: Vec<char> = hint.chars().collect();
     let mut y = r.y + 5.0;
     for (start, n) in super::settings::wrap(ui, font, hint, w) {
@@ -299,7 +316,13 @@ fn hint_panel(ui: &mut Ui, c: &Ctx) {
     ui.hit(hp, Action::DragWindow, "Status bar");
     ui.c.text_clip(Font::new(13), a.x(76.0), a.y(6.0), 280.0, t.text_dim.shade(-0.05), &f.title);
     let hint: &str = if !f.hint.is_empty() { &f.hint } else { s.message.as_deref().unwrap_or("") };
-    ui.c.text_clip(Font::new(14), a.x(77.0), a.y(19.0), 280.0, t.text, hint);
+    // The detected chord at the panel's right, the hint giving way to it.
+    let chord = chord_shown(s);
+    let cw = chord.map_or(0.0, |c| ui.c.text_width(Font::new(14), c) + 8.0);
+    if let Some(c) = chord {
+        ui.c.text_right(Font::new(14), a.x(356.0), a.y(19.0), t.accent, c);
+    }
+    ui.c.text_clip(Font::new(14), a.x(77.0), a.y(19.0), 280.0 - cw, t.text, hint);
     icons::draw(ui.c, Icon::MidiControl, a.span(360.0, 374.0, 17.0, 32.0), ui.t.s(0x515457));
 }
 

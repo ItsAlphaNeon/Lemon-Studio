@@ -462,6 +462,8 @@ pub enum Cmd {
     /// (spec: ui/playlist-merge-tracks.md §1, §2).
     MergeClips(bool),
     MergeTrack(u16),
+    /// Edit ▸ Merge automation clips (Ctrl+Alt+G; spec: ui/playlist-merge-tracks.md §2).
+    MergeAutomation,
     /// Tools ▸ Clone selected playlist track(s); the track menu's Clone... (spec: ui/playlist-merge-tracks.md §3).
     CloneTracks,
     CloneTrack(u16),
@@ -637,6 +639,8 @@ pub enum Cmd {
     Arrange(crate::arrange::Layout),
     /// VIEW ▸ Background ▸ Set image wallpaper... (`crate::wallpaper`).
     Wallpaper,
+    /// VIEW > Background > Set background color... > a colour (`None`: the theme shows its picture again).
+    BackColor(Option<os_model::Rgb>),
     /// A toolbar preset picked (spec: ui/toolbar-menu.md §8).
     ToolbarPreset(crate::toolbar::PresetId),
     /// The toolbar editor's Save preset as... and Delete preset.
@@ -2148,7 +2152,7 @@ pub fn options_menu(s: &State, x: f32, y: f32) -> Popup {
                 PItem::new("Delete space", Cmd::DeleteSpace).key("Ctrl+Del"),
                 PItem::new("Merge pattern clips", Cmd::MergeClips(false)).key("Ctrl+G"),
                 PItem::new("Merge similar pattern clips", Cmd::MergeClips(true)).key("Shift+Ctrl+G"),
-                PItem::not_yet("Merge automation clips").key("Ctrl+Alt+G"),
+                PItem::new("Merge automation clips", Cmd::MergeAutomation).key("Ctrl+Alt+G"),
                 PItem::sep(),
                 PItem::new("Pitch selected audio clips one semitone down", Cmd::PitchSelected(-1)).key("7"),
                 PItem::new("Pitch selected audio clips one semitone up", Cmd::PitchSelected(1)).key("8"),
@@ -3876,6 +3880,7 @@ pub fn run(app: &mut App, cmd: Cmd) -> Option<String> {
             return None;
         }
         Cmd::Plugin(c) => return crate::plugin_menu::run(app, c),
+        Cmd::MergeAutomation => return crate::playlist_merge::merge_automation(app),
         Cmd::Project(c) => return crate::project_picker::run(app, c),
         Cmd::Rack(c) => return crate::rack::run(app, c),
         Cmd::Tempo(c) => return crate::tempo_menu::run(app, c),
@@ -3912,6 +3917,10 @@ pub fn run(app: &mut App, cmd: Cmd) -> Option<String> {
         }
         Cmd::Wallpaper => {
             app.wallpaper_dialog();
+            return None;
+        }
+        Cmd::BackColor(c) => {
+            app.set_back_color(c);
             return None;
         }
         Cmd::ToolbarPreset(id) => {
@@ -4175,7 +4184,7 @@ pub fn run(app: &mut App, cmd: Cmd) -> Option<String> {
     let grid_w = grid.map_or(1400.0, |g| g.w);
     let grid_wh = grid.map_or((1400.0, 800.0), |g| (g.w, g.h));
     let msg = match cmd {
-        Cmd::Nothing | Cmd::Pick(..) | Cmd::Browser(_) | Cmd::Plugin(_) | Cmd::Project(_) | Cmd::Rack(_) | Cmd::Tempo(_) | Cmd::Mixer(_) | Cmd::SlotWin(..) | Cmd::Param(_) | Cmd::EditEvents(..) | Cmd::EditEventsWindow(..) | Cmd::Events(_) | Cmd::Preset(_) | Cmd::Misc(..) | Cmd::PluginMenu(..) | Cmd::PluginDetach(..) | Cmd::Detach(..) | Cmd::PluginCpu(..) | Cmd::ChannelState(_) | Cmd::SetIcon(..) | Cmd::Piano(_) | Cmd::Audio(_) | Cmd::Cpu(_) | Cmd::MetronomeSound(_) | Cmd::MetronomeVolume(_) | Cmd::Record(_) | Cmd::RecPrecountBars(_) | Cmd::OneClick(..) | Cmd::OneClickEditor | Cmd::Rec(_) | Cmd::ContinuousScrolling | Cmd::Pattern(_) | Cmd::ClockMode(_) | Cmd::ClockBeat(_) | Cmd::Toolbar(_) | Cmd::ToolbarPreset(_) | Cmd::ToolbarSave | Cmd::ToolbarDelete | Cmd::Arrange(_) | Cmd::Wallpaper | Cmd::TimeSig(..) | Cmd::AddSignature | Cmd::MarkerSigAt(_) | Cmd::MarkerEveryMenu | Cmd::Bar(..) | Cmd::PanningLaw(_) | Cmd::TimeMode(_) | Cmd::Timebase(_) | Cmd::KeyMarkerMenu | Cmd::KeyRoot(_) | Cmd::PerfPrepare | Cmd::PerfMarkerPick(..) => None,
+        Cmd::Nothing | Cmd::Pick(..) | Cmd::Browser(_) | Cmd::Plugin(_) | Cmd::Project(_) | Cmd::Rack(_) | Cmd::Tempo(_) | Cmd::Mixer(_) | Cmd::SlotWin(..) | Cmd::Param(_) | Cmd::EditEvents(..) | Cmd::EditEventsWindow(..) | Cmd::Events(_) | Cmd::Preset(_) | Cmd::Misc(..) | Cmd::PluginMenu(..) | Cmd::PluginDetach(..) | Cmd::Detach(..) | Cmd::PluginCpu(..) | Cmd::ChannelState(_) | Cmd::SetIcon(..) | Cmd::Piano(_) | Cmd::Audio(_) | Cmd::Cpu(_) | Cmd::MetronomeSound(_) | Cmd::MetronomeVolume(_) | Cmd::Record(_) | Cmd::RecPrecountBars(_) | Cmd::OneClick(..) | Cmd::OneClickEditor | Cmd::Rec(_) | Cmd::ContinuousScrolling | Cmd::Pattern(_) | Cmd::ClockMode(_) | Cmd::ClockBeat(_) | Cmd::Toolbar(_) | Cmd::ToolbarPreset(_) | Cmd::ToolbarSave | Cmd::ToolbarDelete | Cmd::Arrange(_) | Cmd::Wallpaper | Cmd::BackColor(_) | Cmd::TimeSig(..) | Cmd::AddSignature | Cmd::MarkerSigAt(_) | Cmd::MarkerEveryMenu | Cmd::Bar(..) | Cmd::PanningLaw(_) | Cmd::TimeMode(_) | Cmd::Timebase(_) | Cmd::KeyMarkerMenu | Cmd::KeyRoot(_) | Cmd::PerfPrepare | Cmd::PerfMarkerPick(..) => None,
         Cmd::NotYet(name) => Some(format!("{name}: not available yet")),
         Cmd::Tool(t) => {
             s.playlist.tool = t;
@@ -4479,6 +4488,8 @@ pub fn run(app: &mut App, cmd: Cmd) -> Option<String> {
 
         Cmd::MergeClips(everywhere) => crate::playlist_merge::merge_selected(s, everywhere),
         Cmd::MergeTrack(t) => crate::playlist_merge::merge_track(s, t),
+        // Run with the app above (it may ask a question).
+        Cmd::MergeAutomation => None,
         Cmd::CloneTracks => {
             let tracks = crate::playlist_merge::selected_tracks(s);
             crate::playlist_merge::clone_tracks(s, &tracks)
@@ -5158,6 +5169,7 @@ pub fn key(app: &mut App, key: &crate::keys::Key, ctrl: bool, alt: bool) -> bool
         Key::Character(c) if ctrl && c.eq_ignore_ascii_case("x") => Cmd::Cut,
         Key::Character(c) if ctrl && c.eq_ignore_ascii_case("v") => Cmd::Paste,
         Key::Character(c) if ctrl && shift && !alt && c.eq_ignore_ascii_case("b") => Cmd::CloneTracks,
+        Key::Character(c) if ctrl && alt && !shift && c.eq_ignore_ascii_case("g") => Cmd::MergeAutomation,
         Key::Character(c) if ctrl && !alt && c.eq_ignore_ascii_case("g") => Cmd::MergeClips(shift),
         Key::Character(c) if ctrl && c.eq_ignore_ascii_case("b") => Cmd::Duplicate,
         Key::Character(c) if ctrl && c.eq_ignore_ascii_case("z") => Cmd::Undo,
@@ -5544,7 +5556,7 @@ pub fn clip_menu(s: &crate::session::Session, i: usize, x: f32, y: f32) -> Popup
             items.push(PItem::new("Make unique", Cmd::ClipUnique(i)));
             items.push(PItem::new("Make unique as sample", Cmd::ClipUniqueSample(i)));
             items.extend(crate::clip_props::menu_items(&c, i));
-            items.extend(crate::clip_chop::menu_items(i));
+            items.extend(crate::clip_chop::menu_items(s, i));
             items.push(crate::auto_targets::automate_item(i));
         }
         PickKind::Automation => {}

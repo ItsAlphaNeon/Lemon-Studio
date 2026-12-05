@@ -1554,6 +1554,13 @@ pub struct MixerTrack {
     /// flp/layouts.md "A mixer track's record", audio/delay-compensation.md "Settings").
     pub latency_out: f32,
     pub latency_in: f32,
+    /// The track latency menu's Delay audio output (event 236 flag 0x4000 clear; on by default): the track's direct
+    /// output to a device pair is delayed to line up with the master (spec: flp/layouts.md "A mixer track's record",
+    /// audio/track-io.md §2.6).
+    pub delay_output: bool,
+    /// The input latency menu's Adjust position of recorded audio (event 236 flag 0x8000 clear; on by default): a take
+    /// is also moved earlier by the delay of the plugins on its recording path (spec: audio/track-io.md §2.5, §2.6).
+    pub adjust_recorded: bool,
     /// The track's icon (event 95) as the file numbers it; `None` = no icon (spec: flp/events/mixer.md "Track blocks",
     /// flp/engine-events.md "The mixer"). It stays with its track; Lemon Studio does not draw it.
     pub icon: Option<u16>,
@@ -1612,6 +1619,8 @@ impl PartialEq for MixerTrack {
             eq,
             latency_out,
             latency_in,
+            delay_output,
+            adjust_recorded,
             icon,
             audio_in,
             audio_out,
@@ -1647,6 +1656,8 @@ impl PartialEq for MixerTrack {
             && *eq == o.eq
             && *latency_out == o.latency_out
             && *latency_in == o.latency_in
+            && *delay_output == o.delay_output
+            && *adjust_recorded == o.adjust_recorded
             && *icon == o.icon
             && *audio_in == o.audio_in
             && *audio_out == o.audio_out
@@ -1713,6 +1724,8 @@ impl MixerTrack {
             eq: EQ_DEFAULT,
             latency_out: 0.0,
             latency_in: 0.0,
+            delay_output: true,
+            adjust_recorded: true,
             icon: None,
             audio_in: -1,
             audio_out: if index == 0 { 0 } else { -1 },

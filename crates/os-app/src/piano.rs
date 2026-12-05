@@ -124,6 +124,11 @@ pub struct PianoState {
     pub snap: crate::snap::EditorSnap,
     /// Snap to scale (spec: ui/piano-scale-snap.md §1).
     pub scale_snap: crate::scale_snap::Settings,
+    /// The title's channel menu > Auto locate (spec: ui/piano-target-channel.md §2): a pattern change shows the first
+    /// channel with notes in the new pattern.
+    pub auto_locate: bool,
+    /// The pattern Auto locate last saw (`piano_tools::locate_tick`).
+    pub locate_seen: Option<u16>,
     /// The Stamp picked in the toolbar's stamp menu, if any (spec: ui/piano-chord-stamp.md §1).
     pub stamp: Option<crate::chord_stamp::Stamp>,
     /// ▸ View > Show chord name for selection (spec: ui/piano-chord-stamp.md §4).
@@ -164,6 +169,8 @@ impl Default for PianoState {
             was_shown: None,
             snap: crate::snap::EditorSnap::default(),
             scale_snap: Default::default(),
+            auto_locate: false,
+            locate_seen: None,
             stamp: None,
             group_hl: None,
             sel: Vec::new(),
@@ -201,6 +208,7 @@ impl PianoState {
             highlights: self.highlights,
             chord_name: self.chord_name,
             scale_snap: self.scale_snap,
+            auto_locate: self.auto_locate,
             tool: self.tool,
             rng: self.rng,
             split: self.split,

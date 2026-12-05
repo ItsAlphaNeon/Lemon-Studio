@@ -117,9 +117,9 @@ Greyed-out controls and partial features. These can land alongside the blockers.
   native window of its own), and last Assign to new / Unassign from Audio track(s) and Select ▸ Channels and playlist
   tracks routed to this track (audio tracks, [track_links.rs](../crates/os-session/src/track_links.rs)) were enabled.
   Scaling ▸ is greyed for a slot without a hosted plugin, "(no saved states)" when none is saved. Not counted: the
-  layout combo's seven other layouts ([mixer.rs](../crates/os-app/src/mixer.rs)). Still greyed as of 2026-11-08: the
-  latency menus' Adjust position of recorded audio, Set from, Delay audio output and Bypass track latency compensation,
-  and Override global mapping... on the mixer knobs
+  layout combo's seven other layouts ([mixer.rs](../crates/os-app/src/mixer.rs)). Still greyed as of 2026-12-04: the
+  latency menus' Set from and Bypass track latency compensation (Adjust position of recorded audio and Delay audio
+  output work since then), and Override global mapping... on the mixer knobs
 - [x] **Playlist right-click menus.** None greyed out since 2026-10-30: the last five, the picker's Change icon and
   the plugin window's Link all parameters..., Change icon..., Save channel state as... and Browse channel states, work
   as Lemon Studio's design (Change icon is kept for the session only). This counts greyed entries only: entries of the
@@ -234,7 +234,8 @@ Left out of the alpha on 2026-11-02; each stays open here until it is done.
   them; greyed in the original too)
 - [ ] **TOOLS > Control builder and VIEW > Script output.** Lemon Studio has neither a control builder nor scripting
 - [ ] **Lemon Parametric EQ 2's greyed options.** Band solo on Shift's Adaptive and Bandpass listening (and Inherit
-  bandwidth), Minimum phase mod speed, Phase rotation, and the heatmap's Enhanced frequency and High precision. They
+  bandwidth), Minimum phase mod speed, and the heatmap's Enhanced frequency and High precision (Phase rotation draws the
+  bands' phase since 2026-12-04). They
   show and keep their stored values, but nothing reads them yet; Shift+click solos the band alone (2026-11-05 audit)
 
 ## Shipping a build

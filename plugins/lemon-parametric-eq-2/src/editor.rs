@@ -663,8 +663,9 @@ impl Logic {
                 m.head("Options", Cmd::None);
                 check(&mut m, "Lock B", self.shared.lock_spare.load(Ordering::Relaxed), Cmd::LockSpare);
                 m.submenu("Band solo on Shift", self.solo_menu(&extra), Cmd::None);
-                // Greyed out: nothing reads the minimum phase mod speed (parameter smoothing), phase rotation or the
-                // heatmap's enhanced frequency and high precision yet. The linear phase mod speed is LIN's crossfade time.
+                // Greyed out: nothing reads the minimum phase mod speed (parameter smoothing) or the heatmap's enhanced
+                // frequency and high precision yet. The linear phase mod speed is LIN's crossfade time; phase rotation
+                // draws the bands' phase on the graph (view::Phase).
                 m.submenu("Minimum phase mod speed", greyed(opt_menu(&extra, Opt::MinPhaseSpeed, &["Off", "Medium", "Smooth"], 0)), Cmd::None);
                 let mut lin = MenuDef::new(MenuStyle::Context);
                 for (i, n) in ["Normal", "Fast", "Faster", "Ultra"].iter().enumerate() {
@@ -672,7 +673,7 @@ impl Logic {
                 }
                 m.submenu("Linear phase mod speed", lin, Cmd::None);
                 m.head("Visualization", Cmd::None);
-                check_off(&mut m, "Phase rotation", flag(&extra, params::F_PHASE_ROTATION));
+                check(&mut m, "Phase rotation", flag(&extra, params::F_PHASE_ROTATION), Cmd::Flag(params::F_PHASE_ROTATION));
                 m.submenu("Monitor input", opt_menu(&extra, Opt::MonitorInput, &["Mid", "Side", "Left", "Right"], 1), Cmd::None);
                 m.head("Histogram", Cmd::None);
                 check(&mut m, "Enabled", flag(&extra, params::F_HISTOGRAM), Cmd::Flag(params::F_HISTOGRAM));
@@ -1532,12 +1533,13 @@ mod tests {
         assert_eq!((hq(&l), opts(&l).mode()), (3, eq::Mode::HqPlus));
         l.pick(&MenuReq::Hq, Cmd::Hq(2), 0.0, 0.0);
         assert_eq!((hq(&l), opts(&l).mode(), opts(&l).latency(44100.0)), (1, eq::Mode::HqEnhanced, 44));
-        // Options nothing reads yet are greyed out; LIN's crossfade ("Linear phase mod speed") and the analyzer's are not.
+        // Options nothing reads yet are greyed out; LIN's crossfade ("Linear phase mod speed"), phase rotation and the
+        // analyzer's are not.
         let o = l.menu(&MenuReq::Options);
-        for label in ["Phase rotation", "Enhanced frequency", "High precision", "Smooth", "Adaptive", "Inherit bandwidth"] {
+        for label in ["Enhanced frequency", "High precision", "Smooth", "Adaptive", "Inherit bandwidth"] {
             assert!(!clickable(&o, label), "{label}");
         }
-        for label in ["Lock B", "-120dB", "Average mode", "Highest", "Ultra"] {
+        for label in ["Lock B", "-120dB", "Average mode", "Highest", "Ultra", "Phase rotation"] {
             assert!(clickable(&o, label), "{label}");
         }
         assert!(l.menu(&MenuReq::Phones).items.iter().all(|it| !it.clickable()));

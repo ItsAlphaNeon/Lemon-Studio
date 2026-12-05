@@ -221,6 +221,16 @@ pub enum HarmCmd {
     RandomPhases,
     Copy,
     Paste,
+    /// Analyze single-cycle waveform... / Export single-cycle waveform...: a file dialog first (`Act::File`).
+    Analyze,
+    Export,
+}
+
+/// What a file dialog is for: operator `m`'s harmonics from a single-cycle file, or its cycle to one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FileReq {
+    Analyze(usize),
+    Export(usize),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -253,6 +263,8 @@ pub enum Act {
     Note(u8, bool),
     /// The surface's height changed (the keyboard was shown or hidden).
     Resize,
+    /// Ask for a file (open for Analyze, save for Export), then hand it to `Logic::file_chosen`.
+    File(FileReq),
 }
 
 /// What a type-in box sets: a setting, or a point's level.
@@ -1200,7 +1212,8 @@ impl Logic {
         m
     }
 
-    /// The harmonics editor's Options menu (plugins/sytrus-editor.md §4.2); the items not done are disabled.
+    /// The harmonics editor's Options menu (plugins/sytrus-editor.md §4.2); the items not done (lock, the smooth ups,
+    /// remove Gibbs: their workings were not measured) are disabled.
     fn harm_menu(&self, op: usize) -> MenuDef<Cmd> {
         let cmd = |k| Cmd::Harm(op, k);
         let mut m = MenuDef::new(MenuStyle::Context);
@@ -1208,8 +1221,8 @@ impl Logic {
             m.add(MenuItem::item(l).enabled(k.is_some()), k.map_or(Cmd::None, cmd));
         };
         add(&mut m, "Convert shape to sine harmonics", Some(HarmCmd::Convert));
-        add(&mut m, "Analyze single-cycle waveform...", None);
-        add(&mut m, "Export single-cycle waveform...", None);
+        add(&mut m, "Analyze single-cycle waveform...", Some(HarmCmd::Analyze));
+        add(&mut m, "Export single-cycle waveform...", Some(HarmCmd::Export));
         add(&mut m, "Lock harmonics", None);
         m.sep(Cmd::None);
         add(&mut m, "Transpose one octave up", Some(HarmCmd::Transpose));
@@ -1300,10 +1313,33 @@ impl Logic {
                     (op.levels, op.phases) = (l, p);
                 }
             }
-            HarmCmd::Copy => {}
+            HarmCmd::Copy | HarmCmd::Analyze | HarmCmd::Export => {}
         }
         if *op != before {
             self.commit();
+        }
+    }
+
+    /// A file picked for the harmonics editor's Analyze or Export (FL's manual, Sytrus harmonics editor: Analyze takes
+    /// a single-cycle sample's harmonics as the oscillator's, Export writes the current waveform as a .wav file). The
+    /// whole file is one cycle; its channels are mixed. Failures show in the hint.
+    pub fn file_chosen(&mut self, req: FileReq, path: &str) {
+        let name = std::path::Path::new(path).file_name().map_or(path.into(), |n| n.to_string_lossy().into_owned());
+        match req {
+            FileReq::Analyze(m) => {
+                let cycle = os_engine::sample::load(std::path::Path::new(path))
+                    .map(|s| s.left.iter().zip(&s.right).map(|(l, r)| 0.5 * (l + r)).collect::<Vec<f32>>());
+                match cycle {
+                    Ok(t) if edit::analyze_cycle(&mut self.st.modules[m].op, &t) => self.commit(),
+                    _ => self.hint = format!("Can't analyze {name}"),
+                }
+            }
+            FileReq::Export(m) => {
+                let t = edit::cycle(&self.st.modules[m].op, self.st.switch(2) != 0);
+                if std::fs::write(path, edit::cycle_wav(&t)).is_err() {
+                    self.hint = format!("Can't write {name}");
+                }
+            }
         }
     }
 
@@ -1428,6 +1464,8 @@ impl Logic {
             Cmd::Curve(id, CurveCmd::TypeIn(i)) => return vec![Act::TypeIn(TypeTarget::Point(id, i), x, y)],
             Cmd::Set(f, v) => self.set(f, v),
             Cmd::Curve(id, k) => self.curve_cmd(id, k),
+            Cmd::Harm(m, HarmCmd::Analyze) => return vec![Act::File(FileReq::Analyze(m))],
+            Cmd::Harm(m, HarmCmd::Export) => return vec![Act::File(FileReq::Export(m))],
             Cmd::Harm(m, k) => self.harm_cmd(m, k),
             Cmd::Osc(k) => self.osc_cmd(k),
             // FL's measured Default: unison order 4, the other unison settings as they were in its test.
@@ -1521,11 +1559,45 @@ mod win32 {
     use windows_sys::Win32::UI::Input::KeyboardAndMouse::{ReleaseCapture, SetCapture, SetFocus, TrackMouseEvent, TME_LEAVE, TRACKMOUSEEVENT};
     use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
-    use super::{Act, Btn, Logic, Mods};
+    use super::{Act, Btn, FileReq, Logic, Mods};
     use crate::view;
     use crate::CitrusParams;
 
     const TIMER: usize = 1;
+
+    /// The harmonics editor's open (Analyze) or save (Export) dialog for a single-cycle .wav file.
+    fn file_dialog(owner: HWND, save: bool) -> Option<String> {
+        use windows_sys::Win32::UI::Controls::Dialogs::{
+            GetOpenFileNameW, GetSaveFileNameW, OFN_FILEMUSTEXIST, OFN_NOCHANGEDIR, OFN_OVERWRITEPROMPT, OPENFILENAMEW,
+        };
+        if os_plugkit::no_modal() {
+            return None;
+        }
+        let wide = |s: &str| s.encode_utf16().chain([0]).collect::<Vec<u16>>();
+        let mut file = vec![0u16; 1024];
+        let filter: Vec<u16> = if save { "WAV files\0*.wav\0\0" } else { "Audio files\0*.wav;*.flac;*.ogg;*.wv;*.aif;*.aiff;*.mp3;*.m4a\0All files\0*.*\0\0" }
+            .encode_utf16()
+            .collect();
+        let title = wide(if save { "Export single-cycle waveform" } else { "Analyze single-cycle waveform" });
+        let ext = wide("wav");
+        unsafe {
+            let mut ofn: OPENFILENAMEW = std::mem::zeroed();
+            ofn.lStructSize = std::mem::size_of::<OPENFILENAMEW>() as u32;
+            ofn.hwndOwner = owner;
+            ofn.lpstrFilter = filter.as_ptr();
+            ofn.lpstrFile = file.as_mut_ptr();
+            ofn.nMaxFile = file.len() as u32;
+            ofn.lpstrTitle = title.as_ptr();
+            ofn.lpstrDefExt = ext.as_ptr();
+            ofn.Flags = OFN_NOCHANGEDIR | if save { OFN_OVERWRITEPROMPT } else { OFN_FILEMUSTEXIST };
+            let ok = if save { GetSaveFileNameW(&mut ofn) } else { GetOpenFileNameW(&mut ofn) };
+            if ok == 0 {
+                return None;
+            }
+        }
+        let end = file.iter().position(|&c| c == 0).unwrap_or(file.len());
+        Some(String::from_utf16_lossy(&file[..end]))
+    }
 
     struct Win {
         hwnd: HWND,
@@ -1791,6 +1863,12 @@ mod win32 {
                         self.resize();
                         repaint = true;
                     }
+                    Act::File(req) => {
+                        if let Some(path) = file_dialog(self.hwnd, matches!(req, FileReq::Export(_))) {
+                            self.logic.file_chosen(req, &path);
+                        }
+                        repaint = true;
+                    }
                 }
             }
             if repaint {
@@ -1858,9 +1936,26 @@ mod gui {
     use os_theme::Palette;
     use os_ui::Canvas;
 
-    use super::{Act, Btn, Logic, Mods};
+    use super::{Act, Btn, FileReq, Logic, Mods};
     use crate::view;
     use crate::CitrusParams;
+
+    /// The harmonics editor's open (Analyze) or save (Export) dialog: the desktop's own (through its portal on Linux;
+    /// on macOS AppKit's, run on the main thread).
+    fn file_dialog(win: &Window, save: bool) -> Option<String> {
+        if os_plugkit::no_modal() {
+            return None;
+        }
+        let path = win.dialog(move || {
+            let d = rfd::FileDialog::new();
+            if save {
+                d.set_title("Export single-cycle waveform").add_filter("WAV files", &["wav"]).save_file()
+            } else {
+                d.set_title("Analyze single-cycle waveform").add_filter("Audio files", &["wav", "flac", "ogg", "wv", "aif", "aiff", "mp3", "m4a"]).pick_file()
+            }
+        });
+        path.flatten().map(|p| p.to_string_lossy().into_owned())
+    }
 
     /// The editor on its GUI thread.
     struct Ed {
@@ -2033,6 +2128,12 @@ mod gui {
                         self.canvas.resize(self.size.0, h, self.scale);
                         self.win.resize(self.size.0, h);
                         self.ctx.request_resize();
+                        self.dirty = true;
+                    }
+                    Act::File(req) => {
+                        if let Some(path) = file_dialog(&self.win, matches!(req, FileReq::Export(_))) {
+                            self.logic.file_chosen(req, &path);
+                        }
                         self.dirty = true;
                     }
                 }
@@ -2845,5 +2946,55 @@ mod tests {
         let (pb, pa) = (peak(&before), peak(&after));
         let rms = (before[..n].iter().zip(&after[..n]).map(|(a, b)| f64::from(a / pb - b / pa).powi(2)).sum::<f64>() / n as f64).sqrt();
         assert!(rms < 0.02, "rms difference {rms}");
+    }
+
+    /// The harmonics editor's Export writes operator 1's cycle to a .wav file and Analyze reads one back as another
+    /// operator's harmonics (the same levels and phases, the shape settings cleared); a file that is not audio leaves
+    /// the operator as it was and says so.
+    #[test]
+    fn harmonics_export_and_analyze_single_cycle() {
+        let mut l = logic();
+        let m = l.menu(&MenuReq::Harm(0));
+        assert_eq!(m.find("Analyze single-cycle waveform..."), Some(Cmd::Harm(0, HarmCmd::Analyze)));
+        assert!(m.items.iter().any(|it| matches!(it, MenuItem::Item { label, enabled: true, .. } if label == "Export single-cycle waveform...")));
+        assert_eq!(l.pick(&MenuReq::Harm(0), Cmd::Harm(0, HarmCmd::Export), 0.0, 0.0), vec![Act::File(FileReq::Export(0))]);
+        assert_eq!(l.pick(&MenuReq::Harm(1), Cmd::Harm(1, HarmCmd::Analyze), 0.0, 0.0), vec![Act::File(FileReq::Analyze(1))]);
+
+        // Operator 1: a few harmonics with phases, as a shape bends nothing.
+        {
+            let op = &mut l.st.modules[0].op;
+            op.levels.iter_mut().for_each(|v| *v = 0.0);
+            (op.levels[0], op.levels[2], op.levels[6]) = (1.0, 0.5, 0.25);
+            (op.phases[0], op.phases[2], op.phases[6]) = (0.0, 0.25, 0.6);
+        }
+        l.st.modules[1].op.shape[0] = 200;
+        let dir = std::env::temp_dir().join(format!("citrus-cycle-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("cycle.wav");
+        let p = path.to_string_lossy().into_owned();
+        l.file_chosen(FileReq::Export(0), &p);
+        let s = os_engine::sample::load(&path).unwrap();
+        assert_eq!(s.frames(), crate::wave::N);
+        l.file_chosen(FileReq::Analyze(1), &p);
+        let b = saved(&l).modules[1].op.clone();
+        assert_eq!(b.shape[0], 0);
+        // What operator 1's cycle holds (its harmonics as its table plays them).
+        let (levels, phases) = edit::harmonics_of(&l.st.modules[0].op, l.st.switch(2) != 0);
+        for h in 0..levels.len() {
+            assert!((levels[h] - b.levels[h]).abs() < 1e-3, "harmonic {h}: {} {}", levels[h], b.levels[h]);
+        }
+        assert!(b.levels[2] > 0.3 && b.levels[1] < 0.05, "{:?}", &b.levels[..8]);
+        for h in [0, 2, 6] {
+            let d = (phases[h] - b.phases[h]).rem_euclid(1.0);
+            assert!(d.min(1.0 - d) < 1e-3, "phase {h}: {} {}", phases[h], b.phases[h]);
+        }
+
+        let junk = dir.join("junk.wav");
+        std::fs::write(&junk, b"not audio").unwrap();
+        let before = l.st.modules[2].op.clone();
+        l.file_chosen(FileReq::Analyze(2), &junk.to_string_lossy());
+        assert_eq!(l.st.modules[2].op, before);
+        assert_eq!(l.hint, "Can't analyze junk.wav");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

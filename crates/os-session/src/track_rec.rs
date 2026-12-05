@@ -18,7 +18,7 @@
 // spec: audio/track-io.md §2.5, audio/disk-recording.md §1
 
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicUsize, Ordering};
 use std::sync::Arc;
 
 use crate::session::{Session, View};
@@ -50,6 +50,8 @@ struct TrackRing {
     /// Each pass after the first (`passes` of them): its first frame in the file and its first tick.
     cuts: Box<[(AtomicU64, AtomicU64)]>,
     passes: AtomicUsize,
+    /// How late the plugins on the recording path make the take, in frames, as the engine last told it.
+    late: AtomicU32,
 }
 
 impl TrackRing {
@@ -63,7 +65,13 @@ impl TrackRing {
             last: AtomicU64::new(u64::MAX),
             cuts: (0..PASSES).map(|_| (AtomicU64::new(0), AtomicU64::new(0))).collect(),
             passes: AtomicUsize::new(0),
+            late: AtomicU32::new(0),
         }
+    }
+
+    /// The plugin delay on the recording path, in frames.
+    fn late(&self) -> u32 {
+        self.late.load(Ordering::Relaxed)
     }
 
     /// Passes begun so far.
@@ -107,6 +115,12 @@ impl os_engine::RecordTap for Takes {
         let went = r.ring.push_with(frames.len(), |k| frames[k]);
         r.taken.fetch_add((went / 2) as u64, Ordering::Release);
         r.dropped.fetch_add(((frames.len() - went) / 2) as u64, Ordering::Relaxed);
+    }
+
+    fn late(&self, track: usize, frames: u32) {
+        if let Some(r) = self.tracks.iter().find(|r| r.track == track) {
+            r.late.store(frames, Ordering::Relaxed);
+        }
     }
 }
 
@@ -284,13 +298,15 @@ fn begin(s: &mut Session, pos: u32) {
 }
 
 /// The frames left out of the front of mixer track `t`'s take: the input's delay for a track that records an input
-/// (spec: audio/track-io.md §2.5 "Where the take goes"), with its input latency setting on top ("Adjust position of
-/// recorded audio"). Disk recording ▸ Latency compensation off leaves out the input's delay only; the track's own
-/// setting still applies (audio/disk-recording.md §2).
-fn head_of(s: &Session, rate: u32, t: u16) -> i64 {
+/// (spec: audio/track-io.md §2.5 "Where the take goes"), with its input latency setting on top, and with the input
+/// menu's Adjust position of recorded audio on (the default) also `plugins`, the delay of the slots on its recording
+/// path (FL's manual, mixer track properties). Disk recording ▸ Latency compensation off leaves out the input's delay
+/// only; the track's own setting and its plugins still apply (audio/disk-recording.md §2).
+fn head_of(s: &Session, rate: u32, t: u16, plugins: u32) -> i64 {
     let p = &s.project;
     let Some(m) = p.mixer.iter().find(|m| m.index == t).filter(|m| m.audio_in >= 0) else { return 0 };
     let own = (f64::from(m.latency_in) * f64::from(rate) / 1000.0).round() as i64;
+    let own = if m.adjust_recorded { own + i64::from(plugins) } else { own };
     if !s.settings.check(&crate::prefs::REC_LATENCY_COMP) {
         return own;
     }
@@ -315,7 +331,7 @@ fn make_pass(
     let (start, tick) = ring.pass(k)?;
     let (end, _) = ring.pass(k + 1)?;
     let lane = &r.lanes[i];
-    let head = head_of(s, r.rate, lane.mixer);
+    let head = head_of(s, r.rate, lane.mixer, ring.late());
     let at = r.song_pos.unwrap_or(u32::try_from(tick).unwrap_or(0));
     Some(
         crate::capture::segment_wav(
@@ -341,7 +357,7 @@ fn passes(s: &mut Session, brush: Option<crate::edit::playlist::Brush>) {
         while let Some((end, _)) = r.takes.tracks[i].pass(r.lanes[i].made + 1) {
             let Some(w) = r.recs[i].1.as_ref() else { break };
             // Not on disk yet: the next tick.
-            if end as i64 + head_of(s, r.rate, t) > w.written() as i64 {
+            if end as i64 + head_of(s, r.rate, t, r.takes.tracks[i].late()) > w.written() as i64 {
                 break;
             }
             let raw = w.part().to_path_buf();
@@ -378,7 +394,7 @@ fn end(s: &mut Session) {
             w.keep_part();
         }
         let from = ring.pass(last).map_or(0, |(f, _)| f) as i64;
-        w.set_head(from + head_of(s, r.rate, *t));
+        w.set_head(from + head_of(s, r.rate, *t, ring.late()));
         w.set_file(file);
         w.set_bits(rec_bits(s));
         w.finish();
@@ -607,10 +623,39 @@ mod tests {
         m.audio_in = 0;
         m.latency_in = 10.0;
         s.settings.set_check(&crate::prefs::REC_LATENCY_COMP, false);
-        assert_eq!(head_of(&s, 48000, 1), 480, "10 ms at 48 kHz");
+        assert_eq!(head_of(&s, 48000, 1, 0), 480, "10 ms at 48 kHz");
         s.settings.set_check(&crate::prefs::REC_LATENCY_COMP, true);
-        assert!(head_of(&s, 48000, 1) > 480, "the input's delay on top");
-        assert_eq!(head_of(&s, 48000, 2), 0, "no input");
+        assert!(head_of(&s, 48000, 1, 0) > 480, "the input's delay on top");
+        assert_eq!(head_of(&s, 48000, 2, 0), 0, "no input");
+    }
+
+    /// Adjust position of recorded audio (on by default) also leaves out the delay of the plugins on the recording path;
+    /// off, only the input's delay and the track's input latency setting.
+    #[test]
+    #[allow(deprecated)]
+    fn adjust_position_leaves_out_the_plugins_delay() {
+        let settings = crate::settings_file::SettingsStore::memory();
+        let dir = crate::factory_folder::dir(&settings);
+        let mut s =
+            Session::new(crate::projects::test_project(), crate::transport::Transport::new(dir), settings);
+        s.settings.set_check(&crate::prefs::REC_LATENCY_COMP, false);
+        let m = s.project.get_mut().mixer.iter_mut().find(|m| m.index == 1).unwrap();
+        m.audio_in = 0;
+        m.latency_in = 10.0;
+        assert!(m.adjust_recorded, "on by default");
+        assert_eq!(head_of(&s, 48000, 1, 64), 480 + 64);
+        s.project.get_mut().mixer.iter_mut().find(|m| m.index == 1).unwrap().adjust_recorded = false;
+        assert_eq!(head_of(&s, 48000, 1, 64), 480);
+    }
+
+    /// The engine tells each armed track's ring how late its recording path's plugins are.
+    #[test]
+    fn the_engine_tells_a_ring_its_plugin_delay() {
+        use os_engine::RecordTap;
+        let takes = Takes { on: AtomicBool::new(true), tracks: vec![TrackRing::new(1, 8), TrackRing::new(3, 8)] };
+        takes.late(3, 128);
+        takes.late(2, 7);
+        assert_eq!((takes.tracks[0].late(), takes.tracks[1].late()), (0, 128));
     }
 
     /// A pass's "<stem>_N.wav" that is on disk already, or that the take uses (another track "Vox_2"), is not written
