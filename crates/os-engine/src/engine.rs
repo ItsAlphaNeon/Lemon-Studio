@@ -834,8 +834,14 @@ struct MixTrack {
     /// none), numbered as stored (spec: audio/track-io.md §2.1, §2.2).
     input: i32,
     output: i32,
+    /// Delay audio output (the track latency menu): the direct output waits to be as late as the master's, so both
+    /// play in step; off, it is heard at once (spec: flp/layouts.md flag 0x4000; audio/track-io.md §2.6).
+    delay_output: bool,
+    direct_pad: pdc::Pad,
     /// Armed for disk recording: where the take is tapped and the input it records (spec: audio/track-io.md §2.5).
     rec: Option<rec::Arm>,
+    /// The delays of the slots on the recording path, in frames, told to the recorder (`RecordTap::late`).
+    rec_late: u32,
 }
 
 /// The audio device's inputs as they arrive, for the mixer tracks that monitor one (spec: audio/track-io.md §2.2).
@@ -1001,7 +1007,10 @@ impl MixTrack {
             pad: pdc::Pad::default(),
             input: -1,
             output: -1,
+            delay_output: true,
+            direct_pad: pdc::Pad::default(),
             rec: None,
+            rec_late: 0,
         }
     }
 
@@ -1542,6 +1551,7 @@ impl Engine {
                         latency: m.latency(),
                         input: if m.monitored() { m.audio_in } else { -1 },
                         output: m.audio_out,
+                        delay_output: m.delay_output,
                         rec: rec::Arm::of(m),
                         ..MixTrack::unity()
                     };
@@ -2453,6 +2463,7 @@ impl Engine {
         self.pdc.restart();
         for t in &mut self.tracks {
             t.pad.clear();
+            t.direct_pad.clear();
             for r in &mut t.routes {
                 r.pad.clear();
             }
@@ -4432,6 +4443,9 @@ fn mix_track(lane: Lane, cx: &multicore::MixCx, s: &mut multicore::MixScratch) {
     }
     // Disk recording, while the song plays (spec: audio/track-io.md §2.5).
     let tap = cx.record.and_then(|(r, at)| Some((r, at, track.rec?)));
+    if let Some((r, _, _)) = tap {
+        r.late(t, track.rec_late);
+    }
     if let Some((r, at, arm)) = tap.filter(|(_, _, a)| matches!(a.point, RecordPoint::External | RecordPoint::WithMixer)) {
         rec_input(r, t, at, arm, track.input, cx.io, buf, &mut s.rec);
     }
@@ -4490,10 +4504,13 @@ fn mix_track(lane: Lane, cx: &multicore::MixCx, s: &mut multicore::MixScratch) {
         pk[0] = pk[0].max(f[0].abs());
         pk[1] = pk[1].max(f[1].abs());
     }
-    // The direct output, after the fader matrix, besides the sends (the master's goes out in `route_out`).
+    // The direct output, after the fader matrix, besides the sends (the master's goes out in `route_out`); with Delay
+    // audio output on it waits in its pad to be as late as the master's.
     if let (Some((_, _, pairs)), true) = (cx.io, t != 0) {
         if let Some(p) = usize::try_from(track.output).ok().filter(|&p| p < pairs) {
-            out.put(multicore::Dest::Pair(p)).extend_from_slice(buf);
+            let direct = out.put(multicore::Dest::Pair(p));
+            direct.extend_from_slice(buf);
+            track.direct_pad.run(direct);
         }
     }
     if let Some(c) = capture {
