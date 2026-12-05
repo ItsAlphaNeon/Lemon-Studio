@@ -1416,6 +1416,32 @@ mod tests {
     use crate::app::{Action, App};
     use os_ui::Canvas;
 
+    /// Options > Show icons and text on tabs ▸ (spec §4): Auto is icons at the default width (the names don't fit),
+    /// Text gives each tab a quarter of the strip, Icons the 36 px tabs again; one of the three is marked.
+    #[test]
+    fn tabs_show_icons_or_names() {
+        let Ok(mut c) = Canvas::new(1920, 1080, 1.0) else { return };
+        let mut app = App::new(None);
+        let tab_w = |app: &mut App, c: &mut Canvas| {
+            app.paint(c, None);
+            app.hits.iter().find(|h| h.action == Action::BrowserTab(1)).map(|h| h.rect.w).unwrap()
+        };
+        let marks = |app: &App| -> Vec<Mark> {
+            options_menu(&app.state).into_iter().find(|i| i.label == "Show icons and text on tabs").unwrap().children.iter().map(|i| i.mark).collect()
+        };
+        assert_eq!(marks(&app), [Mark::Radio(true), Mark::Radio(false), Mark::Radio(false)]);
+        assert_eq!(tab_w(&mut app, &mut c), 36.0, "Auto at the default width: icons");
+        crate::playlist::run(&mut app, Cmd::Browser(BCmd::Tabs(2)));
+        assert_eq!(marks(&app), [Mark::Radio(false), Mark::Radio(false), Mark::Radio(true)]);
+        let bw = crate::views::browser_w(&app.state) - 8.0;
+        assert_eq!(tab_w(&mut app, &mut c), (bw - 4.0) / 4.0 - 2.0, "Text: the tabs share the strip");
+        crate::playlist::run(&mut app, Cmd::Browser(BCmd::Tabs(1)));
+        assert_eq!(tab_w(&mut app, &mut c), 36.0);
+        crate::playlist::run(&mut app, Cmd::Browser(BCmd::Tabs(0)));
+        app.state.browser_w = 700.0;
+        assert!(tab_w(&mut app, &mut c) > 100.0, "Auto on a wide browser: names");
+    }
+
     /// Options > Auto-hide (spec §4): the browser goes once the mouse is well right of it, the workspace taking its
     /// place, and comes back at the window's left edge; off, it stays.
     #[test]
