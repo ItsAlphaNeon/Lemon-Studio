@@ -173,6 +173,16 @@ impl App {
         let s = &mut self.state;
         match c {
             BCmd::Find(dir) => return find(s, dir),
+            BCmd::Tabs(k) => {
+                s.browser_opts.remove(view::OPT_TABS_ICONS);
+                s.browser_opts.remove(view::OPT_TABS_TEXT);
+                match k {
+                    1 => drop(s.browser_opts.insert(view::OPT_TABS_ICONS)),
+                    2 => drop(s.browser_opts.insert(view::OPT_TABS_TEXT)),
+                    _ => {}
+                }
+                save_opts(&s.browser_opts);
+            }
             BCmd::Sort(k) => {
                 crate::browser_pick::set_sort(s, k);
                 save_opts(&s.browser_opts);
@@ -1105,6 +1115,8 @@ pub enum BCmd {
     Star(usize),
     /// Sort files by ▸ Name (0), Type (1), Date (2); 3 turns Group over (`crate::browser_pick`, spec §12).
     Sort(u8),
+    /// Show icons and text on tabs ▸ Auto (0), Icons (1), Text (2) (spec §4).
+    Tabs(u8),
 }
 
 /// What a row menu entry does (spec §8).
@@ -1279,7 +1291,10 @@ pub fn options_menu(s: &crate::app::State) -> Vec<PItem> {
         t("Auto-hide", view::OPT_AUTOHIDE),
         dead("Hide while dragging (when detached)", view::OPT_HIDEDRAG),
         dead("Auto contrast text", view::OPT_CONTRAST),
-        PItem::sub("Show icons and text on tabs", vec![PItem::not_yet("Contents not captured yet")]),
+        PItem::sub(
+            "Show icons and text on tabs",
+            [("Auto", 0u8), ("Icons", 1), ("Text", 2)].into_iter().map(|(l, k)| b(l, BCmd::Tabs(k)).mark(Mark::Radio(view::tabs_mode(s) == k))).collect(),
+        ),
         t("Full sample preview", view::OPT_PREVIEW),
         crate::browser_pick::sort_menu(s),
         PItem::head("Structure"),
