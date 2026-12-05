@@ -17,7 +17,25 @@ use crate::meters;
 use crate::mixer::{self as mx, MHit};
 use crate::icons::{self, Icon};
 
+/// The Wide layout's strip pitch (and the master strip's in every layout).
 pub const STRIP_W: f32 = 44.0;
+
+/// An insert strip's pitch in mixer layout `layout` (an index into `mixer::LAYOUTS`; spec: ui/mixer.md §6.4), or
+/// `None` for a layout not drawn yet. Only Wide's 44 px was measured; the other widths are Lemon Studio's own choice
+/// (Wide 2 and Wide 3 progressively wider). A wider strip keeps Wide's controls, centred in the extra room.
+pub fn layout_strip_w(layout: u8) -> Option<f32> {
+    match layout {
+        mx::WIDE => Some(STRIP_W),
+        mx::WIDE_2 => Some(52.0),
+        mx::WIDE_3 => Some(60.0),
+        _ => None,
+    }
+}
+
+/// The insert strips' pitch in the current mixer layout.
+pub fn strip_w(s: &State) -> f32 {
+    layout_strip_w(s.mixer.layout).unwrap_or(STRIP_W)
+}
 /// The gap a track's Separator puts before its strip (measured: 6 px).
 pub const SEP_W: f32 = 6.0;
 /// From the strips' left edge: the master strip's right edge, and the gap after it (and after the left-docked strips).
@@ -30,10 +48,12 @@ const MASTER_GAP: f32 = 9.0;
 pub struct Docks {
     pub parts: [Vec<(u16, f32, bool)>; 3],
     pub widths: [f32; 3],
+    /// The insert strips' pitch (`strip_w`).
+    pub w: f32,
 }
 
 pub fn docks(s: &State) -> Docks {
-    let mut d = Docks { parts: Default::default(), widths: [0.0; 3] };
+    let mut d = Docks { parts: Default::default(), widths: [0.0; 3], w: strip_w(s) };
     for n in 1..=mx::inserts(&s.session) {
         let (dock, sep) = mx::track(&s.session, n).map_or((os_model::DOCK_MIDDLE, false), |m| (m.dock.min(os_model::DOCK_RIGHT), m.separator));
         let p = usize::from(dock);
@@ -42,9 +62,14 @@ pub fn docks(s: &State) -> Docks {
             d.widths[p] += SEP_W;
         }
         d.parts[p].push((n, d.widths[p], gap));
-        d.widths[p] += STRIP_W;
+        d.widths[p] += d.w;
     }
     d
+}
+
+/// How far a strip of width `w` moves Wide's controls right (centring them; 0 at Wide).
+pub fn inset(w: f32) -> f32 {
+    (w - STRIP_W) / 2.0
 }
 
 impl Docks {
@@ -276,13 +301,13 @@ pub fn paint(ui: &mut Ui, s: &State, r: Rect, f: &FrameInfo) {
     ui.c.push_clip(area);
     for &(n, off, gap) in &docks.parts[1] {
         let left = area.x + off - s.mixer_scroll;
-        if left + STRIP_W < area.x || left - SEP_W > area.right() {
+        if left + docks.w < area.x || left - SEP_W > area.right() {
             continue;
         }
         if gap {
             separator(ui, left, sep_top, sep_bottom);
         }
-        strip(ui, s, n, left, bottom, f, &ly);
+        strip(ui, s, n, left, docks.w, bottom, f, &ly);
     }
     // "+" after the last strip, at the fader handle's height (spec: ui/mixer.md §1).
     let px = area.x + docks.widths[1] - s.mixer_scroll + 14.0;
@@ -298,19 +323,19 @@ pub fn paint(ui: &mut Ui, s: &State, r: Rect, f: &FrameInfo) {
         icons::draw(ui.c, Icon::Plus, pb.inset(3.0), ink);
     }
     ui.c.pop_clip();
-    strip(ui, s, 0, r.x + 44.0, bottom, f, &ly);
+    strip(ui, s, 0, r.x + 44.0, STRIP_W, bottom, f, &ly);
     for (p, x0) in [(0, strips.x + MASTER_END), (2, area.right())] {
         for &(n, off, gap) in &docks.parts[p] {
             if gap {
                 separator(ui, x0 + off, sep_top, sep_bottom);
             }
-            strip(ui, s, n, x0 + off, bottom, f, &ly);
+            strip(ui, s, n, x0 + off, docks.w, bottom, f, &ly);
         }
     }
 
     // Horizontal scroll bar under the strips.
     let sb = Rect::new(area.x + 13.0, bottom - 14.0, area.w - 20.0, 9.0);
-    super::scrollbar(ui, sb, false, s.mixer_scroll, area.w, docks.widths[1] + STRIP_W, crate::app::Scroll::MixerX);
+    super::scrollbar(ui, sb, false, s.mixer_scroll, area.w, docks.widths[1] + docks.w, crate::app::Scroll::MixerX);
     chevron(ui, area.x + 5.0, bottom - 9.5, false, ui.t.s(0x5d6366));
     // View ▸ Routing cables off draws none (spec: ui/mixer.md §6.2.1).
     if mx::view_opts::cables() {
@@ -327,7 +352,7 @@ pub fn paint(ui: &mut Ui, s: &State, r: Rect, f: &FrameInfo) {
 /// and swinging (crate::cable). Sockets on strips scrolled out of view still hold their cable's end.
 fn cables(ui: &mut Ui, s: &State, strips: Rect, docks: &Docks, bottom: f32) {
     let area = docks.area(strips);
-    let socket_x = |n: u16| docks.x(n, strips, s.mixer_scroll).unwrap_or(area.x) + 22.0;
+    let socket_x = |n: u16| docks.x(n, strips, s.mixer_scroll).unwrap_or(area.x) + 22.0 + if n == 0 { 0.0 } else { inset(docks.w) };
     // Only the middle strips scroll: what is on the others is not clipped to the scrolling part.
     let fixed = |n: u16| !docks.scrolls(n);
     // Each cable is plugged in under the middle of its ⬇ and its knob, which are drawn again over the cables' ends.
@@ -497,14 +522,16 @@ fn meter_bar(ui: &mut Ui, x: f32, w: f32, bottom: f32, db: f32, hold: f32, cfg: 
     }
 }
 
-/// One strip; `left` is its left edge (44 px pitch). Columns: knobs at +22, meter / fader at +32,
-/// name and small controls at +12 (spec §7).
-fn strip(ui: &mut Ui, s: &State, n: u16, left: f32, bottom: f32, f: &FrameInfo, ly: &Ly) {
+/// One strip; `left` is its left edge, `w` its width (44 px at Wide). Columns, from `left` plus `inset(w)`: knobs at
+/// +22, meter / fader at +32, name and small controls at +12 (spec §7).
+#[allow(clippy::too_many_arguments)]
+fn strip(ui: &mut Ui, s: &State, n: u16, left: f32, w: f32, bottom: f32, f: &FrameInfo, ly: &Ly) {
     let t = ui.t;
     let track = s.session.project.mixer.iter().find(|m| m.index == n);
     let selected = s.selected_mixer == n;
     let also = !selected && mx::is_selected(s, n);
-    let (kx, mx, sx) = (left + 22.0, left + 32.0, left + 12.0);
+    let c0 = left + inset(w);
+    let (kx, mx, sx) = (c0 + 22.0, c0 + 32.0, c0 + 12.0);
     let _ = f;
 
     // Body and the strip divider.
@@ -524,26 +551,26 @@ fn strip(ui: &mut Ui, s: &State, n: u16, left: f32, bottom: f32, f: &FrameInfo, 
     let lemon = super::lemon(ui);
     if lemon {
         // Lemon (spec: ui/lemon-design.md §8): each strip is a rounded card on the dark gap colour.
-        let card = Rect::new(left, ly.y(HEAD_Y1) + 1.0, STRIP_W, bottom - ly.y(HEAD_Y1) - 1.0);
+        let card = Rect::new(left, ly.y(HEAD_Y1) + 1.0, w, bottom - ly.y(HEAD_Y1) - 1.0);
         ui.c.fill_rect(card, ui.t.s(0x131517));
         ui.c.fill_rrect(Rect::new(card.x + 1.5, card.y + 1.0, card.w - 3.0, card.h - 4.0), lk::r_panel(t), body);
     } else {
-        ui.c.fill_rect(Rect::new(left, ly.y(HEAD_Y1) + 1.0, STRIP_W, bottom - ly.y(HEAD_Y1) - 1.0), body);
-        ui.c.fill_rect(Rect::new(left + STRIP_W - 1.0, ly.y(HEAD_Y1) + 1.0, 1.0, bottom - ly.y(HEAD_Y1) - 1.0), ui.t.s(0x1c1f21));
+        ui.c.fill_rect(Rect::new(left, ly.y(HEAD_Y1) + 1.0, w, bottom - ly.y(HEAD_Y1) - 1.0), body);
+        ui.c.fill_rect(Rect::new(left + w - 1.0, ly.y(HEAD_Y1) + 1.0, 1.0, bottom - ly.y(HEAD_Y1) - 1.0), ui.t.s(0x1c1f21));
     }
     // View ▸ Lines between tracks: a light dividing line.
     if mx::view_opts::lines() {
-        ui.c.fill_rect(Rect::new(left + STRIP_W - 1.0, ly.y(HEAD_Y1) + 1.0, 1.0, bottom - ly.y(HEAD_Y1) - 1.0), ui.t.s(0x41474a));
+        ui.c.fill_rect(Rect::new(left + w - 1.0, ly.y(HEAD_Y1) + 1.0, 1.0, bottom - ly.y(HEAD_Y1) - 1.0), ui.t.s(0x41474a));
     }
     // The whole strip selects (Ctrl adds, Shift renames); controls register on top of it (spec: ui/mixer.md §2).
     // Only its part inside the strips area (a middle strip scrolled part way out) takes the pointer.
     let view = ui.c.clip_rect();
-    ui.hit_in(view, Rect::new(left, ly.y(HEAD_Y0), STRIP_W, bottom - ly.y(HEAD_Y0)), Action::Mix(MHit::Strip(n)), mx::name(&s.session, n));
-    let hov = ui.hovering(Rect::new(left, ly.y(HEAD_Y0), STRIP_W, ly.y(PANEL_Y1) - ly.y(HEAD_Y0)));
+    ui.hit_in(view, Rect::new(left, ly.y(HEAD_Y0), w, bottom - ly.y(HEAD_Y0)), Action::Mix(MHit::Strip(n)), mx::name(&s.session, n));
+    let hov = ui.hovering(Rect::new(left, ly.y(HEAD_Y0), w, ly.y(PANEL_Y1) - ly.y(HEAD_Y0)));
 
     // Header number (insert strips only; the master's "M" sits in the fixed header band).
     if n != 0 {
-        let hr = Rect::new(left, ly.y(HEAD_Y0), STRIP_W, ly.y(HEAD_Y1) - ly.y(HEAD_Y0) + 1.0);
+        let hr = Rect::new(left, ly.y(HEAD_Y0), w, ly.y(HEAD_Y1) - ly.y(HEAD_Y0) + 1.0);
         ui.c.fill_rect(hr, tint.map_or(ui.t.s(0x2b2e30), |c| ui.t.s(0x2b2e30).mix(c, mx::view_opts::HEADER_TINT)));
         if selected && lemon {
             lk::lit_in(ui.c, ui.t, Rect::new(hr.x + 3.0, hr.y + 2.0, hr.w - 6.0, hr.h - 4.0), lk::r_btn(t), false);
@@ -556,7 +583,7 @@ fn strip(ui: &mut Ui, s: &State, n: u16, left: f32, bottom: f32, f: &FrameInfo, 
             }
             ui.c.pop_clip();
         }
-        let number = Rect::new(left, ly.y(HEAD_Y0), STRIP_W, 21.0);
+        let number = Rect::new(left, ly.y(HEAD_Y0), w, 21.0);
         let c = if selected && lemon {
             lk::ink_on_lit(ui.t)
         } else if selected {
@@ -569,8 +596,8 @@ fn strip(ui: &mut Ui, s: &State, n: u16, left: f32, bottom: f32, f: &FrameInfo, 
     }
 
     // Dark head panel (name, LED, pan) with a rounded bottom.
-    ui.c.fill_rrect(Rect::new(left + 1.0, ly.y(PANEL_Y0), STRIP_W - 2.0, ly.y(PANEL_Y1) - ly.y(PANEL_Y0)), 9.0, ui.t.s(0x1d1f21));
-    ui.c.fill_rect(Rect::new(left + 1.0, ly.y(PANEL_Y0), STRIP_W - 2.0, 12.0), ui.t.s(0x1d1f21));
+    ui.c.fill_rrect(Rect::new(left + 1.0, ly.y(PANEL_Y0), w - 2.0, ly.y(PANEL_Y1) - ly.y(PANEL_Y0)), 9.0, ui.t.s(0x1d1f21));
+    ui.c.fill_rect(Rect::new(left + 1.0, ly.y(PANEL_Y0), w - 2.0, 12.0), ui.t.s(0x1d1f21));
 
     // Meter slot with its tick marks; the selected strip gets a green frame.
     let meter = Rect::new(mx - 7.5, ly.y(METER_Y0), 16.0, ly.y(METER_Y1) - ly.y(METER_Y0));
@@ -616,7 +643,7 @@ fn strip(ui: &mut Ui, s: &State, n: u16, left: f32, bottom: f32, f: &FrameInfo, 
         icons::draw(ui.c, ic, Rect::new(sx - 9.0, meter.bottom() - 12.0, 12.0, 12.0), name_c);
     }
     let lead = if icon.is_some() { 15.0 } else { 0.0 };
-    ui.c.push_clip(Rect::new(left + 2.0, ly.y(PANEL_Y0), 20.0, ly.y(METER_Y1) - ly.y(PANEL_Y0)));
+    ui.c.push_clip(Rect::new(c0 + 2.0, ly.y(PANEL_Y0), 20.0, ly.y(METER_Y1) - ly.y(PANEL_Y0)));
     // View ▸ Names at top: the name ends at the column's top instead of starting above the LED.
     let mut y0 = meter.bottom() - 1.0 - lead;
     if mx::view_opts::names_top() {

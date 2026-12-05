@@ -167,7 +167,7 @@ pub enum MCmd {
     RouteFrom { src: u16, only: bool, side: bool },
     /// Create submix...: the other selected tracks routed to this one, then its name box (`selection::create_submix`).
     Submix(u16),
-    /// Layout menu: Wide (the only layout drawn; the others are greyed out).
+    /// Layout menu: pick a layout that is drawn (Wide, Wide 2, Wide 3; the others are greyed out).
     Layout(u8),
     /// Options ▸ Cable physics: open / close the cables' debug panel (Lemon Studio's own).
     CablePhysics,
@@ -273,8 +273,11 @@ pub enum MCmd {
 }
 
 pub const LAYOUTS: [&str; 8] = ["Compact", "Compact 2", "Compact alt", "Wide", "Wide 2", "Wide 3", "Wide alt", "Extra large"];
-/// Index of "Wide" (the only layout drawn).
+/// Index of "Wide" (the default layout).
 pub const WIDE: u8 = 3;
+/// Indices of "Wide 2" and "Wide 3": Wide's strip, wider (`views::mixer::layout_strip_w`).
+pub const WIDE_2: u8 = 4;
+pub const WIDE_3: u8 = 5;
 
 /// Mixer state that is not project data.
 pub struct MixerUi {
@@ -1369,7 +1372,10 @@ pub fn options_menu(s: &State, x: f32, y: f32) -> Popup {
     Popup { x, y, items, sub: None, scroll: [0; 2] }
 }
 
-/// Layout combo menu (§6.4): only Wide is drawn, the other layouts are greyed out.
+/// Layout combo menu (§6.4): Wide, Wide 2 and Wide 3 are drawn (the same strip at 44, 52 and 60 px; only 44 was
+/// measured, the wider two are Lemon Studio's choice). Compact and Compact 2 (narrower strips need the strip's
+/// controls re-laid out), the two "alt" layouts (names under the peak meters) and Extra large (each track's effects
+/// listed under it) are not drawn yet and stay greyed out.
 pub fn layout_menu(s: &State, x: f32, y: f32) -> Popup {
     let mut items = Vec::new();
     for (i, &l) in LAYOUTS.iter().enumerate() {
@@ -1377,7 +1383,8 @@ pub fn layout_menu(s: &State, x: f32, y: f32) -> Popup {
             items.push(PItem::sep());
         }
         let on = Mark::Radio(s.mixer.layout == i as u8);
-        items.push(if i as u8 == WIDE { PItem::new(l, Cmd::Mixer(MCmd::Layout(i as u8))) } else { PItem::not_yet(l) }.mark(on));
+        let drawn = crate::views::mixer::layout_strip_w(i as u8).is_some();
+        items.push(if drawn { PItem::new(l, Cmd::Mixer(MCmd::Layout(i as u8))) } else { PItem::not_yet(l) }.mark(on));
     }
     Popup { x, y, items, sub: None, scroll: [0; 2] }
 }
@@ -1865,8 +1872,13 @@ fn run_now(app: &mut App, c: MCmd) -> Option<String> {
             app.open_track_render(tracks);
             return None;
         }
-        // Wide is the layout shown; the others are greyed out in the menu.
-        MCmd::Layout(_) => None,
+        // Only a drawn layout is taken (the others are greyed out in the menu). Not saved (Lemon Studio's state).
+        MCmd::Layout(l) => {
+            if crate::views::mixer::layout_strip_w(l).is_some() {
+                s.mixer.layout = l;
+            }
+            None
+        }
         MCmd::CablePhysics => {
             let c = s.cables.get_mut();
             c.debug = !c.debug;
@@ -2247,7 +2259,7 @@ impl App {
         // The master and the docked strips are fixed; a middle one scrolls into the mixer's last painted view.
         let place = crate::views::mixer::docks(&self.state).place(t).filter(|&(p, _)| p == 1);
         if let (Some(bar), Some((_, left))) = (self.bar(crate::app::Scroll::MixerX), place) {
-            let w = crate::views::mixer::STRIP_W;
+            let w = crate::views::mixer::strip_w(&self.state);
             let scroll = self.state.mixer_scroll;
             if left < scroll {
                 self.scroll_set(crate::app::Scroll::MixerX, left);
@@ -2418,6 +2430,47 @@ mod tests {
         run(&mut a, MCmd::CreateGroup(12));
         a.state.playlist.edit = None;
         assert!(!track(&a.state.session, 12).unwrap().separator);
+    }
+
+    /// Layout combo (spec: ui/mixer.md §6.4): Wide, Wide 2 and Wide 3 are selectable and give 44, 52 and 60 px strips
+    /// (Lemon Studio's widths), the strip's controls centred; the other five stay greyed and cannot be taken.
+    #[test]
+    fn layout_menu_width_variants() {
+        use crate::views::mixer::{docks, inset, STRIP_W};
+        let mut a = app();
+        let mut seen = Vec::new();
+        for (i, &l) in LAYOUTS.iter().enumerate() {
+            let i = i as u8;
+            let items = layout_menu(&a.state, 0.0, 0.0).items;
+            let it = items.iter().find(|it| it.label == l).unwrap();
+            let drawn = [WIDE, WIDE_2, WIDE_3].contains(&i);
+            assert_eq!(it.enabled, drawn, "{l}");
+            let before = a.state.mixer.layout;
+            run(&mut a, MCmd::Layout(i));
+            if !drawn {
+                assert_eq!(a.state.mixer.layout, before, "{l} is not taken");
+                continue;
+            }
+            assert_eq!(a.state.mixer.layout, i);
+            let on = layout_menu(&a.state, 0.0, 0.0).items.into_iter().find(|it| it.label == l).unwrap().mark;
+            assert_eq!(on, Mark::Radio(true), "{l} ticked");
+            let d = docks(&a.state);
+            // Painted: the strip and its hit rect take the width, the LED sits on the centred knob column.
+            let Ok(mut c) = os_ui::Canvas::new(1920, 1080, 1.0) else { return };
+            let ws = &mut a.state.wins[crate::app::Win::Mixer.slot().unwrap()];
+            (ws.maxed, ws.rect) = (false, os_ui::Rect::new(100.0, 100.0, 900.0, 500.0));
+            a.state.z = vec![crate::app::Win::Mixer];
+            a.paint(&mut c, None);
+            let hit = |a: &App, h: MHit| a.hits.iter().rev().find(|x| x.action == crate::app::Action::Mix(h)).map(|x| x.rect).unwrap();
+            let (s1, s2, led) = (hit(&a, MHit::Strip(1)), hit(&a, MHit::Strip(2)), hit(&a, MHit::Led(1)));
+            assert_eq!((s1.w, s2.x - s1.x), (d.w, d.w), "{l}");
+            assert_eq!(led.x + led.w / 2.0 - s1.x, 22.0 + inset(d.w), "{l}");
+            assert_eq!(hit(&a, MHit::Strip(0)).w, STRIP_W, "the master keeps Wide's width");
+            seen.push(d.w);
+        }
+        assert_eq!(seen, [STRIP_W, 52.0, 60.0]);
+        run(&mut a, MCmd::Layout(WIDE));
+        assert_eq!(docks(&a.state).w, STRIP_W);
     }
 
     /// Dock to ▸ (radio) and Allow threaded processing (check), saved in the track; docked strips are drawn after the
