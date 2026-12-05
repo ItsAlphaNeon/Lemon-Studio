@@ -49,6 +49,8 @@ pub enum NCmd {
     StockLength(crate::playlist::Snap),
     /// Make a channel rack row the piano roll's channel (the title's channel menu).
     Target(usize),
+    /// The title's channel menu > Auto locate.
+    AutoLocate,
     /// ▸ Group > Group (Shift+G) / Ungroup (Alt+G) (spec: ui/piano-note-groups.md §2).
     Group,
     Ungroup,
@@ -60,6 +62,8 @@ pub enum NCmd {
     /// "Snap incoming MIDI" ▸ "Typing to piano keyboard".
     ScaleSnapNotes,
     ScaleSnapTyping,
+    /// Snap incoming MIDI ▸ Snap all devices.
+    ScaleSnapDevices,
     /// The stamp menu (spec: ui/piano-chord-stamp.md §1): a pick ((none) is Shift+N), "Only one".
     Stamp(crate::chord_stamp::Pick),
     /// ▸ View > Show chord name for selection (spec: ui/piano-chord-stamp.md §4).
@@ -150,25 +154,8 @@ pub fn stamp_menu(s: &State, x: f32, y: f32) -> Popup {
         items.push(pick(Pick::Scale(i), name));
     }
     items.push(PItem::head("Percussions"));
-    for name in [
-        "Fill each 1 steps",
-        "Fill each 2 steps",
-        "Fill each 3 steps",
-        "Fill each 4 steps",
-        "Fill each 8 steps",
-        "Flam fast",
-        "Flam med",
-        "Flam slow",
-        "Roll fast dynamic",
-        "Roll fast relative",
-        "Roll med dynamic",
-        "Roll med relative",
-        "Roll slow dynamic",
-        "Roll slow relative",
-    ] {
-        items.push(PItem::not_yet(name));
-    }
-    items.extend([PItem::head("Special"), PItem::not_yet("Slide up")]);
+    items.extend(crate::chord_stamp::PERCUSSIONS.iter().enumerate().map(|(i, (name, _))| pick(Pick::Perc(i), name)));
+    items.extend([PItem::head("Special"), pick(Pick::SlideUp, "Slide up")]);
     Popup { x, y, items, sub: None, scroll: [0; 2] }
 }
 
@@ -188,8 +175,7 @@ pub fn scale_items(s: &State) -> Vec<PItem> {
         PItem::sub(
             "Snap incoming MIDI",
             vec![
-                // MIDI devices are not snapped yet: greyed (§1).
-                PItem::not_yet("Snap all devices"),
+                item("Snap all devices", NCmd::ScaleSnapDevices).mark(Mark::Check(m.midi_devices)),
                 item("Typing to piano keyboard", NCmd::ScaleSnapTyping).mark(Mark::Check(m.midi_typing)),
             ],
         ),
@@ -414,6 +400,27 @@ pub fn target(s: &mut State, row: usize) -> String {
     format!("Piano roll: {}", channel_name(s, row))
 }
 
+/// Every tick, with Auto locate on (spec: ui/piano-target-channel.md §2): when the current pattern changed, the first
+/// rack channel with notes in the new pattern becomes the piano roll's channel; a pattern without notes changes
+/// nothing. Returns whether it switched.
+pub fn locate_tick(s: &mut State) -> bool {
+    let pat = s.pattern();
+    if s.piano.locate_seen == Some(pat) {
+        return false;
+    }
+    let first = s.piano.locate_seen.is_none();
+    s.piano.locate_seen = Some(pat);
+    if !s.piano.auto_locate || first {
+        return false;
+    }
+    let Some(row) = (0..s.session.project.channels.len()).find(|&r| has_notes(s, r)) else { return false };
+    if row == s.selected_channel {
+        return false;
+    }
+    s.message = Some(target(s, row));
+    true
+}
+
 /// The title's channel menu (spec: ui/piano-target-channel.md §2, §5): the channels with notes in the pattern,
 /// then one section per rack filter group and Unsorted; a ✓ marks the channels with notes.
 pub fn target_menu(s: &State, x: f32, y: f32) -> Popup {
@@ -439,7 +446,7 @@ pub fn target_menu(s: &State, x: f32, y: f32) -> Popup {
         items.extend(unsorted.into_iter().map(row_item));
     }
     items.push(PItem::sep());
-    items.push(PItem::not_yet("Auto locate"));
+    items.push(item("Auto locate", NCmd::AutoLocate).mark(Mark::Check(s.piano.auto_locate)));
     Popup { x, y, items, sub: None, scroll: [0; 2] }
 }
 
@@ -514,6 +521,11 @@ pub fn run(app: &mut App, cmd: NCmd) -> Option<String> {
         }
         NCmd::Snap(p) => return Some(crate::piano_snap::set(s, p)),
         NCmd::StockLength(sn) => return Some(crate::piano_snap::set_length(s, sn)),
+        NCmd::AutoLocate => {
+            s.piano.auto_locate = !s.piano.auto_locate;
+            s.piano.locate_seen = Some(s.pattern());
+            return Some(format!("Auto locate {}", if s.piano.auto_locate { "on" } else { "off" }));
+        }
         NCmd::Target(row) => {
             if row >= s.session.project.channels.len() {
                 return None;
@@ -542,6 +554,11 @@ pub fn run(app: &mut App, cmd: NCmd) -> Option<String> {
             s.piano.scale_snap.notes = !s.piano.scale_snap.notes;
             return Some(format!("Snap to scale {}", if s.piano.scale_snap.notes { "on" } else { "off" }));
         }
+        NCmd::ScaleSnapDevices => {
+            let on = &mut s.piano.scale_snap.midi_devices;
+            *on = !*on;
+            return Some(format!("Snap incoming MIDI (all devices) {}", if *on { "on" } else { "off" }));
+        }
         NCmd::ScaleSnapTyping => {
             let on = &mut s.piano.scale_snap.midi_typing;
             *on = !*on;
@@ -558,6 +575,8 @@ pub fn run(app: &mut App, cmd: NCmd) -> Option<String> {
                 crate::chord_stamp::Pick::Named(i) => format!("Stamp: {}", crate::chord_stamp::NAMED[i].0),
                 crate::chord_stamp::Pick::Advanced(k) => format!("Stamp: {}", crate::chord_stamp::advanced_label(k)),
                 crate::chord_stamp::Pick::Scale(i) => format!("Stamp: {}", os_model::SCALES[i].0),
+                crate::chord_stamp::Pick::Perc(i) => format!("Stamp: {}", crate::chord_stamp::PERCUSSIONS[i].0),
+                crate::chord_stamp::Pick::SlideUp => "Stamp: Slide up".into(),
             });
         }
         NCmd::ChordName => {
@@ -756,6 +775,31 @@ pub fn next(rng: &mut u64) -> u64 {
 mod tests {
     use super::*;
 
+    /// Auto locate (spec: ui/piano-target-channel.md §2): ticked, a change of pattern shows the first channel with
+    /// notes in the new pattern; unticked, or in a pattern without notes, the channel stays.
+    #[test]
+    fn auto_locate_follows_the_pattern() {
+        let mut app = App::new(None);
+        let n = app.state.session.project.channels.len();
+        assert!(n >= 3);
+        let (p1, p2) = (app.state.pattern(), app.state.pattern() + 1);
+        app.state.selected_channel = 0;
+        assert!(!locate_tick(&mut app.state), "the first look only notes the pattern");
+        app.state.set_pattern(p2);
+        piano::pattern_mut(&mut app.state.session).notes.clear();
+        let ch = app.state.session.project.channels[2].index;
+        piano::add_note(&mut app.state, ch, 0, 60);
+        assert!(!locate_tick(&mut app.state) && app.state.selected_channel == 0, "off: the channel stays");
+        run(&mut app, NCmd::AutoLocate);
+        assert!(app.state.piano.auto_locate && !locate_tick(&mut app.state), "ticking it moves nothing by itself");
+        app.state.set_pattern(p1);
+        piano::pattern_mut(&mut app.state.session).notes.clear();
+        assert!(!locate_tick(&mut app.state), "a pattern without notes: the channel stays");
+        app.state.set_pattern(p2);
+        assert!(locate_tick(&mut app.state));
+        assert_eq!(app.state.selected_channel, 2);
+    }
+
     /// Scale highlighting ▸ (spec: ui/piano-scale-highlighting.md §1): a scale takes the root last picked, a root
     /// turns a chosen scale and keeps the menu open, the other modes keep root 0 and check no root.
     #[test]
@@ -787,7 +831,7 @@ mod tests {
             items[col + 3].children.iter().map(|i| i.label.as_ref()).collect::<Vec<_>>(),
             ["Snap all devices", "Typing to piano keyboard"]
         );
-        assert!(matches!(items[col + 3].children[0].cmd, Cmd::NotYet(_)), "MIDI devices: not yet");
+        assert_eq!(items[col + 3].children[0].cmd, Cmd::Piano(NCmd::ScaleSnapDevices));
 
         // A root while Black notes is checked is kept for the next scale; the menu stays where it was.
         app.state.playlist.popup = Some(Popup { x: 40.0, y: 50.0, items: scale_items(&app.state), sub: None, scroll: [0; 2] });

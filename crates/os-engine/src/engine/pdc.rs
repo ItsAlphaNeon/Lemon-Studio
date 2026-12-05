@@ -106,6 +106,11 @@ impl Lateness {
     pub fn send_pad(&self, s: usize, d: usize) -> usize {
         (self.arriving[d] - self.leaving[s]).max(0) as usize
     }
+
+    /// The pad of track `t`'s direct device output, to be as late as the master's output.
+    pub fn direct_pad(&self, t: usize) -> usize {
+        (self.leaving[0] - self.leaving[t]).max(0) as usize
+    }
 }
 
 /// Works out how late each track is, visiting the tracks in `order` (every track before the tracks it sends to); track
@@ -369,6 +374,11 @@ impl Engine {
             for r in &mut m.routes {
                 r.pad.set_len(l.send_pad(t, r.dest));
             }
+            // Delay audio output: a direct device output waits to be as late as the master's (spec: flp/layouts.md
+            // flag 0x4000, "delay the output by the total mixer latency").
+            m.direct_pad.set_len(if t != 0 && m.output >= 0 && m.delay_output { l.direct_pad(t) } else { 0 });
+            // The slots a take passes through, for Adjust position of recorded audio (`RecordTap::late`).
+            m.rec_late = if m.rec.is_some_and(|a| a.point.after_slots()) { u32::try_from(ins[t].slots).unwrap_or(u32::MAX) } else { 0 };
             // A slot's dry part waits for its effect.
             for fx in &mut m.effects {
                 fx.dry_pad.set_len(fx.delay as usize);
@@ -888,6 +898,30 @@ mod tests {
         // A seek skips the head again, as any playback's.
         e.seek_tick(96);
         assert_eq!(e.next_tick().map(|(s, t, ..)| (s.len() / 2, t)), Some((TICK - 100, 96.0)));
+    }
+
+    /// Delay audio output: a track's direct device output waits to be as late as the master's output (here the master's
+    /// own 100-frame effect); off, or with no direct output, it does not wait. A recording tapped after the slots learns
+    /// their delay.
+    #[test]
+    fn a_direct_output_waits_for_the_master_with_delay_audio_output() {
+        let direct = |delay_output: bool, out: i32| {
+            let mut p = project(&[1, 2], 3);
+            p.mixer[1].audio_out = out;
+            p.mixer[1].delay_output = delay_output;
+            let mut e = engine(&p, vec![(0, 0, Late::new(100)), (1, 0, Late::new(30))], false);
+            e.next_tick();
+            e.tracks[1].direct_pad.len()
+        };
+        assert_eq!(direct(true, 1), 100, "the master leaves 30 + 100 late, the track 30");
+        assert_eq!(direct(false, 1), 0, "heard at once");
+        assert_eq!(direct(true, -1), 0, "no direct output");
+        let mut p = project(&[1, 2], 3);
+        (p.mixer[1].armed, p.mixer[1].rec_source) = (true, 2);
+        (p.mixer[2].armed, p.mixer[2].rec_source) = (true, 1);
+        let mut e = engine(&p, vec![(1, 0, Late::new(30)), (2, 0, Late::new(40))], false);
+        e.next_tick();
+        assert_eq!((e.tracks[1].rec_late, e.tracks[2].rec_late), (30, 0), "post FX takes pass the slot; with mixer does not");
     }
 
     #[test]

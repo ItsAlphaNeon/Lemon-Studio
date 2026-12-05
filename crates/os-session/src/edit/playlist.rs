@@ -604,7 +604,7 @@ pub fn clip_rate(s: &crate::session::Session, c: &Clip) -> (f64, bool) {
 
 /// `window`, but a reversed audio clip without trims ends at its sample's end (when loaded): that is where it starts
 /// playing, whatever its length.
-fn play_window(s: &crate::session::Session, c: &Clip) -> (f64, f64) {
+pub fn play_window(s: &crate::session::Session, c: &Clip) -> (f64, f64) {
     match (c.window, sample_ms(s, c)) {
         (None, Some(end)) if c.reversed() && source_kind(s, c.source) == PickKind::Audio => (0.0, end),
         _ => window(s, c),

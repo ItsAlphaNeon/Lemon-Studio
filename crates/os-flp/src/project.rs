@@ -2048,6 +2048,10 @@ const MX_FLAG_DOCK_SHIFT: u8 = 6;
 const MX_FLAG5_SEPARATOR: u8 = 0x04;
 /// Flag 0x0800: the mute lock (spec: flp/layouts.md, ui/mixer-selection.md §4).
 const MX_FLAG5_LOCK: u8 = 0x08;
+/// Flags 0x4000 and 0x8000, set when the latency menus' Delay audio output / Adjust position of recorded audio are off
+/// (spec: flp/layouts.md "A mixer track's record (event 236)").
+const MX_FLAG5_NO_DELAY_OUT: u8 = 0x40;
+const MX_FLAG5_NO_ADJUST_REC: u8 = 0x80;
 
 fn track_flags(d: Option<&[u8]>) -> Option<u8> {
     d.filter(|d| d.len() >= 8).map(|d| d[4])
@@ -2126,9 +2130,11 @@ fn with_flags(b: u8, m: &MixerTrack, last: bool) -> u8 {
     b
 }
 
-/// The second flag byte with the track's separator and mute lock.
+/// The second flag byte with the track's separator, mute lock and the latency menus' two checks.
 fn with_flags5(b: u8, m: &MixerTrack) -> u8 {
     let b = if m.separator { b | MX_FLAG5_SEPARATOR } else { b & !MX_FLAG5_SEPARATOR };
+    let b = if m.delay_output { b & !MX_FLAG5_NO_DELAY_OUT } else { b | MX_FLAG5_NO_DELAY_OUT };
+    let b = if m.adjust_recorded { b & !MX_FLAG5_NO_ADJUST_REC } else { b | MX_FLAG5_NO_ADJUST_REC };
     if m.mute_lock { b | MX_FLAG5_LOCK } else { b & !MX_FLAG5_LOCK }
 }
 
@@ -2416,6 +2422,8 @@ fn load_mixer(events: &[Event], l: &Layout, enc: TextEnc) -> Vec<MixerTrack> {
         let flags5 = track_flags5(m.flags.and_then(|i| events[i].data()));
         let separator = flags5.is_some_and(|b| b & MX_FLAG5_SEPARATOR != 0);
         let mute_lock = flags5.is_some_and(|b| b & MX_FLAG5_LOCK != 0);
+        let delay_output = !flags5.is_some_and(|b| b & MX_FLAG5_NO_DELAY_OUT != 0);
+        let adjust_recorded = !flags5.is_some_and(|b| b & MX_FLAG5_NO_ADJUST_REC != 0);
         let (latency_out, latency_in) = m.flags.and_then(|i| events[i].data()).map_or((0.0, 0.0), |d| track_latency(d, old));
         out.push(MixerTrack {
             index,
@@ -2429,6 +2437,8 @@ fn load_mixer(events: &[Event], l: &Layout, enc: TextEnc) -> Vec<MixerTrack> {
             dock,
             separator,
             mute_lock,
+            delay_output,
+            adjust_recorded,
             slots,
             routes,
             send_levels: mixer_param_records(params)
@@ -3483,7 +3493,7 @@ pub fn apply(project: &Project, file: &mut FlpFile) -> Result<(), ProjectError> 
         }
         let latency = (m.latency_out, m.latency_in);
         let relatency = latency != (old.latency_out, old.latency_in);
-        let switches = |m: &MixerTrack| (m.enabled, m.polarity, m.swap, m.slots_enabled, m.threaded, m.dock, m.separator, m.mute_lock);
+        let switches = |m: &MixerTrack| (m.enabled, m.polarity, m.swap, m.slots_enabled, m.threaded, m.dock, m.separator, m.mute_lock, m.delay_output, m.adjust_recorded);
         if relatency || switches(m) != switches(old) {
             if let Some(i) = ml.flags {
                 match (track_flags(events[i].data()), track_flags5(events[i].data())) {
@@ -5154,6 +5164,32 @@ mod tests {
         let again = load(&FlpFile::parse(&file.to_bytes().unwrap()).unwrap()).unwrap();
         assert_eq!(again.mixer, edited.mixer);
         assert_eq!([rec(&file, 1), rec(&file, 2), rec(&file, 3)], [0x08, 0, 0x0C]);
+    }
+
+    /// The latency menus' Delay audio output and Adjust position of recorded audio are on while flags 0x4000 / 0x8000
+    /// of event 236 (byte 5 bits 0x40 / 0x80) are clear (spec: flp/layouts.md "A mixer track's record").
+    #[test]
+    fn mixer_latency_checks_round_trip() {
+        use os_model::MixerTrack;
+        let mut p = new_project();
+        p.arrangements.push(default_arrangement());
+        p.mixer = (0..4).map(MixerTrack::new).collect();
+        p.mixer[1].delay_output = false;
+        p.mixer[2].adjust_recorded = false;
+        let mut file = FlpFile::parse(&create(&p).unwrap().to_bytes().unwrap()).unwrap();
+        let rec = |f: &FlpFile, t: usize| events_of(f).unwrap().iter().filter(|e| e.id == id::MX_FLAGS).nth(t).unwrap().data().unwrap()[5];
+        assert_eq!([rec(&file, 1), rec(&file, 2), rec(&file, 3)], [0x40, 0x80, 0]);
+        let back = load(&file).unwrap();
+        assert_eq!(back.mixer, p.mixer);
+        assert!(back.mixer[3].delay_output && back.mixer[3].adjust_recorded, "on by default");
+        let mut edited = back.clone();
+        edited.mixer[1].delay_output = true;
+        edited.mixer[3].delay_output = false;
+        edited.mixer[3].adjust_recorded = false;
+        apply(&edited, &mut file).unwrap();
+        let again = load(&FlpFile::parse(&file.to_bytes().unwrap()).unwrap()).unwrap();
+        assert_eq!(again.mixer, edited.mixer);
+        assert_eq!([rec(&file, 1), rec(&file, 2), rec(&file, 3)], [0, 0x80, 0xC0]);
     }
 
     /// Song or pattern mode (event 9, one byte right after 67; spec: flp/engine-events.md "Project"): `create` writes it

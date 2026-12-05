@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
 
-//! Chopping playlist clips: the clip menu's Chop into ▸ Bar / Beat / Beat Random, and Edit ▸ Slice and insert space.
+//! Chopping playlist clips: the clip menu's Chop into ▸ Bar / Beat / Beat Random / Regions, and Edit ▸ Slice and
+//! insert space.
 //! Each is one undo step of the arrangement.
 // spec: ui/playlist-chop.md
 
@@ -16,6 +17,47 @@ pub enum Unit {
     Beat,
     /// At every beat, then the beat-long pieces play in a random order (§1).
     BeatRandom,
+    /// At the starts and ends of the regions stored in the clip's wave file (§1; `wav_facts`).
+    Regions,
+}
+
+/// The regions of the wave file clip `c` plays, as (start, end) in the sample's milliseconds (the unit of an audio
+/// clip's window); none when it is not an audio clip, or its file is not a WAV with regions.
+pub fn regions(s: &os_session::session::Session, c: &os_model::Clip) -> Vec<(f64, f64)> {
+    let os_model::ClipSource::Channel(ch) = c.source else { return Vec::new() };
+    let Some(path) = crate::playlist::channel_of(s, ch).and_then(|x| x.sample_path.as_deref()).filter(|p| !p.is_empty()) else {
+        return Vec::new();
+    };
+    let file = os_session::plugins::resolve_sample(&s.settings, path);
+    let facts = crate::wav_facts::read(std::path::Path::new(&file));
+    if facts.rate == 0 {
+        return Vec::new();
+    }
+    let ms = |frames: u32| f64::from(frames) * 1000.0 / f64::from(facts.rate);
+    facts.regions.iter().map(|&(at, len)| (ms(at), ms(at.saturating_add(len)))).collect()
+}
+
+/// The ticks inside clip `i` where its sample passes a region's start or end (`regions`), at the clip's speed and in
+/// its direction (a reversed clip meets them from its window's end), as Split keeps the content in place.
+fn region_lines(s: &State, i: usize) -> Vec<u32> {
+    let ss = &s.session;
+    let Some(c) = clips(ss).get(i).copied() else { return Vec::new() };
+    let (w0, w1) = crate::playlist::play_window(ss, &c);
+    let (rate, rev) = crate::playlist::clip_rate(ss, &c);
+    if rate <= 0.0 {
+        return Vec::new();
+    }
+    let mut out: Vec<u32> = regions(ss, &c)
+        .into_iter()
+        .flat_map(|(a, b)| [a, b])
+        .map(|m| f64::from(c.position) + (if rev { w1 - m } else { m - w0 }) / rate)
+        .filter(|&t| t > f64::from(c.position) && t < f64::from(c.end()))
+        .map(|t| t.round() as u32)
+        .filter(|&t| t > c.position && t < c.end())
+        .collect();
+    out.sort_unstable();
+    out.dedup();
+    out
 }
 
 /// The song's bar and beat lines strictly inside `a..b` (ticks), as the playlist's grid has them.
@@ -49,6 +91,9 @@ fn next(seed: &mut u64) -> u64 {
 /// The ticks Chop cuts clip `i` at (§1).
 pub fn cuts(s: &State, i: usize, unit: Unit) -> Vec<u32> {
     let Some(c) = clips(&s.session).get(i) else { return Vec::new() };
+    if unit == Unit::Regions {
+        return region_lines(s, i);
+    }
     lines(s, c.position, c.end(), unit)
 }
 
@@ -98,17 +143,22 @@ fn shuffle(s: &mut State, pieces: &[usize], beat: u32, seed: &mut u64) {
     }
 }
 
-/// The audio clip menu's Chop into ▸ for clip `i` (§1): Bar, Beat, Beat Random; Regions is off (no wave regions are
-/// read).
-pub fn menu_items(i: usize) -> Vec<crate::playlist::PItem> {
+/// The audio clip menu's Chop into ▸ for clip `i` (§1): Bar, Beat, Beat Random, and Regions, off when the clip's wave
+/// file has no regions.
+pub fn menu_items(s: &os_session::session::Session, i: usize) -> Vec<crate::playlist::PItem> {
     use crate::playlist::{Cmd, PItem};
+    let has_regions = clips(s).get(i).is_some_and(|c| !regions(s, c).is_empty());
+    let mut by_regions = PItem::new("Regions", Cmd::Chop(i, Unit::Regions));
+    if !has_regions {
+        by_regions = by_regions.off();
+    }
     vec![PItem::sub(
         "Chop into",
         vec![
             PItem::new("Bar", Cmd::Chop(i, Unit::Bar)),
             PItem::new("Beat", Cmd::Chop(i, Unit::Beat)),
             PItem::new("Beat Random", Cmd::Chop(i, Unit::BeatRandom)),
-            PItem::new("Regions", Cmd::Nothing).off(),
+            by_regions,
         ],
     )]
 }
@@ -279,7 +329,8 @@ mod tests {
         let _ = std::fs::remove_file(&wav);
     }
 
-    /// The audio clip menu has Chop into ▸ with Bar, Beat, Beat Random and (off) Regions; Bar chops the clip.
+    /// The audio clip menu has Chop into ▸ with Bar, Beat, Beat Random and Regions, off for a clip whose file has no
+    /// regions (here, no file); Bar chops the clip.
     #[test]
     fn chop_into_menu() {
         let mut app = app();
@@ -289,6 +340,78 @@ mod tests {
         assert!(!sub[3].enabled && sub[0].enabled);
         crate::playlist::run(&mut app, sub[0].cmd.clone());
         assert_eq!(spans(&app).len(), 3);
+    }
+
+    /// The ramp WAV with a marker at 100 ms and two regions as Edison stores them (spec: plugins/edison/wav-format.md
+    /// "Markers and regions"): 250..500 ms and 500..750 ms.
+    fn regions_wav(name: &str) -> std::path::PathBuf {
+        let wav = ramp_wav(name);
+        let mut b = std::fs::read(&wav).unwrap();
+        let chunk = |id: &[u8; 4], body: &[u8]| {
+            let mut v = id.to_vec();
+            v.extend((body.len() as u32).to_le_bytes());
+            v.extend(body);
+            if body.len() % 2 == 1 {
+                v.push(0);
+            }
+            v
+        };
+        let cues = [(1u32, 4800u32, None), (2, 12_000, Some(12_000u32)), (3, 24_000, Some(12_000))];
+        let mut cue = (cues.len() as u32).to_le_bytes().to_vec();
+        let mut adtl = b"adtl".to_vec();
+        for (id, at, len) in cues {
+            for v in [id, at] {
+                cue.extend(v.to_le_bytes());
+            }
+            cue.extend(b"data");
+            for v in [0u32, 0, at] {
+                cue.extend(v.to_le_bytes());
+            }
+            let mut labl = id.to_le_bytes().to_vec();
+            labl.extend(b"name\0");
+            adtl.extend(chunk(b"labl", &labl));
+            if let Some(len) = len {
+                let mut ltxt = id.to_le_bytes().to_vec();
+                ltxt.extend(len.to_le_bytes());
+                ltxt.extend(b"beat");
+                ltxt.extend([0u8; 8]);
+                adtl.extend(chunk(b"ltxt", &ltxt));
+            }
+        }
+        b.extend(chunk(b"cue ", &cue));
+        b.extend(chunk(b"LIST", &adtl));
+        let riff = (b.len() - 8) as u32;
+        b[4..8].copy_from_slice(&riff.to_le_bytes());
+        std::fs::write(&wav, b).unwrap();
+        wav
+    }
+
+    /// Chop into ▸ Regions: on with the file's regions, it cuts the clip where its sample passes each region's start
+    /// and end (the marker is no cut), so the pieces' windows start at 250, 500 and 750 ms; one undo step. The pieces
+    /// play what the whole clip played.
+    #[test]
+    fn chop_into_regions() {
+        let wav = regions_wav("chop-regions");
+        assert_eq!(crate::wav_facts::read(&wav).regions, [(12_000, 12_000), (24_000, 12_000)]);
+        let mut app = ramp_app(&wav, false, 0, false);
+        let whole = render(&app);
+        let m = crate::playlist::clip_menu(&app.state.session, 0, 0.0, 0.0);
+        let sub = &m.items.iter().find(|i| i.label == "Chop into").expect("Chop into").children;
+        assert!(sub[3].enabled, "the file has regions");
+        assert_eq!(sub[3].cmd, crate::playlist::Cmd::Chop(0, Unit::Regions));
+        crate::playlist::run(&mut app, sub[3].cmd.clone());
+        let c0 = clips(&app.state.session)[0];
+        let (rate, _) = crate::playlist::clip_rate(&app.state.session, &c0);
+        let w = windows(&app);
+        assert_eq!(w.len(), 4, "{w:?}");
+        for (k, want) in [0.0, 250.0, 500.0, 750.0].into_iter().enumerate() {
+            assert!((w[k].0 - want).abs() <= rate / 2.0 + 1e-9, "piece {k} starts at {} ms, not {want}", w[k].0);
+        }
+        let off = differ(&whole, &render(&app), 0..whole.len() / 2);
+        assert!(off.len() <= 8, "{} frames differ", off.len());
+        crate::history_ui::undo(&mut app.state);
+        assert_eq!(spans(&app), [(96, 960)]);
+        let _ = std::fs::remove_file(&wav);
     }
 
     /// Chop into on a clip of a selection chops the selected audio clips only (`clip_props::menu_targets`).

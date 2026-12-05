@@ -151,14 +151,15 @@ pub fn paint(ui: &mut Ui, work: Rect) -> bool {
 }
 
 /// VIEW ▸ Background ▸ (spec: ui/menu-submenus.md §3): Set image wallpaper... picks a PNG or JPEG for the applied
-/// theme's workspace picture. The HTML document and the background colour stay greyed (Lemon Studio draws no HTML;
-/// the colour has no picker outside Theme ▸ Adjustments yet).
+/// theme's workspace picture; Set background color... ▸ lists the colours of the mixer's Change color... and makes one
+/// the plain workspace (`BackMode` 1, `BackColor`), Default showing the theme's picture again. The HTML document stays
+/// greyed (Lemon Studio draws no HTML).
 pub fn items(_: &crate::app::State) -> Vec<crate::playlist::PItem> {
     use crate::playlist::{Cmd, PItem};
     vec![
         PItem::new("Set image wallpaper...", Cmd::Wallpaper),
         PItem::new("Set dynamic wallpaper / HTML document...", Cmd::Nothing).off(),
-        PItem::new("Set background color...", Cmd::Nothing).off(),
+        PItem::sub("Set background color...", crate::mixer::color_items(Cmd::BackColor)),
     ]
 }
 
@@ -182,6 +183,27 @@ impl crate::app::App {
         forget();
         self.state.message = Some(format!("Wallpaper: {}", name.display()));
     }
+
+    /// Set background color... ▸: the applied theme's workspace is plain colour `c` (`BackMode` 1, `BackColor` as the
+    /// theme files write colours, blue in the high byte), live and kept for the next start; `None` (Default) shows the
+    /// theme's picture again, or its own workspace colour without one.
+    pub fn set_back_color(&mut self, c: Option<os_model::Rgb>) {
+        let text = self.theme_text();
+        let text = match c {
+            Some(c) => {
+                let v = u32::from(c.b) << 16 | u32::from(c.g) << 8 | u32::from(c.r);
+                os_theme::fl::set_key(&os_theme::fl::set_key(&text, "BackMode", "1"), "BackColor", &v.to_string())
+            }
+            None => os_theme::fl::set_key(&text, "BackMode", "2"),
+        };
+        self.theme_edit(text);
+        self.theme_store();
+        forget();
+        self.state.message = Some(match c {
+            Some(c) => format!("Background color: #{:02X}{:02X}{:02X}", c.r, c.g, c.b),
+            None => "Background color: default".to_string(),
+        });
+    }
 }
 
 #[cfg(test)]
@@ -194,12 +216,27 @@ mod tests {
     fn set_image_wallpaper() {
         let mut app = crate::app::App::new(None);
         let items = items(&app.state);
-        assert_eq!(items.iter().map(|i| (i.label.to_string(), i.enabled)).collect::<Vec<_>>(), [("Set image wallpaper...".to_string(), true), ("Set dynamic wallpaper / HTML document...".to_string(), false), ("Set background color...".to_string(), false)]);
+        assert_eq!(items.iter().map(|i| (i.label.to_string(), i.enabled)).collect::<Vec<_>>(), [("Set image wallpaper...".to_string(), true), ("Set dynamic wallpaper / HTML document...".to_string(), false), ("Set background color...".to_string(), true)]);
         let pic = std::env::temp_dir().join("lemon-wall.png");
         app.set_wallpaper(&pic);
         let text = app.state.fl_text.clone().unwrap();
         assert_eq!(os_theme::fl::get_key(&text, "BackMode").as_deref(), Some("2"));
         assert_eq!(app.theme.colors.wallpaper.as_deref().map(PathBuf::from), Some(pic));
+    }
+
+    /// Set background color... ▸ a colour makes the workspace that plain colour; Default goes back to the picture mode.
+    #[test]
+    fn set_background_color() {
+        let mut app = crate::app::App::new(None);
+        let colors = items(&app.state).pop().unwrap().children;
+        assert_eq!(colors[0].label, "Default");
+        let crate::playlist::Cmd::BackColor(Some(c)) = colors[1].cmd else { panic!("a colour") };
+        app.set_back_color(Some(c));
+        let text = app.state.fl_text.clone().unwrap();
+        assert_eq!(os_theme::fl::get_key(&text, "BackMode").as_deref(), Some("1"));
+        assert_eq!(app.theme.colors.workspace, os_ui::Color { r: c.r, g: c.g, b: c.b, a: 255 });
+        app.set_back_color(None);
+        assert_eq!(os_theme::fl::get_key(&app.state.fl_text.clone().unwrap(), "BackMode").as_deref(), Some("2"));
     }
 
     /// A relative name is the theme file's folder's, with `\` read as a separator; absolute names and the rest of the
