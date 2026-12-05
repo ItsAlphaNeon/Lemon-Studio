@@ -22,6 +22,91 @@ pub enum Pick {
     Advanced(usize),
     /// One of "Melodic - scales" (a place in `os_model::SCALES`).
     Scale(usize),
+    /// One of "Percussions" (a place in `PERCUSSIONS`).
+    Perc(usize),
+    /// "Special" ▸ Slide up.
+    SlideUp,
+}
+
+/// What a "Percussions" entry draws (§3a, measured on FL in 4/4).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Perc {
+    /// Fill each n steps: sixteen steps of one-step notes from the click, every n steps.
+    Fill(u32),
+    /// Flam: a grace note of a step's n-th part right before the one-step note, softer; the two are a group.
+    Flam(u32),
+    /// Roll: one step cut into n equal notes; "dynamic" swells to the last note, "relative" keeps them level.
+    Roll(u32, bool),
+}
+
+/// "Percussions" in menu order (§1).
+pub const PERCUSSIONS: [(&str, Perc); 14] = [
+    ("Fill each 1 steps", Perc::Fill(1)),
+    ("Fill each 2 steps", Perc::Fill(2)),
+    ("Fill each 3 steps", Perc::Fill(3)),
+    ("Fill each 4 steps", Perc::Fill(4)),
+    ("Fill each 8 steps", Perc::Fill(8)),
+    ("Flam fast", Perc::Flam(6)),
+    ("Flam med", Perc::Flam(4)),
+    ("Flam slow", Perc::Flam(2)),
+    ("Roll fast dynamic", Perc::Roll(8, true)),
+    ("Roll fast relative", Perc::Roll(8, false)),
+    ("Roll med dynamic", Perc::Roll(4, true)),
+    ("Roll med relative", Perc::Roll(4, false)),
+    ("Roll slow dynamic", Perc::Roll(2, true)),
+    ("Roll slow relative", Perc::Roll(2, false)),
+];
+
+/// The steps a Fill covers from the click.
+const FILL_STEPS: u32 = 16;
+
+/// A flam's grace note, in percent of the drawn velocity (FL: 64 beside 100).
+const FLAM_GRACE: u32 = 64;
+
+/// A dynamic roll's velocities in percent of the drawn velocity, as FL drew them at velocity 100 (§3a).
+fn roll_swell(n: u32) -> &'static [u32] {
+    match n {
+        8 => &[35, 44, 53, 63, 72, 82, 91, 100],
+        4 => &[32, 56, 81, 100],
+        _ => &[51, 100],
+    }
+}
+
+/// One note of a rhythm stamp: ticks from the click (a flam's grace note is before it), key offset, length, velocity
+/// in percent of the drawn one, and whether it slides.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Hit {
+    pub at: i64,
+    pub key: i32,
+    pub len: u32,
+    pub vel: u32,
+    pub slide: bool,
+}
+
+/// The notes a Percussions entry or Slide up draws for steps of `step` ticks, the note at the click first, and
+/// whether they are one group (§3a). `None` for the chords and scales.
+pub fn hits(p: Pick, step: u32) -> Option<(Vec<Hit>, bool)> {
+    let hit = |at: i64, len: u32, vel: u32| Hit { at, key: 0, len: len.max(1), vel, slide: false };
+    Some(match p {
+        Pick::Perc(i) => match PERCUSSIONS.get(i)?.1 {
+            Perc::Fill(n) => ((0..FILL_STEPS).step_by(n.max(1) as usize).map(|k| hit(i64::from(k * step), step, 100)).collect(), false),
+            Perc::Flam(d) => {
+                let g = (step / d).max(1);
+                (vec![hit(0, step, 100), hit(-i64::from(g), g, FLAM_GRACE)], true)
+            }
+            Perc::Roll(n, dynamic) => {
+                let len = (step / n).max(1);
+                let swell = roll_swell(n);
+                ((0..n).map(|k| hit(i64::from(k * len), len, if dynamic { swell[k as usize] } else { 100 })).collect(), false)
+            }
+        },
+        // The slide note on the clicked key over a plain note an octave below, both half a step long.
+        Pick::SlideUp => {
+            let len = (step / 2).max(1);
+            (vec![Hit { slide: true, ..hit(0, len, 100) }, Hit { key: -12, ..hit(0, len, 100) }], true)
+        }
+        _ => return None,
+    })
 }
 
 /// "Melodic - chords" (§1), with the keys each stamps above its root. FL measured: Major = root, +4, +7 (§3); the
@@ -98,7 +183,7 @@ fn natural_key(s: &str) -> Vec<(u32, char)> {
 /// The keys a pick stamps from `root` (§3): a chord's keys; a scale's keys over one octave up from the root.
 pub fn keys(p: Pick, root: i32) -> Vec<i32> {
     match p {
-        Pick::None => vec![root],
+        Pick::None | Pick::Perc(_) | Pick::SlideUp => vec![root],
         Pick::Named(i) => NAMED.get(i).map_or(vec![root], |(_, iv)| iv.iter().map(|d| root + d).collect()),
         Pick::Advanced(k) => {
             let mut out = vec![root];
@@ -119,6 +204,31 @@ pub fn keys(p: Pick, root: i32) -> Vec<i32> {
 /// A click at `tick` on row `key` with a stamp picked (§3): its notes from the row's key, each on the scale while Snap
 /// to scale is on, all as long as a new note, made one new group. Returns their indices, the clicked key's first.
 pub fn stamp(s: &mut crate::app::State, ch: u16, tick: u32, key: i32, st: Stamp) -> Vec<usize> {
+    // Percussions and Slide up (§3a): a rhythm on the clicked key, in steps of a 16th. Notes that would start before
+    // the pattern or past the keys are left out.
+    let step = u32::from(s.session.project.ppq.max(4)) / 4;
+    if let Some((hits, grouped)) = hits(st.pick, step) {
+        let key = crate::scale_snap::drawn_free(s, tick, key, 0.5);
+        let group = if grouped { crate::note_groups::free_group(crate::piano::notes(&s.session)) } else { 0 };
+        let mut out = Vec::new();
+        for h in hits {
+            let (at, k) = (i64::from(tick) + h.at, key + h.key);
+            if at < 0 || !(0..=crate::piano::TOP_KEY).contains(&k) {
+                continue;
+            }
+            let i = crate::piano::add_note(s, ch, at as u32, k);
+            if let Some(n) = crate::piano::pattern_mut(&mut s.session).notes.get_mut(i) {
+                n.length = h.len;
+                n.velocity = (u32::from(n.velocity) * h.vel / 100).clamp(1, 255) as u8;
+                n.unk14 = group;
+                if h.slide {
+                    n.flags |= Note::SLIDE;
+                }
+            }
+            out.push(i);
+        }
+        return out;
+    }
     let mut done: Vec<i32> = Vec::new();
     for k in keys(st.pick, key) {
         let k = crate::scale_snap::drawn_free(s, tick, k, 0.5);
@@ -196,6 +306,39 @@ mod tests {
             let keys: Vec<u16> = crate::piano::notes(&app.state.session).iter().map(|n| n.key).collect();
             assert_eq!(keys, [124], "snap {snap}: the octave above 124 is past the top");
         }
+    }
+
+    /// Percussions and Slide up draw what FL drew at 96 ticks to the beat, a click at tick 1152 on a key, velocity 100.
+    #[test]
+    fn percussions_and_slide_up_draw_fls_notes() {
+        let mut app = crate::app::App::new(None);
+        app.state.selected_channel = 4;
+        let ch = crate::piano::channel(&app.state).unwrap();
+        assert_eq!(app.state.session.project.ppq, 96);
+        app.state.piano.last_len = 96;
+        let mut drawn = |pick: Pick, tick: u32| {
+            crate::piano::pattern_mut(&mut app.state.session).notes.clear();
+            let idx = stamp(&mut app.state, ch, tick, 60, Stamp { pick, only_one: false });
+            assert_eq!(crate::piano::notes(&app.state.session)[idx[0]].position, tick, "the clicked note is first");
+            let mut v: Vec<(u32, u16, u32, u8, bool, bool)> =
+                crate::piano::notes(&app.state.session).iter().map(|n| (n.position, n.key, n.length, n.velocity, n.flags & Note::SLIDE != 0, n.unk14 != 0)).collect();
+            v.sort();
+            v
+        };
+        let perc = |name: &str| Pick::Perc(PERCUSSIONS.iter().position(|p| p.0 == name).unwrap());
+        let fill3 = drawn(perc("Fill each 3 steps"), 1152);
+        assert_eq!(fill3.iter().map(|n| n.0).collect::<Vec<_>>(), [1152, 1224, 1296, 1368, 1440, 1512]);
+        assert!(fill3.iter().all(|n| (n.1, n.2, n.3, n.5) == (60, 24, 100, false)));
+        assert_eq!(drawn(perc("Fill each 1 steps"), 0).len(), 16);
+        assert_eq!(drawn(perc("Flam fast"), 1152), [(1148, 60, 4, 64, false, true), (1152, 60, 24, 100, false, true)]);
+        assert_eq!(drawn(perc("Flam slow"), 1152), [(1140, 60, 12, 64, false, true), (1152, 60, 24, 100, false, true)]);
+        assert_eq!(drawn(perc("Flam med"), 0), [(0, 60, 24, 100, false, true)], "no room for the grace note before the pattern");
+        let roll = drawn(perc("Roll med dynamic"), 1152);
+        assert_eq!(roll.iter().map(|n| (n.0, n.2, n.3)).collect::<Vec<_>>(), [(1152, 6, 32), (1158, 6, 56), (1164, 6, 81), (1170, 6, 100)]);
+        let roll = drawn(perc("Roll fast relative"), 1152);
+        assert_eq!((roll.len(), roll[7].0), (8, 1173));
+        assert!(roll.iter().all(|n| (n.2, n.3, n.5) == (3, 100, false)));
+        assert_eq!(drawn(Pick::SlideUp, 1152), [(1152, 48, 12, 100, false, true), (1152, 60, 12, 100, true, true)]);
     }
 
     #[test]

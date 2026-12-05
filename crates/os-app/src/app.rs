@@ -4173,7 +4173,7 @@ impl App {
         self.follow_device();
         // Options ▸ Focus selected channel on playback and Auto switch display filter (spec: ui/channel-rack.md §17).
         let playing = self.state.session.transport.playing();
-        if crate::rack::focus_tick(&mut self.state, playing) | crate::rack::filter_tick(&mut self.state) {
+        if crate::piano_tools::locate_tick(&mut self.state) | crate::rack::focus_tick(&mut self.state, playing) | crate::rack::filter_tick(&mut self.state) {
             self.invalidate();
         }
         self.record_tick();
@@ -18953,7 +18953,7 @@ mod tests {
         );
         let ticked: Vec<bool> = menu.items.iter().map(|i| i.mark == Mark::Check(true)).collect();
         assert_eq!(ticked, [false, true, true, true, false, true, true, true, false, false, false, false]);
-        assert!(!menu.items[11].enabled, "Auto locate is not available yet");
+        assert_eq!((menu.items[11].enabled, menu.items[11].mark), (true, Mark::Check(false)), "Auto locate: off");
 
         // Picking Snare retargets the piano roll; the rack follows.
         let i = menu.items.iter().position(|i| i.label == "Snare").unwrap();
