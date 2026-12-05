@@ -5556,7 +5556,7 @@ pub fn clip_menu(s: &crate::session::Session, i: usize, x: f32, y: f32) -> Popup
             items.push(PItem::new("Make unique", Cmd::ClipUnique(i)));
             items.push(PItem::new("Make unique as sample", Cmd::ClipUniqueSample(i)));
             items.extend(crate::clip_props::menu_items(&c, i));
-            items.extend(crate::clip_chop::menu_items(i));
+            items.extend(crate::clip_chop::menu_items(s, i));
             items.push(crate::auto_targets::automate_item(i));
         }
         PickKind::Automation => {}
