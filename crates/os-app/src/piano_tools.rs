@@ -60,6 +60,8 @@ pub enum NCmd {
     /// "Snap incoming MIDI" ▸ "Typing to piano keyboard".
     ScaleSnapNotes,
     ScaleSnapTyping,
+    /// Snap incoming MIDI ▸ Snap all devices.
+    ScaleSnapDevices,
     /// The stamp menu (spec: ui/piano-chord-stamp.md §1): a pick ((none) is Shift+N), "Only one".
     Stamp(crate::chord_stamp::Pick),
     /// ▸ View > Show chord name for selection (spec: ui/piano-chord-stamp.md §4).
@@ -188,8 +190,7 @@ pub fn scale_items(s: &State) -> Vec<PItem> {
         PItem::sub(
             "Snap incoming MIDI",
             vec![
-                // MIDI devices are not snapped yet: greyed (§1).
-                PItem::not_yet("Snap all devices"),
+                item("Snap all devices", NCmd::ScaleSnapDevices).mark(Mark::Check(m.midi_devices)),
                 item("Typing to piano keyboard", NCmd::ScaleSnapTyping).mark(Mark::Check(m.midi_typing)),
             ],
         ),
@@ -542,6 +543,11 @@ pub fn run(app: &mut App, cmd: NCmd) -> Option<String> {
             s.piano.scale_snap.notes = !s.piano.scale_snap.notes;
             return Some(format!("Snap to scale {}", if s.piano.scale_snap.notes { "on" } else { "off" }));
         }
+        NCmd::ScaleSnapDevices => {
+            let on = &mut s.piano.scale_snap.midi_devices;
+            *on = !*on;
+            return Some(format!("Snap incoming MIDI (all devices) {}", if *on { "on" } else { "off" }));
+        }
         NCmd::ScaleSnapTyping => {
             let on = &mut s.piano.scale_snap.midi_typing;
             *on = !*on;
@@ -787,7 +793,7 @@ mod tests {
             items[col + 3].children.iter().map(|i| i.label.as_ref()).collect::<Vec<_>>(),
             ["Snap all devices", "Typing to piano keyboard"]
         );
-        assert!(matches!(items[col + 3].children[0].cmd, Cmd::NotYet(_)), "MIDI devices: not yet");
+        assert_eq!(items[col + 3].children[0].cmd, Cmd::Piano(NCmd::ScaleSnapDevices));
 
         // A root while Black notes is checked is kept for the next scale; the menu stays where it was.
         app.state.playlist.popup = Some(Popup { x: 40.0, y: 50.0, items: scale_items(&app.state), sub: None, scroll: [0; 2] });
