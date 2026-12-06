@@ -648,6 +648,10 @@ fn strip(ui: &mut Ui, s: &State, n: u16, left: f32, w: f32, bottom: f32, f: &Fra
     }
     if selected {
         ui.c.stroke_rrect(Rect::new(meter.x - 1.0, meter.y - 2.0, meter.w + 2.0, meter.h + 4.0), if lemon { lk::r_btn(t) } else { 1.0 }, 2.0, t.accent);
+    } else if also {
+        // The other selected strips (Ctrl+click, Shift+click, Select ▸ ...) get a thinner, dimmer frame, so every
+        // strip a command will act on shows, not only the current one (issue #490).
+        ui.c.stroke_rrect(Rect::new(meter.x - 0.5, meter.y - 1.5, meter.w + 1.0, meter.h + 3.0), if lemon { lk::r_btn(t) } else { 1.0 }, 1.0, t.accent.with_alpha(150));
     }
 
     // Name, rotated, reading upward from the bottom of the meter.
