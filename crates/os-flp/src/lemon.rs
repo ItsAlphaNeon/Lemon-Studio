@@ -44,6 +44,9 @@ pub const FEATURES: u8 = 203;
 /// `LMex` event: stable object ids (`os_model::Id`) for channels, patterns, mixer tracks, arrangements, clips, slots,
 /// notes, controls, markers, playlist tracks and automation points so references survive closing and reopening.
 pub const OBJECT_IDS: u8 = 204;
+/// `LMex` event: the playlist audio clips' own pitch, pan and reverse (Clip Properties), where an FLP's clip record
+/// has no measured place for them.
+pub const CLIP_PROPS: u8 = 205;
 
 /// Whether `file` is a `.lemon` file (its first chunk is `LMhd`).
 pub fn is_lemon(file: &FlpFile) -> bool {

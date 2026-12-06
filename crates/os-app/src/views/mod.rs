@@ -30,6 +30,7 @@ pub mod export_form;
 pub mod save_form;
 pub mod arpeggiate;
 pub mod strum;
+pub mod note_props;
 pub mod piano_dlg;
 pub mod tapper;
 pub mod touch;
@@ -176,7 +177,7 @@ pub fn paint(ui: &mut Ui, s: &State, f: &FrameInfo) -> usize {
     ui.c.set_cover(None);
 
     // Workspace (§9): the theme's picture or the watermark, then docked windows on top.
-    let left = if s.show_browser { browser_w(s) } else { 0.0 };
+    let left = if s.browser_shown() { browser_w(s) } else { 0.0 };
     let top = work_y(s);
     let work = Rect::new(left, top, w - left, h - top);
     let docked = s.docked();
@@ -194,7 +195,7 @@ pub fn paint(ui: &mut Ui, s: &State, f: &FrameInfo) -> usize {
     // fills the workspace, so windows below it are covered and not painted.
     let docked_at = s.z.iter().rposition(|&w| s.is_max(w));
     // Each part is skipped by a repaint that misses it (`Ui::part`).
-    if s.show_browser {
+    if s.browser_shown() {
         let r = Rect::new(0.0, top, browser_w(s), h - top);
         ui.part(Seg::Browser, r, |ui| browser::paint(ui, s, r));
     }
@@ -233,6 +234,7 @@ pub fn paint(ui: &mut Ui, s: &State, f: &FrameInfo) -> usize {
             Win::Tapper => ui.part(Seg::Win(win), a, |ui| tapper::paint(ui, s, f)),
             Win::Touch => ui.part(Seg::Win(win), a, |ui| touch::paint(ui, s, f)),
             Win::Strum => ui.part(Seg::Win(win), a, |ui| strum::paint(ui, s, f)),
+            Win::NoteProps => ui.part(Seg::Win(win), a, |ui| note_props::paint(ui, s, f)),
             Win::Arp => ui.part(Seg::Win(win), a, |ui| arpeggiate::paint(ui, s, f)),
             Win::PianoDlg => ui.part(Seg::Win(win), a, |ui| piano_dlg::paint(ui, s, f)),
             Win::Events => ui.part(Seg::Win(win), a, |ui| events::paint(ui, s, f)),

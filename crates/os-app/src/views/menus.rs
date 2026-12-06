@@ -40,6 +40,8 @@ pub enum MenuCmd {
     SaveAsTemplate,
     DeleteUnused,
     ExportZip,
+    /// FILE ▸ Export all playlist track groups... (`crate::group_export`).
+    ExportGroups,
     RestoreBackup,
     Undo,
     Redo,
@@ -192,7 +194,7 @@ pub const FILE_EXPORT_MP3: usize = 13;
 pub const FILE_EXPORT_MIDI: usize = 14;
 /// FILE > Export zipped project...: the project and its samples in one .zip (`crate::zipped`).
 pub const EXPORT_ZIP_LABEL: &str = "Export zipped project...";
-pub const FILE_EXIT: usize = 19;
+pub const FILE_EXIT: usize = 20;
 /// OPTIONS > Theme settings (flat index: header counts).
 #[cfg(test)]
 pub const OPT_THEME: usize = 5;
@@ -255,6 +257,7 @@ const FILE: &[Item] = &[
     it("Export audio...", "Ctrl+R").on(),
     it("Export MP3...", "Shift+Ctrl+R").on(),
     it("Export MIDI...", "Shift+Ctrl+M").on(),
+    it("Export all playlist track groups...", "").on().cmd(MenuCmd::ExportGroups),
     it(EXPORT_ZIP_LABEL, "").on().cmd(MenuCmd::ExportZip),
     SEP,
     it("Restore backup...", "").on().cmd(MenuCmd::RestoreBackup),
@@ -1228,7 +1231,7 @@ pub fn hint_popup(s: &State, x: f32, y: f32) -> crate::playlist::Popup {
 
 /// The Toolbars menu's entries, also VIEW > Toolbars ▸ (spec: ui/toolbar-menu.md §1, §8): Edit (the toolbar editor),
 /// Separators, Flat buttons, Hint bar and Hide; the presets, the factory ones then the user's, the current layout's
-/// checked. The MIDI chords stay greyed out.
+/// checked.
 pub fn toolbar_items(s: &State) -> Vec<crate::playlist::PItem> {
     use crate::playlist::{Cmd, Mark, PItem};
     use crate::views::toolbar::Switch;
@@ -1239,7 +1242,7 @@ pub fn toolbar_items(s: &State) -> Vec<crate::playlist::PItem> {
         switch("Edit", Switch::Edit, s.bar.editing),
         switch("Separators", Switch::Separators, o.separators),
         switch("Flat buttons", Switch::Flat, o.flat),
-        PItem::not_yet("Show detected MIDI chords near the status bar").mark(Mark::Check(false)),
+        switch("Show detected MIDI chords near the status bar", Switch::Chords, o.chords),
         PItem::sep(),
         switch("Status bar", Switch::HintBar, o.hint_bar),
         // A command: always the dim mark (§1).

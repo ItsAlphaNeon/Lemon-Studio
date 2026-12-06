@@ -164,9 +164,22 @@ pub const OPT_AUTOHIDE: &str = "autohide";
 pub const OPT_HIDEDRAG: &str = "hidedrag";
 pub const OPT_CONTRAST: &str = "contrast";
 pub const OPT_PREVIEW: &str = "preview";
+/// Sort files by Type, by Date (neither: by Name), and Group off (`crate::browser_pick`).
+pub const OPT_SORT_TYPE: &str = "sort_type";
+pub const OPT_SORT_DATE: &str = "sort_date";
+pub const OPT_NOGROUP: &str = "nogroup";
 pub const DEFAULT_OPTS: &[&str] = &[OPT_FOLDERS, OPT_TAGS, OPT_INDEX, OPT_REINDEX, OPT_HIDEDRAG];
 /// Every toggle, in menu order (`browser.txt` keeps the ones that are on).
-pub const ALL_OPTS: &[&str] = &[OPT_PARENTS, OPT_EXPAND, OPT_FOLDERS, OPT_TOP, OPT_TYPE, OPT_TAGS, OPT_INDEX, OPT_REINDEX, OPT_AUTOHIDE, OPT_HIDEDRAG, OPT_CONTRAST, OPT_PREVIEW];
+/// Show icons and text on tabs ▸ Icons / Text; neither is Auto.
+pub const OPT_TABS_ICONS: &str = "tabicons";
+pub const OPT_TABS_TEXT: &str = "tabtext";
+
+/// Show icons and text on tabs ▸: 0 Auto (names when the tabs are wide enough for them, else icons), 1 Icons, 2 Text.
+pub fn tabs_mode(s: &State) -> u8 {
+    if opt(s, OPT_TABS_ICONS) { 1 } else if opt(s, OPT_TABS_TEXT) { 2 } else { 0 }
+}
+
+pub const ALL_OPTS: &[&str] = &[OPT_TABS_ICONS, OPT_TABS_TEXT, OPT_PARENTS, OPT_EXPAND, OPT_FOLDERS, OPT_TOP, OPT_TYPE, OPT_TAGS, OPT_INDEX, OPT_REINDEX, OPT_AUTOHIDE, OPT_HIDEDRAG, OPT_CONTRAST, OPT_PREVIEW, OPT_SORT_TYPE, OPT_SORT_DATE, OPT_NOGROUP];
 
 pub fn opt(s: &State, k: &str) -> bool {
     s.browser_opts.contains(k)
@@ -331,6 +344,8 @@ pub struct Entry {
     pub dir: bool,
     pub size: u64,
     pub modified: Option<std::time::SystemTime>,
+    /// When the file was made: Sort files by ▸ Date (`crate::browser_pick`).
+    pub created: Option<std::time::SystemTime>,
 }
 
 /// The listing of `dir`: subfolders, then files, each sorted by name, hidden/system entries left out
@@ -345,12 +360,12 @@ pub fn list_dir(s: &State, dir: &Path) -> Rc<Vec<Entry>> {
                 .filter_map(|e| {
                     let md = crate::browser_index::listed_metadata(&e)?;
                     let name = e.file_name().to_string_lossy().into_owned();
-                    Some(Entry { name, path: e.path(), dir: md.is_dir(), size: md.len(), modified: md.modified().ok() })
+                    Some(Entry { name, path: e.path(), dir: md.is_dir(), size: md.len(), modified: md.modified().ok(), created: md.created().ok() })
                 })
                 .collect()
         })
         .unwrap_or_default();
-    v.sort_by_cached_key(|e| (!e.dir, e.name.to_lowercase()));
+    crate::browser_pick::sort(s, &mut v);
     let v = Rc::new(v);
     s.browser_dirs.borrow_mut().insert(dir.to_path_buf(), v.clone());
     v
@@ -949,15 +964,32 @@ pub fn paint(ui: &mut Ui, s: &State, r: Rect) {
     // Tabs (spec ui/browser.md §1): FL's five without Online content, sharing the strip.
     ui.c.fill_rect(Rect::span(0.0, bw - 1.0, 106.0 + dy, 141.0 + dy), t.browser_tabs);
     const TIPS: [&str; 4] = ["All", "Current project", "Plugin library", "Favorites"];
+    // Show icons and text on tabs ▸ (§4): names share the strip's width; Auto shows them once every name fits its
+    // tab, icons otherwise.
+    let tab_font = os_ui::Font::new(13);
+    let tab_w = (bw - 4.0) / 4.0;
+    let fits = TIPS.iter().all(|n| ui.c.text_width(tab_font, n) + 10.0 <= tab_w);
+    let names = match tabs_mode(s) {
+        1 => false,
+        2 => true,
+        _ => fits,
+    };
     for (i, icon) in [Icon::Wave, Icon::Page, Icon::Speaker, Icon::Star].into_iter().enumerate() {
-        let cx = 25.0 + 50.0 * i as f32;
-        let rr = Rect::new(cx - 18.0, 108.0 + dy, 36.0, 30.0);
+        let cx = if names { 2.0 + tab_w * (i as f32 + 0.5) } else { 25.0 + 50.0 * i as f32 };
+        let rr = if names { Rect::new(cx - tab_w / 2.0 + 1.0, 108.0 + dy, tab_w - 2.0, 30.0) } else { Rect::new(cx - 18.0, 108.0 + dy, 36.0, 30.0) };
         let hov = ui.hit(rr, Action::BrowserTab(i), TIPS[i]);
         if i == s.browser_tab {
             ui.c.stroke_rrect(rr, 4.0, 1.5, t.browser_tab_outline);
         }
         let c = if hov || i == s.browser_tab { t.glyph } else { t.glyph.shade(-0.1) };
-        icons::draw(ui.c, icon, Rect::new(cx - 9.0, 114.0 + dy, 18.0, 18.0), c);
+        if names {
+            let w = ui.c.text_width(tab_font, TIPS[i]).min(rr.w - 6.0);
+            ui.c.push_clip(rr.inset(2.0));
+            ui.c.text_mid(tab_font, cx - w / 2.0, 123.0 + dy, c, TIPS[i]);
+            ui.c.pop_clip();
+        } else {
+            icons::draw(ui.c, icon, Rect::new(cx - 9.0, 114.0 + dy, 18.0, 18.0), c);
+        }
     }
     // List.
     let top = list_top(s);
@@ -992,7 +1024,7 @@ pub fn paint(ui: &mut Ui, s: &State, r: Rect) {
             _ => row.label.clone(),
         };
         let hov = ui.hit(rect, Action::BrowserRow(i), hint);
-        if sel == Some(row.key.as_str()) || hov {
+        if sel == Some(row.key.as_str()) || hov || crate::browser_pick::selected(s, &row.key) {
             ui.c.fill_rect(rect, t.browser_row_hi);
         }
         let base = match row.cat {

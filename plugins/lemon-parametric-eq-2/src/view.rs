@@ -139,6 +139,47 @@ fn st(vs: &ViewState, r: Rect, t: Target) -> State {
     State::new(hover, vs.pressed == Some(t), false)
 }
 
+/// The phase rotation line's colour (Lemon Studio choice).
+const PHASE_COLOR: Color = Color::rgb(0x7fc4d8);
+
+/// The phase rotation the bands give in the normal (IIR) processing (FL's manual, Parametric EQ 2, Options: "View the
+/// phase rotation caused by the normal (IIR) filter mode", shown over +-180 degrees): the audible bands' sections as
+/// the state's mode designs them. In LIN the bands are linear phase, so there is no rotation. The HQ oversampler's
+/// own delay is not part of it.
+pub struct Phase {
+    sections: Vec<eq::Coefs>,
+    rate: f64,
+}
+
+impl Phase {
+    pub fn of(s: &Settings, extra: &[u8], rate: f64) -> Phase {
+        let design = Options::from_image(extra).design(rate.max(22050.0));
+        let sections = if flag(extra, params::F_LIN) {
+            Vec::new()
+        } else {
+            (0..BANDS).filter(|&k| s.audible(k)).flat_map(|k| s.bands[k].coefs(design).as_slice().to_vec()).collect()
+        };
+        Phase { sections, rate: design.rate() }
+    }
+
+    /// The rotation at `hz` in degrees, wrapped to -180 .. 180.
+    pub fn deg(&self, hz: f64) -> f64 {
+        let w = std::f64::consts::TAU * hz / self.rate;
+        let (s1, c1) = w.sin_cos();
+        let (s2, c2) = (2.0 * w).sin_cos();
+        let rad: f64 = self
+            .sections
+            .iter()
+            .map(|c| {
+                let (nr, ni) = (c.b0 * c2 + c.b1 * c1 + c.b2, c.b0 * s2 + c.b1 * s1);
+                let (dr, di) = (c2 + c.a1 * c1 + c.a2, s2 + c.a1 * s1);
+                ni.atan2(nr) - di.atan2(dr)
+            })
+            .sum();
+        (rad.to_degrees() + 180.0).rem_euclid(360.0) - 180.0
+    }
+}
+
 /// Octave boxes start at each C (C1 = 32.7 Hz).
 fn c_hz(octave: i32) -> f64 {
     440.0 * 2f64.powf(f64::from(octave * 12 - 57) / 12.0)
@@ -266,6 +307,24 @@ pub fn paint(c: &mut Canvas, look: &Look, vs: &ViewState) -> Vec<Hit> {
     c.push_clip(PLOT);
     c.fill_polygon(&fill, brand::MAIN.with_alpha(26));
     c.polyline(&total, 1.8, brand::MAIN);
+    // Phase rotation (Options > Visualization): the total's phase, +180 degrees at the top to -180 at the bottom, the
+    // line broken where it wraps (Lemon Studio's look: FL's was not captured).
+    if flag(look.extra, params::F_PHASE_ROTATION) {
+        let ph = Phase::of(s, look.extra, look.rate);
+        let mut run: Vec<(f32, f32)> = Vec::new();
+        let mut last = None;
+        for i in 0..COLS {
+            let n = i as f64 / (COLS - 1) as f64;
+            let d = ph.deg(freq_hz(n));
+            if last.is_some_and(|l: f64| (d - l).abs() > 180.0) {
+                c.polyline(&run, 1.2, PHASE_COLOR);
+                run.clear();
+            }
+            last = Some(d);
+            run.push((x_of(n), y_of(d / 10.0)));
+        }
+        c.polyline(&run, 1.2, PHASE_COLOR);
+    }
     c.pop_clip();
 
     // Frequency labels and the dB scale.
@@ -523,6 +582,42 @@ mod tests {
             assert!(r.x >= PLOT.x && r.right() <= PLOT.right() && r.y >= PLOT.y && r.bottom() <= PLOT.bottom(), "({x}, {y}): {r:?}");
             assert!(r.bottom() <= y - 12.0 || r.y >= y + 12.0, "({x}, {y}): {r:?}");
         }
+    }
+
+    /// Phase rotation: flat bands rotate nothing; a "2" low pass turns about -90 degrees at its frequency, little far
+    /// below it; LIN has no rotation. With the option on the line is drawn over the graph.
+    #[test]
+    fn phase_rotation_is_the_bands_phase() {
+        let mut extra = params::default_state();
+        let mut s = Settings::default();
+        let flat = Phase::of(&s, &extra, 44100.0);
+        for hz in [20.0, 100.0, 1000.0, 10000.0, 19000.0] {
+            assert!(flat.deg(hz).abs() < 1e-6, "{hz}: {}", flat.deg(hz));
+        }
+        s.bands[3] = eq::Band { db: 0.0, freq: eq::freq_pos(1000.0), width: eq::default_width(eq::LOW_PASS), kind: eq::LOW_PASS, order: 0 };
+        let lp = Phase::of(&s, &extra, 44100.0);
+        assert!(lp.deg(20.0).abs() < 5.0, "{}", lp.deg(20.0));
+        assert!((-135.0..-45.0).contains(&lp.deg(1000.0)), "{}", lp.deg(1000.0));
+        assert!(lp.deg(15000.0).abs() > 150.0, "{}", lp.deg(15000.0));
+        // A muted band is not heard, so it rotates nothing.
+        s.mask = 0x7f & !(1 << 3);
+        assert!(Phase::of(&s, &extra, 44100.0).deg(1000.0).abs() < 1e-6);
+        s.mask = 0x7f;
+        let mut lin = extra.clone();
+        params::set_flag(&mut lin, params::F_LIN, true);
+        assert_eq!(Phase::of(&s, &lin, 44100.0).deg(1000.0), 0.0);
+
+        // Drawn only with the option on: the pixels differ.
+        let shot = |extra: &[u8]| {
+            let mut c = Canvas::new(W, H, 1.0).unwrap();
+            paint(&mut c, &Look { s, extra, spectrum: None, rate: 44100.0 }, &ViewState::default());
+            let mut px = vec![0u32; (W * H) as usize];
+            c.copy_to_xrgb(&mut px);
+            px
+        };
+        let off = shot(&extra);
+        params::set_flag(&mut extra, params::F_PHASE_ROTATION, true);
+        assert_ne!(shot(&extra), off);
     }
 
     /// Steep order marks are hollow, Gentle ones filled (spec §3): count the enclosed holes.

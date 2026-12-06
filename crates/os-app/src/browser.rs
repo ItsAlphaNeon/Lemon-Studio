@@ -85,8 +85,23 @@ impl App {
                 s.browser_scroll = 0.0;
             }
             Action::BrowserRow(i) => {
-                let Some(row) = view::rows(s).into_iter().nth(i) else { return true };
-                select(s, &row.key);
+                let rows = view::rows(s);
+                let Some(row) = rows.get(i).cloned() else { return true };
+                // Ctrl and Shift select several rows; a double click opens a project or MIDI file (spec §12).
+                let click = crate::browser_pick::click(s, &rows, i, self.ctrl, self.shift);
+                let several = matches!(click, crate::browser_pick::Click::Extend | crate::browser_pick::Click::Keep);
+                if click == crate::browser_pick::Click::Double
+                    && let Some(path) = crate::browser_pick::openable(&row)
+                {
+                    self.browser_open_file(path);
+                    self.invalidate();
+                    return true;
+                }
+                let s = &mut self.state;
+                // The selection is `click`'s when several rows are; the row's own action is done all the same.
+                if !several {
+                    select(s, &row.key);
+                }
                 if row.open.is_some() && !s.browser_open.remove(&row.key) {
                     s.browser_open.insert(row.key.clone());
                 }
@@ -158,12 +173,28 @@ impl App {
         let s = &mut self.state;
         match c {
             BCmd::Find(dir) => return find(s, dir),
+            BCmd::Tabs(k) => {
+                s.browser_opts.remove(view::OPT_TABS_ICONS);
+                s.browser_opts.remove(view::OPT_TABS_TEXT);
+                match k {
+                    1 => drop(s.browser_opts.insert(view::OPT_TABS_ICONS)),
+                    2 => drop(s.browser_opts.insert(view::OPT_TABS_TEXT)),
+                    _ => {}
+                }
+                save_opts(&s.browser_opts);
+            }
+            BCmd::Sort(k) => {
+                crate::browser_pick::set_sort(s, k);
+                save_opts(&s.browser_opts);
+            }
             BCmd::Toggle(k) => {
                 if !s.browser_opts.remove(k) {
                     s.browser_opts.insert(k);
                 }
                 save_opts(&s.browser_opts);
                 s.browser_scroll = s.browser_scroll.min(view::max_scroll(s));
+                // Auto-hide: the browser stays until the mouse next leaves it (`autohide_move`).
+                s.browser_tucked = false;
             }
             BCmd::History(dir) => {
                 let pos = s.browser_hist_pos as isize + dir;
@@ -336,7 +367,7 @@ impl App {
     /// Whether the mouse is over the docked browser.
     pub fn over_browser(&self) -> bool {
         let (x, y) = self.mouse;
-        self.state.show_browser && x < crate::views::browser_w(&self.state) && y >= crate::views::work_y(&self.state)
+        self.state.browser_shown() && x < crate::views::browser_w(&self.state) && y >= crate::views::work_y(&self.state)
     }
 
     /// Whether typed letters belong to the browser search (the typing keyboard leaves them alone).
@@ -347,6 +378,10 @@ impl App {
     /// Browser keys (spec §4, §5); returns whether the key was used.
     pub fn browser_key(&mut self, key: &crate::keys::Key, ctrl: bool, alt: bool) -> bool {
         use crate::keys::{Key, NamedKey};
+        // The playlist's value box and the rack's fill box have the keys while open (their Enter is theirs).
+        if self.state.playlist.edit.is_some() || self.state.rack.fill.is_some() {
+            return false;
+        }
         let shift = self.shift;
         let focus = self.state.browser_search_focus;
         let over = self.over_browser() || focus;
@@ -372,6 +407,10 @@ impl App {
             if let Some(m) = self.browser_cmd(c) {
                 self.state.message = Some(m);
             }
+            return true;
+        }
+        // Enter opens the selected project or MIDI file (spec §12).
+        if !focus && over && !ctrl && !alt && matches!(key, Key::Named(NamedKey::Enter)) && self.browser_enter() {
             return true;
         }
         let s = &mut self.state;
@@ -502,7 +541,7 @@ impl App {
 
     /// A hovered row's scrolling label (spec §9): repainted whenever its offset moves; the scroll ends with the hover.
     pub fn marquee_tick(&mut self, now: std::time::Instant) {
-        let hovered = self.state.show_browser && matches!(self.hover, Some(Action::BrowserRow(_)));
+        let hovered = self.state.browser_shown() && matches!(self.hover, Some(Action::BrowserRow(_)));
         let m = self.state.browser_marquee.get_mut();
         let Some(mq) = m.as_ref() else { return };
         if !hovered {
@@ -614,6 +653,7 @@ impl App {
 
     /// Release: drop the dragged item on whatever is under the mouse (spec §3).
     pub fn browser_drop(&mut self, item: Item, started: bool) {
+        crate::browser_pick::release(&mut self.state, started);
         self.state.browser_drag = None;
         self.state.drag_on = None;
         self.state.drop_on = None;
@@ -674,14 +714,28 @@ impl App {
                 }
             }
             Item::Sample(path) => {
+                // The other selected samples go along: each on the next track down, or as the next channel (spec §12).
+                let more = crate::browser_pick::other_samples(s, &path);
                 if let Some((track, tick)) = spot {
                     let name = path.rsplit(['/', '\\']).next().unwrap_or(&path).to_string();
-                    s.message = Some(match pl::add_audio_clip(s, &path, track, tick) {
-                        Some(_) => format!("Added audio clip {name}"),
-                        None => format!("Could not read {name} as audio"),
+                    let first = s.session.samples.wave(&s.session.settings, &path).is_some();
+                    // All of them one undo step.
+                    let mut files = vec![(path.as_str(), track)];
+                    files.extend(more.iter().enumerate().map(|(k, p)| (p.as_str(), track.saturating_add(k as u16 + 1))));
+                    pl::add_audio_clips(s, &files, tick);
+                    s.message = Some(match first {
+                        true if more.is_empty() => format!("Added audio clip {name}"),
+                        true => format!("Added {} audio clips", more.len() + 1),
+                        false => format!("Could not read {name} as audio"),
                     });
                 } else if win == Some(Win::ChannelRack) {
                     self.sample_to_rack(path, y);
+                    for p in more {
+                        self.sample_to_rack(p, y);
+                    }
+                } else if let Some(n) = crate::mixer::slot_drag::strip_at(self, x, y) {
+                    // A sampler channel playing into that track (spec: ui/mixer-selection.md §3).
+                    self.state.message = crate::mixer::slot_drag::sample_to_strip(self, path, n);
                 }
             }
             // As if picked in the F8 menu (spec: ui/plugin-menu.md §5): a new channel at the bottom of the rack.
@@ -773,6 +827,9 @@ impl App {
         select(s, &row.key);
         if let Item::Sample(path) = &row.item {
             s.message = send_sample(s, path, &row.label);
+        } else if let Some(path) = crate::browser_pick::openable(&row) {
+            // The manual's middle click opens a project (spec §12).
+            self.browser_open_file(path);
         }
         self.invalidate();
         true
@@ -829,6 +886,7 @@ impl App {
             }
             RowCmd::Remove => return Some(remove_root(s, &row.path?)),
             RowCmd::Favorite => return self.toggle_favorite(&row),
+            RowCmd::OpenFile => self.browser_open_file(crate::browser_pick::openable(&row)?),
         }
         None
     }
@@ -1055,6 +1113,10 @@ pub enum BCmd {
     Configure,
     /// "Add to plugin database (flag as favorite)" of the plugin at this hosted key: its star toggled (spec §10).
     Star(usize),
+    /// Sort files by ▸ Name (0), Type (1), Date (2); 3 turns Group over (`crate::browser_pick`, spec §12).
+    Sort(u8),
+    /// Show icons and text on tabs ▸ Auto (0), Icons (1), Text (2) (spec §4).
+    Tabs(u8),
 }
 
 /// What a row menu entry does (spec §8).
@@ -1080,6 +1142,8 @@ pub enum RowCmd {
     Remove,
     /// The row's Favorite check: a plugin's star, a file in or out of the favorites (spec §10).
     Favorite,
+    /// A project or MIDI file opened, as a double click or Enter opens it (spec §12).
+    OpenFile,
 }
 
 /// The row menu's way to the system's file manager: a folder, a file.
@@ -1151,6 +1215,7 @@ pub fn row_menu(s: &crate::app::State, row: &view::Row) -> Vec<PItem> {
             let it = PItem::new("Load into selected channel", Cmd::Preset(crate::presets::PCmd::Load(key, p.into())));
             items.push(if s.session.hosted_rows.contains(&key) { it } else { it.off() });
         }
+        Item::File(_) if crate::browser_pick::openable(row).is_some() => items.push(r("Open", RowCmd::OpenFile)),
         Item::None | Item::File(_) | Item::Param(..) | Item::Container => {}
     }
     if let Some(path) = &row.path {
@@ -1171,6 +1236,25 @@ pub fn row_menu(s: &crate::app::State, row: &view::Row) -> Vec<PItem> {
         PItem::new("Reread structure", Cmd::Browser(BCmd::Reread)).key("Ctrl+R"),
     ]);
     items
+}
+
+/// How far right of the browser the mouse goes before Auto-hide puts it away.
+const AUTOHIDE_MARGIN: f32 = 24.0;
+
+/// Browser options > Auto-hide (spec §4), on a mouse move to (`x`, `y`): the browser goes away once the mouse is well
+/// right of it, and comes back when the mouse reaches the window's left edge under the toolbar. It stays while its
+/// search box has the keys or one of its menus is open. Returns whether it came or went.
+pub fn autohide_move(s: &mut crate::app::State, x: f32, y: f32) -> bool {
+    let was = s.browser_tucked;
+    if !s.show_browser || !view::opt(s, view::OPT_AUTOHIDE) {
+        s.browser_tucked = false;
+    } else if was {
+        s.browser_tucked = !(x <= 1.0 && y >= crate::views::work_y(s));
+    } else {
+        let busy = s.browser_search_focus || s.playlist.popup.is_some() || s.menu_open.is_some();
+        s.browser_tucked = !busy && x > crate::views::browser_w(s) + AUTOHIDE_MARGIN;
+    }
+    s.browser_tucked != was
 }
 
 /// The browser options menu, from the FL screenshot (spec §4).
@@ -1204,11 +1288,15 @@ pub fn options_menu(s: &crate::app::State) -> Vec<PItem> {
         b("Send previous to selected channel", BCmd::Send(-1)).key("Shift+Up"),
         b("Send next to selected channel", BCmd::Send(1)).key("Shift+Down"),
         PItem::head("View"),
-        dead("Auto-hide", view::OPT_AUTOHIDE),
+        t("Auto-hide", view::OPT_AUTOHIDE),
         dead("Hide while dragging (when detached)", view::OPT_HIDEDRAG),
         dead("Auto contrast text", view::OPT_CONTRAST),
-        PItem::sub("Show icons and text on tabs", vec![PItem::not_yet("Contents not captured yet")]),
+        PItem::sub(
+            "Show icons and text on tabs",
+            [("Auto", 0u8), ("Icons", 1), ("Text", 2)].into_iter().map(|(l, k)| b(l, BCmd::Tabs(k)).mark(Mark::Radio(view::tabs_mode(s) == k))).collect(),
+        ),
         t("Full sample preview", view::OPT_PREVIEW),
+        crate::browser_pick::sort_menu(s),
         PItem::head("Structure"),
         b("Collapse structure", BCmd::Collapse).key("Ctrl+Up"),
         b("Reread structure", BCmd::Reread).key("Ctrl+R"),
@@ -1229,6 +1317,7 @@ fn reread(s: &mut crate::app::State) {
 /// Select a row and record it in the navigation history (spec §4).
 pub fn select(s: &mut crate::app::State, key: &str) {
     s.browser_sel = Some(key.to_string());
+    s.browser_pick.more.clear();
     if s.browser_hist.get(s.browser_hist_pos).map(String::as_str) != Some(key) {
         let keep = if s.browser_hist.is_empty() { 0 } else { s.browser_hist_pos + 1 };
         s.browser_hist.truncate(keep);
@@ -1326,6 +1415,58 @@ mod tests {
 
     use crate::app::{Action, App};
     use os_ui::Canvas;
+
+    /// Options > Show icons and text on tabs ▸ (spec §4): Auto is icons at the default width (the names don't fit),
+    /// Text gives each tab a quarter of the strip, Icons the 36 px tabs again; one of the three is marked.
+    #[test]
+    fn tabs_show_icons_or_names() {
+        let Ok(mut c) = Canvas::new(1920, 1080, 1.0) else { return };
+        let mut app = App::new(None);
+        let tab_w = |app: &mut App, c: &mut Canvas| {
+            app.paint(c, None);
+            app.hits.iter().find(|h| h.action == Action::BrowserTab(1)).map(|h| h.rect.w).unwrap()
+        };
+        let marks = |app: &App| -> Vec<Mark> {
+            options_menu(&app.state).into_iter().find(|i| i.label == "Show icons and text on tabs").unwrap().children.iter().map(|i| i.mark).collect()
+        };
+        assert_eq!(marks(&app), [Mark::Radio(true), Mark::Radio(false), Mark::Radio(false)]);
+        assert_eq!(tab_w(&mut app, &mut c), 36.0, "Auto at the default width: icons");
+        crate::playlist::run(&mut app, Cmd::Browser(BCmd::Tabs(2)));
+        assert_eq!(marks(&app), [Mark::Radio(false), Mark::Radio(false), Mark::Radio(true)]);
+        let bw = crate::views::browser_w(&app.state) - 8.0;
+        assert_eq!(tab_w(&mut app, &mut c), (bw - 4.0) / 4.0 - 2.0, "Text: the tabs share the strip");
+        crate::playlist::run(&mut app, Cmd::Browser(BCmd::Tabs(1)));
+        assert_eq!(tab_w(&mut app, &mut c), 36.0);
+        crate::playlist::run(&mut app, Cmd::Browser(BCmd::Tabs(0)));
+        app.state.browser_w = 700.0;
+        assert!(tab_w(&mut app, &mut c) > 100.0, "Auto on a wide browser: names");
+    }
+
+    /// Options > Auto-hide (spec §4): the browser goes once the mouse is well right of it, the workspace taking its
+    /// place, and comes back at the window's left edge; off, it stays.
+    #[test]
+    fn auto_hide_puts_the_browser_away_and_brings_it_back() {
+        let mut app = App::new(None);
+        let (bw, top) = (crate::views::browser_w(&app.state), crate::views::work_y(&app.state));
+        let auto = options_menu(&app.state).into_iter().find(|i| i.label == "Auto-hide").unwrap();
+        assert_eq!((auto.enabled, auto.mark), (true, Mark::Check(false)));
+        app.mouse_move(bw + 200.0, top + 100.0);
+        assert!(app.state.browser_shown(), "off: the browser stays");
+        crate::playlist::run(&mut app, auto.cmd);
+        app.state.browser_opts.insert(view::OPT_AUTOHIDE);
+        assert!(app.state.browser_shown(), "it stays until the mouse leaves it");
+        app.mouse_move(bw + 10.0, top + 100.0);
+        assert!(app.state.browser_shown(), "just past its edge: still there");
+        app.mouse_move(bw + 200.0, top + 100.0);
+        assert!(!app.state.browser_shown() && app.state.show_browser);
+        assert_eq!(app.state.work_rect().x, 0.0, "the workspace takes its place");
+        app.mouse_move(40.0, top + 100.0);
+        assert!(!app.state.browser_shown(), "only the edge brings it back");
+        app.mouse_move(0.0, top + 100.0);
+        assert!(app.state.browser_shown());
+        assert_eq!(app.state.work_rect().x, bw);
+        app.state.browser_opts.remove(view::OPT_AUTOHIDE);
+    }
 
     /// A temporary folder holding `files` (paths relative to it; audio files get a short WAV, others nothing).
     fn folder(name: &str, files: &[&str]) -> std::path::PathBuf {
@@ -1455,6 +1596,89 @@ mod tests {
         assert!(app.state.browser_search.is_empty());
         app.paint(&mut c, None);
         assert!(!app.hits.iter().any(|h| h.action == Action::BrowserClear));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Several selected samples dropped on the playlist: a clip each, down from the track under the mouse, all one undo
+    /// step that takes them all back.
+    #[test]
+    fn several_samples_drop_as_one_undo_step() {
+        let Ok(mut c) = Canvas::new(1920, 1080, 1.0) else { return };
+        let dir = folder("browser_drop_many", &["A.wav", "B.wav", "C.wav"]);
+        let mut app = App::new(None);
+        app.state.session.project = crate::locked::Locked::new(crate::projects::test_project());
+        app.state.browser_folders.push(dir.clone());
+        app.state.browser_open.insert(view::disk_key(&dir));
+        app.paint(&mut c, None);
+        let grid = app.pl_grid().expect("the playlist on screen");
+        let key = |app: &App, label: &str| view::rows(&app.state).into_iter().find(|r| r.label == label).expect(label).key;
+        app.state.browser_sel = Some(key(&app, "A"));
+        app.state.browser_pick.more = vec![key(&app, "B"), key(&app, "C")];
+        app.mouse = (grid.x + 60.0, grid.y + 30.0);
+        let count = |app: &App| (crate::edit::playlist::clips(&app.state.session).len(), app.state.session.project.channels.len());
+        let (before, steps) = (count(&app), app.state.session.history.done());
+        let a = dir.join("A.wav").to_string_lossy().into_owned();
+        app.browser_drop(Item::Sample(a), true);
+        assert_eq!(count(&app), (before.0 + 3, before.1 + 3), "{:?}", app.state.message);
+        assert_eq!(app.state.session.history.done(), steps + 1, "one undo step");
+        app.key(&crate::keys::Key::Character("z".into()), true, false);
+        assert_eq!(count(&app), before, "undo takes all three back");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Ctrl and Shift clicks select as `browser_pick::click` says and still do the row's own action: a folder opens, a
+    /// sample sounds.
+    #[test]
+    fn ctrl_and_shift_clicks_keep_the_rows_action() {
+        let dir = folder("browser_ctrl_rows", &["Kicks/Kick.wav", "Snare.wav"]);
+        let mut app = App::new(None);
+        app.state.browser_folders.push(dir.clone());
+        app.state.browser_open.insert(view::disk_key(&dir));
+        let at = |app: &App, label: &str| view::rows(&app.state).iter().position(|r| r.label == label).expect(label);
+        let key = |app: &App, label: &str| view::rows(&app.state)[at(app, label)].key.clone();
+        let kicks = at(&app, "Kicks");
+        app.ctrl = true;
+        app.browser_act(&Action::BrowserRow(kicks));
+        app.ctrl = false;
+        assert!(app.state.browser_open.contains(&key(&app, "Kicks")), "Ctrl opens the folder");
+        assert_eq!(app.state.browser_sel, Some(key(&app, "Kicks")));
+        app.shift = true;
+        app.browser_act(&Action::BrowserRow(at(&app, "Snare")));
+        app.shift = false;
+        assert!(app.state.browser_play.as_ref().is_some_and(|p| p.path.ends_with("Snare.wav")), "Shift sounds the sample");
+        assert_eq!(app.state.browser_sel, Some(key(&app, "Snare")));
+        assert!(app.state.browser_pick.more.contains(&key(&app, "Kicks")), "Shift selects from the last clicked row");
+        assert!(app.state.browser_pick.more.contains(&key(&app, "Kick")));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Enter with the playlist's value box or the rack's fill box open goes to the box, not to the browser row under
+    /// the mouse (a selected MIDI file is not opened).
+    #[test]
+    fn enter_belongs_to_an_open_box() {
+        use crate::keys::{Key, NamedKey};
+        let dir = folder("browser_enter_box", &["song.mid"]);
+        let mut app = App::new(None);
+        app.state.session.project = crate::locked::Locked::new(crate::projects::test_project());
+        app.state.show_browser = true;
+        app.state.browser_folders.push(dir.clone());
+        app.state.browser_open.insert(view::disk_key(&dir));
+        let row = view::rows(&app.state).into_iter().find(|r| crate::browser_pick::openable(r).is_some()).expect("the MIDI row");
+        app.state.browser_sel = Some(row.key);
+        app.mouse = (10.0, crate::views::work_y(&app.state) + 40.0);
+        assert!(app.over_browser());
+        let enter = |app: &mut App| app.key(&Key::Named(NamedKey::Enter), false, false);
+        crate::playlist::start_edit(&mut app.state, crate::playlist::EditTarget::PatternName(0), (300.0, 300.0));
+        enter(&mut app);
+        assert!(app.state.playlist.edit.is_none(), "the value box took Enter");
+        assert!(app.state.dialogs.is_empty(), "the MIDI file was not opened");
+        crate::rack::open_fill(&mut app.state, 0);
+        enter(&mut app);
+        assert!(app.state.rack.fill.is_none(), "the fill box took Enter");
+        assert!(app.state.dialogs.is_empty(), "the MIDI file was not opened");
+        // With no box open, Enter is the browser's.
+        enter(&mut app);
+        assert!(!app.state.dialogs.is_empty(), "the MIDI file opens");
         let _ = std::fs::remove_dir_all(&dir);
     }
 
