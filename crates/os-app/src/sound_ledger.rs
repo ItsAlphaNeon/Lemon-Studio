@@ -148,6 +148,9 @@ fn setup_plugins() -> crate::plugins::Plugins {
     let mut plugins = crate::plugins::Plugins::default();
     plugins.available = crate::plugins::builtin();
     plugins.effects = crate::plugins::builtin_effects();
+    // The ledger renders at `RATE`: the plugins start there, not at the output device's rate (at 44.1 kHz Lemon Trio
+    // rendered silence; issue #475).
+    plugins.set_rate(RATE);
     plugins
 }
 
