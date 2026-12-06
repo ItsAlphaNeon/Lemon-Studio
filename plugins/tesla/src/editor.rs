@@ -448,6 +448,9 @@ pub struct Logic {
     loaded: u64,
     /// What the host was last told the editor's edits had made (`take_edit`).
     told: Option<EditMark>,
+    /// Where a click put the cursor while playback was stopped or paused: the next Play starts there instead of where
+    /// playback was left (Edison's; issue #480).
+    seek: Option<usize>,
 }
 
 impl Logic {
@@ -471,6 +474,7 @@ impl Logic {
             spectrum_key: None,
             loaded,
             told: None,
+            seek: None,
         }
     }
 
@@ -630,13 +634,15 @@ impl Logic {
 
     // ------------------------------------------------------------------------------------------- transport
 
+    /// Play goes on where playback was paused or stopped, or from where a click put the cursor since (`seek`).
     fn play_pause(&mut self) {
         if self.shared.playing.load(Ordering::Relaxed) {
             self.shared.send(Play::Pause);
             self.shared.playing.store(false, Ordering::Relaxed);
+            self.seek = None;
             return;
         }
-        let at = self.shared.position();
+        let at = self.seek.take().map_or_else(|| self.shared.position(), |c| c as f64);
         let r = self.doc(|d| d.range());
         if let Some((a, b)) = r {
             self.shared.send(Play::Play { from: a, to: b, at });
@@ -649,6 +655,20 @@ impl Logic {
         self.shared.send(Play::Stop { at });
         self.shared.playing.store(false, Ordering::Relaxed);
         self.shared.pos.store(at.to_bits(), Ordering::Relaxed);
+        self.seek = None;
+    }
+
+    /// A click put the cursor somewhere without selecting (on the wave or on a marker): playing, playback jumps there;
+    /// stopped or paused, the next Play starts there (Edison's; issue #480).
+    fn cursor_clicked(&mut self) {
+        let Some((cursor, range)) = self.doc(|d| d.sel.is_none().then(|| (d.cursor, d.range()))) else { return };
+        if !self.shared.playing.load(Ordering::Relaxed) {
+            self.seek = Some(cursor);
+            return;
+        }
+        if let Some((a, b)) = range {
+            self.shared.send(Play::Play { from: a, to: b, at: cursor as f64 });
+        }
     }
 
     fn toggle(a: &std::sync::atomic::AtomicBool) {
@@ -1052,6 +1072,7 @@ impl Logic {
         self.view.pressed = None;
         match d {
             Some(Drag::Scrub) => self.shared.send(Play::Scrub(None)),
+            Some(Drag::Select { .. } | Drag::Flag { moved: false, .. }) => self.cursor_clicked(),
             Some(Drag::Knob { .. } | Drag::Fader(_) | Drag::CurvePoint(_)) => self.amp_changed(),
             _ => {}
         }
@@ -3905,6 +3926,64 @@ mod tests {
         assert!(l.shared.playing.load(Ordering::Relaxed));
         assert_eq!(l.shared.cmds.lock().unwrap().last(), Some(&Play::Play { from: 0, to: 999, at: 0.0 }));
         assert_eq!(l.menu(&MenuReq::Max).find("1GB"), Some(Cmd::Max(11)));
+    }
+
+    /// Play starts where a click put the cursor while stopped or paused, and a click while playing jumps there; with
+    /// no click since, Stop starts over and Pause goes on where it was, as in Edison (issue #480).
+    #[test]
+    fn play_follows_the_cursor() {
+        fn press(l: &mut Logic, (x, y): (f32, f32)) {
+            l.down(x, y, Btn::Left, Mods::default(), false);
+            l.up(Btn::Left);
+        }
+        fn last(l: &Logic) -> Option<Play> {
+            l.shared.cmds.lock().unwrap().last().copied()
+        }
+        let mut l = logic();
+        load(&mut l, sine(44100));
+        l.doc(|d| d.view.snap_on = false);
+        let lane = l.layout().lane();
+        let at = |px: f32| (f64::from(px) * 44100.0 / f64::from(lane.w)).round();
+        let (play, stop) = (centre(&l, Target::Transport(Tr::Play)), centre(&l, Target::Transport(Tr::Stop)));
+        let from_at = |at: f64| Some(Play::Play { from: 0, to: 44099, at });
+        // Stopped, a click: Play starts there.
+        press(&mut l, (lane.x + 100.0, lane.cy()));
+        press(&mut l, play);
+        assert_eq!(last(&l), from_at(at(100.0)));
+        // Playing, a click: playback jumps there.
+        press(&mut l, (lane.x + 200.0, lane.cy()));
+        assert_eq!(last(&l), from_at(at(200.0)));
+        assert!(l.shared.playing.load(Ordering::Relaxed));
+        // Paused where the audio thread got to, no click: Play goes on from there.
+        press(&mut l, play);
+        assert_eq!(last(&l), Some(Play::Pause));
+        l.shared.pos.store(30000f64.to_bits(), Ordering::Relaxed);
+        press(&mut l, play);
+        assert_eq!(last(&l), from_at(30000.0));
+        // Paused, a click: Play starts there.
+        press(&mut l, play);
+        press(&mut l, (lane.x + 50.0, lane.cy()));
+        assert_eq!(last(&l), Some(Play::Pause), "a click while paused waits for Play");
+        press(&mut l, play);
+        assert_eq!(last(&l), from_at(at(50.0)));
+        // Stopped, no click: Play starts over.
+        press(&mut l, stop);
+        press(&mut l, play);
+        assert_eq!(last(&l), from_at(0.0));
+        // Stopped, a click: Play starts there.
+        press(&mut l, stop);
+        press(&mut l, (lane.x + 150.0, lane.cy()));
+        press(&mut l, play);
+        assert_eq!(last(&l), from_at(at(150.0)));
+        // A drag that selects plays the selection, as before (from its start: the audio thread starts a position
+        // outside it there).
+        press(&mut l, stop);
+        l.down(lane.x + 100.0, lane.cy(), Btn::Left, Mods::default(), false);
+        l.moved(lane.x + 300.0, lane.cy(), Mods::default());
+        l.up(Btn::Left);
+        press(&mut l, play);
+        let (a, b) = l.doc(|d| d.sel).unwrap();
+        assert_eq!(last(&l), Some(Play::Play { from: a, to: b, at: 0.0 }));
     }
 
     #[test]
