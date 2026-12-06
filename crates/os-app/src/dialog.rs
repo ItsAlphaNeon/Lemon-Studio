@@ -401,6 +401,21 @@ impl Field {
             }
             Key::Named(NamedKey::Space) => self.insert(" "),
             Key::Character(c) if ctrl && !alt && c.eq_ignore_ascii_case("a") => self.select_all(),
+            // The system clipboard (`crate::text_clipboard`; issue #493): Ctrl+V pastes its first line in place of the
+            // selection, Ctrl+C copies the selection and Ctrl+X cuts it.
+            Key::Character(c) if ctrl && !alt && c.eq_ignore_ascii_case("v") => {
+                if let Some(t) = crate::text_clipboard::get() {
+                    self.insert(crate::text_clipboard::one_line(&t));
+                }
+            }
+            Key::Character(c) if ctrl && !alt && (c.eq_ignore_ascii_case("c") || c.eq_ignore_ascii_case("x")) => {
+                if self.all {
+                    crate::text_clipboard::set(&self.text);
+                    if c.eq_ignore_ascii_case("x") {
+                        self.take_all();
+                    }
+                }
+            }
             // Ctrl+Alt is AltGr on Windows: it types characters.
             Key::Character(c) if (!ctrl || alt) && !c.chars().any(char::is_control) => self.insert(c),
             _ => return false,
@@ -887,5 +902,46 @@ pub mod fake {
             }
             f.answer.take()
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::filedlg::Mode;
+
+    /// The file dialog's Location box takes a path from the system clipboard (issue #493): Ctrl+V (Cmd+V on macOS)
+    /// pastes its first line in place of the box's selection, and Enter goes there. Ctrl+A then Ctrl+X cuts the box's
+    /// text to the clipboard; Ctrl+C with nothing selected copies nothing.
+    #[test]
+    fn the_location_box_pastes_the_clipboard() {
+        let dir = std::env::temp_dir().join(format!("os-dialog-paste-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("Plugins")).unwrap();
+        fake::live(true);
+        let mut app = App::new(None);
+        app.file_dialog(FileDlg::new(Mode::Folder, "Add a plugin folder", "plugins", Then::PluginFolder).start(Some(&dir)));
+        let ch = |c: &str| Key::Character(c.into());
+        // Tab to the Location box: its text starts selected.
+        app.key(&Key::Named(NamedKey::Tab), false, false);
+        crate::text_clipboard::set(&format!("{}\n", dir.join("Plugins").display()));
+        app.key(&ch("v"), true, false);
+        let f = app.top_file().expect("the file dialog");
+        assert_eq!((f.focus, f.path.text.clone()), (Focus::Path, dir.join("Plugins").display().to_string()), "the paste replaced the selection");
+        app.key(&Key::Named(NamedKey::Enter), false, false);
+        assert_eq!(app.top_file().unwrap().dir, crate::filedlg::clean(&dir.join("Plugins")), "Enter goes there");
+        // Cut and copy, back in the Location box.
+        app.key(&Key::Named(NamedKey::Tab), false, false);
+        app.key(&Key::Named(NamedKey::ArrowLeft), false, false);
+        let shown = app.top_file().unwrap().path.text.clone();
+        crate::text_clipboard::set("before");
+        app.key(&ch("c"), true, false);
+        assert_eq!(crate::text_clipboard::get().as_deref(), Some("before"), "nothing selected: nothing copied");
+        app.key(&ch("a"), true, false);
+        app.key(&ch("x"), true, false);
+        assert_eq!(crate::text_clipboard::get(), Some(shown));
+        assert_eq!(app.top_file().unwrap().path.text, "");
+        fake::live(false);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
