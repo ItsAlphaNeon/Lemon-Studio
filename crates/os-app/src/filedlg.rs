@@ -233,6 +233,12 @@ impl FileDlg {
     }
 
     fn show(&mut self, dir: PathBuf) {
+        // Folder mode: a folder shown (opened, typed, Back) is the answer until one in it is picked; the name of the folder
+        // just opened would otherwise stay in the box and be looked for inside itself (issue #483). The first listing
+        // keeps a name the caller gave.
+        if self.mode == Mode::Folder && !self.dir.as_os_str().is_empty() {
+            self.name.set("");
+        }
         self.dir = dir;
         self.path.set(&self.dir.display().to_string());
         self.status = None;
@@ -785,6 +791,34 @@ mod tests {
         f.name.set("nowhere/x");
         assert_eq!(f.accept(), Outcome::Stay);
         assert!(f.status_text().starts_with("No folder"), "{}", f.status_text());
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// Picking a folder: a click puts the folder's name in the Folder box, a double click opens it and empties the
+    /// box, so Select folder answers the folder shown instead of its name joined to it again ("No folder
+    /// .../Documents/Documents", issue #483). Going to a typed location empties it too.
+    #[test]
+    fn opening_a_folder_empties_the_folder_box() {
+        let d = tmp("pick");
+        std::fs::create_dir_all(d.join("Documents").join("inner")).unwrap();
+        let mut f = FileDlg::new(Mode::Folder, "Folder", "test-pick", Then::Nothing).start(Some(&d)).opened();
+        assert_eq!(f.click_row(0), Outcome::Stay);
+        assert_eq!(f.name.text, "Documents", "a click picks the folder");
+        assert_eq!(f.click_row(0), Outcome::Stay);
+        assert_eq!(f.dir, d.join("Documents"), "a double click opens it");
+        assert_eq!(f.name.text, "");
+        assert_eq!(f.accept(), Outcome::Done(d.join("Documents")));
+        // A folder picked, then a location typed in the path box: that location is the answer.
+        f.click_row(0);
+        assert_eq!(f.name.text, "inner");
+        f.path.set(&d.display().to_string());
+        f.path_enter();
+        assert_eq!((f.dir.clone(), f.name.text.as_str()), (clean(&d), ""));
+        assert_eq!(f.accept(), Outcome::Done(clean(&d)));
+        // Up selects the folder left, so it is the answer.
+        f.go(d.join("Documents"));
+        f.up();
+        assert_eq!(f.accept(), Outcome::Done(clean(&d).join("Documents")));
         let _ = std::fs::remove_dir_all(&d);
     }
 
