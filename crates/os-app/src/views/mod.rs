@@ -432,7 +432,7 @@ pub fn window_frame_ex(ui: &mut Ui, win: Win, r: Rect, title: &str, title_x: f32
         ui.c.fill_rect(Rect::new(r.x, r.y + 22.0, r.w, 1.0), t.splitter_dark);
     }
     // The title stops short of the window buttons (a narrow window cuts it).
-    ui.c.text_clip(os_ui::Font::new(17), r.x + title_x, r.y + 1.0, (title_room(r, buttons) - title_x).max(0.0), t.text, title);
+    ui.c.text_clip(os_ui::Font::new(17), r.x + title_x, r.y + 1.0, (title_room(r, buttons) - title_x).max(0.0), t.text, os_lang::t(title));
     ui.hit(bar, Action::WinDrag(win), "Drag to move");
     // Minimize / maximize / close glyphs at the right (1862, 1881, 1901 at full width).
     if buttons {
@@ -654,7 +654,7 @@ const REMEMBER: &str = "Remember my choice";
 
 /// How wide `remember_check` draws.
 pub fn remember_width(ui: &mut Ui) -> f32 {
-    20.0 + ui.c.text_width(os_ui::Font::new(13), REMEMBER)
+    20.0 + ui.c.text_width(os_ui::Font::new(13), os_lang::t(REMEMBER))
 }
 
 /// A question's "Remember my choice" check at the bottom left of its box, left edge `x`, centred on `cy`: a small box,
@@ -672,7 +672,7 @@ pub fn remember_check(ui: &mut Ui, x: f32, cy: f32, on: bool, action: Action) {
         kit::tick(ui.c, b, t.glyph);
     }
     let lh = ui.c.line_height(f);
-    ui.c.text(f, x + 20.0, (cy - lh / 2.0).round(), if hov { t.glyph } else { t.text }, REMEMBER);
+    ui.c.text(f, x + 20.0, (cy - lh / 2.0).round(), if hov { t.glyph } else { t.text }, os_lang::t(REMEMBER));
 }
 
 /// Channel / clip colors from the model.

@@ -3114,6 +3114,7 @@ dependencies = [
  "os-flp",
  "os-host",
  "os-hostlink",
+ "os-lang",
  "os-model",
  "os-paths",
  "os-session",
@@ -3197,6 +3198,10 @@ version = "0.0.1"
 dependencies = [
  "windows-sys 0.61.2",
 ]
+
+[[package]]
+name = "os-lang"
+version = "0.0.1"
 
 [[package]]
 name = "os-model"
@@ -3342,6 +3347,7 @@ name = "os-ui"
 version = "0.0.1"
 dependencies = [
  "fontdue",
+ "os-lang",
  "os-theme",
  "swash",
  "tiny-skia",

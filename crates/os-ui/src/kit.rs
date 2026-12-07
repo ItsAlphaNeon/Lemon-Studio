@@ -238,6 +238,17 @@ pub fn spin_mark(c: &mut Canvas, x: f32, cy: f32, col: Color) {
     c.polyline(&[(x + 1.0, cy + 2.0), (x - 1.5, cy + 4.0), (x + 1.0, cy + 6.0)], 1.0, col);
 }
 
+/// `font` for `text` in a box `room` wide: as it is in English, which the box was sized for; in another language
+/// (`crate::lang`), whose words are mostly longer, condensed as far as it takes (to 3 px a letter at most) so the word
+/// reads whole before it is cut.
+pub fn fit_translated(c: &mut Canvas, font: Font, text: &str, room: f32) -> Font {
+    if crate::lang::current().is_english() || c.text_width(font, text) <= room {
+        return font;
+    }
+    let f = c.fit_font(font, text, room);
+    Font { width: f.width.max(3), ..f }
+}
+
 /// Dropdown combo: dark box, text, right arrow.
 pub fn combo(c: &mut Canvas, t: &Palette, r: Rect, text: &str, font: Font, st: State) {
     if lemon::on(t) {
@@ -246,6 +257,7 @@ pub fn combo(c: &mut Canvas, t: &Palette, r: Rect, text: &str, font: Font, st: S
     let m = METRICS;
     bordered(c, r, m.radius, t.s(0x161819), face(t.s(0x1e2022), st));
     let lh = c.line_height(font);
+    let font = fit_translated(c, font, text, r.w - 22.0);
     c.text_clip(font, r.x + 5.0, (r.cy() - lh / 2.0).round(), r.w - 22.0, if st.hover { t.tx(0xffffff) } else { t.text }, text);
     triangle(c, r.right() - 10.0, r.cy(), 4.0, Dir::Right, if st.hover { t.glyph } else { t.s(0x686c6e) });
 }
@@ -266,6 +278,7 @@ pub fn pill(c: &mut Canvas, t: &Palette, r: Rect, label: &str, font: Font, st: S
     if lemon::on(t) {
         return lemon::pill(c, t, r, label, font, st);
     }
+    let label = crate::lang::t(label);
     if st.on {
         c.fill_rrect(r, r.h / 2.0, t.pill);
         c.text_center(font, r, t.pill_text, label);
@@ -471,7 +484,7 @@ pub fn title_bar(c: &mut Canvas, t: &Palette, r: Rect, title: &str, title_x: f32
         c.fill_rect_gradient(bar, t.window_title.shade(0.04), t.window_title.shade(-0.03), 0.0);
         c.fill_rect(Rect::new(r.x, r.y + h - 1.0, r.w, 1.0), t.splitter_dark);
     }
-    c.text(Font::new(17), r.x + title_x, r.y + 1.0, t.text, title);
+    c.text(Font::new(17), r.x + title_x, r.y + 1.0, t.text, crate::lang::t(title));
     r.y + h
 }
 

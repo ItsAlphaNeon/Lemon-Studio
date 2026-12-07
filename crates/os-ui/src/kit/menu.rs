@@ -159,9 +159,9 @@ pub fn layout(c: &mut Canvas, items: &[MenuItem], style: MenuStyle) -> MenuLayou
                 MenuItem::Item { label, shortcut, sub, .. } => {
                     let lead = if style == MenuStyle::Context { 20.0 } else { 6.0 };
                     let sc = if shortcut.is_empty() { 0.0 } else { c.text_width(f.italic(), shortcut) + 24.0 };
-                    lead + c.text_width(f, label) + sc + if *sub { 26.0 } else { 14.0 }
+                    lead + c.text_width(f, crate::lang::t(label)) + sc + if *sub { 26.0 } else { 14.0 }
                 }
-                MenuItem::Head(s) => c.text_width(Font::new(12), s) + 16.0,
+                MenuItem::Head(s) => c.text_width(Font::new(12), crate::lang::t(s)) + 16.0,
                 _ => 0.0,
             });
         }
@@ -212,7 +212,7 @@ pub fn paint(c: &mut Canvas, t: &Palette, items: &[MenuItem], l: &MenuLayout, st
             MenuItem::Sep => c.fill_rect(Rect::new(rr.x, rr.y + m.sep_line, rr.w, m.line), head),
             MenuItem::Head(s) => {
                 c.fill_rect(rr, head);
-                c.text(Font::new(12), rr.x + 4.0, rr.y + 1.0 + (rr.h - HEAD) / 2.0, head_text, s);
+                c.text(Font::new(12), rr.x + 4.0, rr.y + 1.0 + (rr.h - HEAD) / 2.0, head_text, crate::lang::t(s));
             }
             MenuItem::Item { label, shortcut, mark, sub, enabled } => {
                 let on = lit == Some(i) && (*enabled || style == MenuStyle::List);
@@ -235,7 +235,8 @@ pub fn paint(c: &mut Canvas, t: &Palette, items: &[MenuItem], l: &MenuLayout, st
                     Mark::None => {}
                 }
                 let lead = if style == MenuStyle::Context { 20.0 } else { 6.0 };
-                c.text_clip(f, rr.x + lead, (rr.cy() - lh / 2.0).round(), rr.w - lead - 6.0, col, label);
+                // In the interface's language: a menu's entries are labels (a name with no translation stays as it is).
+                c.text_clip(f, rr.x + lead, (rr.cy() - lh / 2.0).round(), rr.w - lead - 6.0, col, crate::lang::t(label));
                 let right = rr.right() - if *sub { 16.0 } else { 8.0 };
                 if !shortcut.is_empty() {
                     c.text_right(f.italic(), right, (rr.cy() - lh / 2.0).round() + 1.0, if *enabled { sc } else { dim }, shortcut);

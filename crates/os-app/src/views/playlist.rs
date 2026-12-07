@@ -1744,7 +1744,7 @@ fn popup_list(ui: &mut Ui, items: &[pl::PItem], x: f32, y: f32, screen: (f32, f3
     let mut lw: f32 = 80.0;
     let mut kw: f32 = 0.0;
     for it in items {
-        lw = lw.max(ui.c.text_width(font, &it.label));
+        lw = lw.max(ui.c.text_width(font, it.text()));
         if !it.key.is_empty() {
             kw = kw.max(ui.c.text_width(font.italic(), it.key));
         }
@@ -1818,7 +1818,7 @@ fn popup_list(ui: &mut Ui, items: &[pl::PItem], x: f32, y: f32, screen: (f32, f3
             } else {
                 ui.c.fill_rect(rr, t.menu_pop_head);
             }
-            ui.c.text(Font::new(12), rr.x + 4.0, rr.y + 1.0 + (rr.h - os_ui::kit::menu::HEAD) / 2.0, t.menu_pop_head_text, &it.label);
+            ui.c.text(Font::new(12), rr.x + 4.0, rr.y + 1.0 + (rr.h - os_ui::kit::menu::HEAD) / 2.0, t.menu_pop_head_text, it.text());
             continue;
         }
         // Greyed out: a disabled entry, or a submenu with nothing available in it (it still opens, to show what is
@@ -1858,7 +1858,7 @@ fn popup_list(ui: &mut Ui, items: &[pl::PItem], x: f32, y: f32, screen: (f32, f3
         // At Playful the captions enter one after another; the rest of a row is there at once.
         let (left, shows) = fx.s.motion.borrow().caption(fx.slot, i);
         let color = color.with_alpha((f32::from(color.a) * shows) as u8);
-        ui.c.text_clip(font, rr.x + 20.0 - left, rr.y + 2.0 + dy, lw + 4.0, color, &it.label);
+        ui.c.text_clip(font, rr.x + 20.0 - left, rr.y + 2.0 + dy, lw + 4.0, color, it.text());
         let right = rr.right() - if it.children.is_empty() { 8.0 } else { 16.0 };
         if !it.key.is_empty() {
             let sc = if live { t.menu_pop_shortcut } else { t.menu_pop_dim.mix(t.menu_pop, 0.35) };

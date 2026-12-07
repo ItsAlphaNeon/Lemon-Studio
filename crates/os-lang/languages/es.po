@@ -1,0 +1,4066 @@
+# Spanish translation of Lemon Studio's interface.
+# Copyright (C) 2026 alexisanchez0123456789abcdef-ux
+# SPDX-License-Identifier: GPL-3.0-or-later
+# This file is part of Lemon Studio: https://github.com/ItsAlphaNeon/Lemon-Studio
+#
+# Translated by alexisanchez0123456789abcdef-ux, who offered it in
+# https://github.com/ItsAlphaNeon/Lemon-Studio/issues/420. How to work on it: docs/translations.md.
+msgid ""
+msgstr ""
+"Project-Id-Version: Lemon Studio\n"
+"Language: es\n"
+"X-Language-Name: Español\n"
+"X-English-Name: Spanish\n"
+"X-Translators: alexisanchez0123456789abcdef-ux\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "(Settings > General > Updates); a build from source never goes online."
+msgstr "(Ajustes > General > Actualizaciones); una compilación desde el código fuente nunca se conecta."
+
+msgid "(generic controller)"
+msgstr "(controlador genérico)"
+
+msgid "(none)"
+msgstr "(ninguno)"
+
+msgid "(not found)"
+msgstr "(no encontrado)"
+
+msgid "1 bar"
+msgstr "1 compás"
+
+msgid "1.5GB"
+msgstr "1,5 GB"
+
+msgid "100MB (default)"
+msgstr "100 MB (predeterminado)"
+
+msgid "128-point sinc"
+msgstr "sinc de 128 puntos"
+
+msgid "16-point sinc"
+msgstr "sinc de 16 puntos"
+
+msgid "1GB"
+msgstr "1 GB"
+
+msgid "2 bars"
+msgstr "2 compases"
+
+msgid "2-point linear"
+msgstr "lineal de 2 puntos"
+
+msgid "24-point sinc"
+msgstr "sinc de 24 puntos"
+
+msgid "250MB"
+msgstr "250 MB"
+
+msgid "256-point sinc"
+msgstr "sinc de 256 puntos"
+
+msgid "32-point sinc"
+msgstr "sinc de 32 puntos"
+
+msgid "500MB"
+msgstr "500 MB"
+
+msgid "50MB"
+msgstr "50 MB"
+
+msgid "512-point sinc"
+msgstr "sinc de 512 puntos"
+
+msgid "6-point Hermite"
+msgstr "Hermite de 6 puntos"
+
+msgid "64-point sinc"
+msgstr "sinc de 64 puntos"
+
+msgid "A digital audio workstation written in Rust."
+msgstr "Una estación de audio digital escrita en Rust."
+
+msgid "ASIO® output: the ASIO SDK by Steinberg Media Technologies GmbH (GPL version 3)."
+msgstr "Salida ASIO®: el SDK de ASIO de Steinberg Media Technologies GmbH (GPL versión 3)."
+
+msgid "Add folder..."
+msgstr "Añadir carpeta..."
+
+msgid "Adjustments"
+msgstr "Ajustes"
+
+msgid "Advanced"
+msgstr "Avanzado"
+
+msgid "Align tick lengths"
+msgstr "Alinear la duración de los ticks"
+
+msgid "Alternate meter scale"
+msgstr "Escala alternativa del medidor"
+
+msgid "Alternate undo mode"
+msgstr "Modo de deshacer alternativo"
+
+msgid "Always save to the global folder"
+msgstr "Guardar siempre en la carpeta global"
+
+msgid "Animation refresh rate"
+msgstr "Frecuencia de actualización de las animaciones"
+
+msgid "Animations"
+msgstr "Animaciones"
+
+msgid "Arranger"
+msgstr "Organizador"
+
+msgid "Ask"
+msgstr "Preguntar"
+
+msgid "Ask for data folder"
+msgstr "Preguntar por la carpeta de datos"
+
+msgid "Ask what to record"
+msgstr "Preguntar qué grabar"
+
+msgid "Associate project files with application"
+msgstr "Asociar los archivos de proyecto con la aplicación"
+
+msgid "Attention"
+msgstr "Atención"
+
+msgid "Audio (armed mixer tracks)"
+msgstr "Audio (pistas de mezcla activadas)"
+
+msgid "Audio and automation clips use note colors"
+msgstr "Los clips de audio y automatización usan los colores de las notas"
+
+msgid "Audio recording"
+msgstr "Grabación de audio"
+
+msgid "Author"
+msgstr "Autor"
+
+msgid "Auto accept detected controller"
+msgstr "Aceptar automáticamente el controlador detectado"
+
+msgid "Auto close"
+msgstr "Cierre automático"
+
+msgid "Auto keep long audio on disk"
+msgstr "Mantener el audio largo en el disco"
+
+msgid "Auto zoom in piano roll"
+msgstr "Zoom automático en el piano roll"
+
+msgid "Auto-bypass when silent"
+msgstr "Bypass automático al silencio"
+
+msgid "Auto-collapse empty channels"
+msgstr "Contraer automáticamente los canales vacíos"
+
+msgid "Auto-create audio clips"
+msgstr "Crear clips de audio automáticamente"
+
+msgid "Automatic crossfades"
+msgstr "Fundidos cruzados automáticos"
+
+msgid "Automatically check for updates"
+msgstr "Buscar actualizaciones automáticamente"
+
+msgid "Automatically download program updates"
+msgstr "Descargar automáticamente las actualizaciones del programa"
+
+msgid "Automation"
+msgstr "Automatización"
+
+msgid "Autosave"
+msgstr "Guardado automático"
+
+msgid "Avoid dropouts under load"
+msgstr "Evitar cortes con carga"
+
+msgid "Backup"
+msgstr "Copia de seguridad"
+
+msgid "Beats per bar"
+msgstr "Pulsos por compás"
+
+msgid "Black notes"
+msgstr "Notas negras"
+
+msgid "Blend recorded notes"
+msgstr "Mezclar las notas grabadas"
+
+msgid "Browser extra search folders"
+msgstr "Carpetas de búsqueda adicionales del navegador"
+
+msgid "Browser preview track"
+msgstr "Pista de preescucha del navegador"
+
+msgid "Buffer length"
+msgstr "Longitud del búfer"
+
+msgid "Check for updates"
+msgstr "Buscar actualizaciones"
+
+msgid "Choose where to store project data"
+msgstr "Elige dónde guardar los datos del proyecto"
+
+msgid "Click-and-hold gestures"
+msgstr "Gestos de pulsar y mantener"
+
+msgid "Color map"
+msgstr "Mapa de color"
+
+msgid "Colorful waveforms"
+msgstr "Formas de onda en color"
+
+msgid "Combine formats of the same plugin"
+msgstr "Combinar los formatos de un mismo plugin"
+
+msgid "Comments"
+msgstr "Comentarios"
+
+msgid "Controller type"
+msgstr "Tipo de controlador"
+
+msgid "Copy used samples into the project folder"
+msgstr "Copiar las muestras usadas a la carpeta del proyecto"
+
+msgid "Copy used samples to the project folder"
+msgstr "Copiar las muestras usadas a la carpeta del proyecto"
+
+msgid "Copyright (C) 2026 ItsAlphaNeon and the Lemon Studio contributors."
+msgstr "Copyright (C) 2026 ItsAlphaNeon y los colaboradores de Lemon Studio."
+
+msgid "Count-in"
+msgstr "Cuenta previa"
+
+msgid "Count-in length"
+msgstr "Duración de la cuenta previa"
+
+msgid "Create automation clips at the playback position"
+msgstr "Crear clips de automatización en la posición de reproducción"
+
+msgid "Cursors scaling"
+msgstr "Escala de los cursores"
+
+msgid "Data folder"
+msgstr "Carpeta de datos"
+
+msgid "Default template"
+msgstr "Plantilla predeterminada"
+
+msgid "Denominator"
+msgstr "Denominador"
+
+msgid "Disable computer keyboard priority by default"
+msgstr "Desactivar por defecto la prioridad del teclado del ordenador"
+
+msgid "Disarm on stop"
+msgstr "Desarmar al detener"
+
+msgid "Display"
+msgstr "Pantalla"
+
+msgid "Don't ask"
+msgstr "No preguntar"
+
+msgid "Don't limit windows to screen"
+msgstr "No limitar las ventanas a la pantalla"
+
+msgid "Don't warn me"
+msgstr "No avisarme"
+
+msgid "Empty"
+msgstr "Vacío"
+
+msgid "Empty project"
+msgstr "Proyecto vacío"
+
+msgid "Enable automatic crossfades in new projects"
+msgstr "Activar los fundidos cruzados automáticos en proyectos nuevos"
+
+msgid "Exclusive"
+msgstr "Exclusivo"
+
+msgid "Exclusive (ALSA directly, past the sound server)"
+msgstr "Exclusivo (ALSA directamente, sin el servidor de sonido)"
+
+msgid "Exclusive (Lemon Studio alone, smaller buffers)"
+msgstr "Exclusivo (solo Lemon Studio, búferes más pequeños)"
+
+msgid "Experimental: host installed native plugins"
+msgstr "Experimental: alojar los plugins nativos instalados"
+
+msgid "Experimental: real native plugins instead of Lemon recreations"
+msgstr "Experimental: plugins nativos reales en lugar de las recreaciones de Lemon"
+
+msgid "External input question"
+msgstr "Pregunta de entrada externa"
+
+msgid "External sync"
+msgstr "Sincronización externa"
+
+msgid "External tools"
+msgstr "Herramientas externas"
+
+msgid "Extra cores only when needed"
+msgstr "Núcleos extra solo cuando hagan falta"
+
+msgid "FL Studio factory content folder"
+msgstr "Carpeta de contenido de fábrica de FL Studio"
+
+msgid "Fast fade for choke groups"
+msgstr "Fundido rápido para los grupos de corte"
+
+msgid "Fast sample preview"
+msgstr "Preescucha rápida de muestras"
+
+msgid "File"
+msgstr "Archivo"
+
+msgid "Fix text"
+msgstr "Corregir el texto"
+
+msgid "Fonts: Cuprum (SIL Open Font License). Icons: Tabler Icons (MIT)."
+msgstr "Tipografías: Cuprum (SIL Open Font License). Iconos: Tabler Icons (MIT)."
+
+msgid "Force refreshes"
+msgstr "Forzar actualizaciones"
+
+msgid "Frequently (every 5 minutes & before risky operations)"
+msgstr "Con frecuencia (cada 5 minutos y antes de operaciones arriesgadas)"
+
+msgid "Genre"
+msgstr "Género"
+
+msgid "Germanic"
+msgstr "Germánico"
+
+msgid "Hide plugin window strip by default"
+msgstr "Ocultar por defecto la tira de ventanas de plugins"
+
+msgid "High visibility"
+msgstr "Alta visibilidad"
+
+msgid "Highest"
+msgstr "La más alta"
+
+msgid "Hints and warnings"
+msgstr "Sugerencias y avisos"
+
+msgid "Horizontal scrolling speed"
+msgstr "Velocidad de desplazamiento horizontal"
+
+msgid "Info"
+msgstr "Información"
+
+msgid "Input"
+msgstr "Entrada"
+
+msgid "Input device"
+msgstr "Dispositivo de entrada"
+
+msgid "Instrument muting MIDI channel"
+msgstr "Canal MIDI de silenciado de instrumentos"
+
+msgid "JACK (the JACK server's rate and buffer length)"
+msgstr "JACK (la frecuencia y la longitud de búfer del servidor JACK)"
+
+msgid "Keep the record source"
+msgstr "Mantener la fuente de grabación"
+
+msgid "Language"
+msgstr "Idioma"
+
+msgid "Last used project"
+msgstr "Último proyecto usado"
+
+msgid "Legacy scaling"
+msgstr "Escala heredada"
+
+msgid "Lemon Studio has no MIDI scripts"
+msgstr "Lemon Studio no tiene scripts MIDI"
+
+msgid "Lemon Studio needs no account."
+msgstr "Lemon Studio no necesita ninguna cuenta."
+
+msgid "Lemon Studio plays as a JACK client at the server's rate and buffer length (set them in the server, e.g. qjackctl); its ports connect to the system playback and capture ports. With no JACK server running it plays as in shared mode."
+msgstr "Lemon Studio reproduce como cliente JACK con la frecuencia y la longitud de búfer del servidor (configúralas en el servidor, por ejemplo en qjackctl); sus puertos se conectan a los puertos de reproducción y captura del sistema. Sin un servidor JACK en ejecución reproduce como en modo compartido."
+
+msgid "Less smooth"
+msgstr "Menos suave"
+
+msgid "Licence"
+msgstr "Licencia"
+
+msgid "Licence: GNU General Public License, version 3 (the ASIO SDK it includes is version 3 only)."
+msgstr "Licencia: GNU General Public License, versión 3 (el SDK de ASIO que incluye es solo la versión 3)."
+
+msgid "Licence: GNU General Public License, version 3 or later."
+msgstr "Licencia: GNU General Public License, versión 3 o posterior."
+
+msgid "Limit the number of open plugin editors"
+msgstr "Limitar el número de editores de plugins abiertos"
+
+msgid "Link note on velocity to"
+msgstr "Vincular la nota al pulsar la velocidad a"
+
+msgid "Link release velocity to"
+msgstr "Vincular la velocidad de liberación a"
+
+msgid "Load theme..."
+msgstr "Cargar tema..."
+
+msgid "Location"
+msgstr "Ubicación"
+
+msgid "Loop record"
+msgstr "Grabación en bucle"
+
+msgid "MIDI clock"
+msgstr "Reloj MIDI"
+
+msgid "MTC 24 fps"
+msgstr "MTC 24 fps"
+
+msgid "MTC 25 fps"
+msgstr "MTC 25 fps"
+
+msgid "MTC 29.97 fps (drop)"
+msgstr "MTC 29,97 fps (con descarte)"
+
+msgid "MTC 29.97 fps (non-drop)"
+msgstr "MTC 29,97 fps (sin descarte)"
+
+msgid "MTC 30 fps (drop)"
+msgstr "MTC 30 fps (con descarte)"
+
+msgid "MTC 30 fps (non-drop)"
+msgstr "MTC 30 fps (sin descarte)"
+
+msgid "Main"
+msgstr "Principal"
+
+msgid "Main GUI scaling"
+msgstr "Escala de la interfaz principal"
+
+msgid "Manage messages"
+msgstr "Gestionar los mensajes"
+
+msgid "Manage plugins"
+msgstr "Gestionar los plugins"
+
+msgid "Manage shortcuts"
+msgstr "Gestionar los atajos"
+
+msgid "Maximum"
+msgstr "Máximo"
+
+msgid "Maximum undo levels"
+msgstr "Niveles máximos de deshacer"
+
+msgid "Metronome track"
+msgstr "Pista del metrónomo"
+
+msgid "Miscellaneous"
+msgstr "Varios"
+
+msgid "Mix at buffer boundaries"
+msgstr "Mezclar en los límites del búfer"
+
+msgid "Mixer"
+msgstr "Mezclador"
+
+msgid "Mode"
+msgstr "Modo"
+
+msgid "Mode: for Windows devices (an ASIO driver plays on its own terms)"
+msgstr "Modo: para dispositivos de Windows (un controlador ASIO reproduce según sus propias reglas)"
+
+msgid "Monophonic painting in piano roll"
+msgstr "Dibujo monofónico en el piano roll"
+
+msgid "Move undone recordings to the trash"
+msgstr "Mover a la papelera las grabaciones deshechas"
+
+msgid "Multi-button mouse"
+msgstr "Ratón de varios botones"
+
+msgid "Multi-touch monitor"
+msgstr "Monitor multitáctil"
+
+msgid "Multiband"
+msgstr "Multibanda"
+
+msgid "Multithreaded instrument processing"
+msgstr "Procesamiento de instrumentos multihilo"
+
+msgid "Multithreaded mixer processing"
+msgstr "Procesamiento del mezclador multihilo"
+
+msgid "Name"
+msgstr "Nombre"
+
+msgid "Name channels after their sample or plugin"
+msgstr "Nombrar los canales según su muestra o plugin"
+
+msgid "Name effect slots after their plugin"
+msgstr "Nombrar las ranuras de efectos según su plugin"
+
+msgid "Never (just remind every 10 minutes)"
+msgstr "Nunca (solo recordar cada 10 minutos)"
+
+msgid "No ASIO driver is installed. For lower latency, install one (ASIO4ALL is free), then reopen Settings."
+msgstr "No hay ningún controlador ASIO instalado. Para tener menos latencia, instala uno (ASIO4ALL es gratuito) y vuelve a abrir Ajustes."
+
+msgid "No registration and no usage data. Release builds ask GitHub for updates"
+msgstr "Sin registro y sin datos de uso. Las compilaciones de versión preguntan a GitHub por actualizaciones"
+
+msgid "Note end time"
+msgstr "Hora de fin de la nota"
+
+msgid "Note names"
+msgstr "Nombres de las notas"
+
+msgid "Note start time"
+msgstr "Hora de inicio de la nota"
+
+msgid "Notes"
+msgstr "Notas"
+
+msgid "Numerator"
+msgstr "Numerador"
+
+msgid "Occasionally (every 10 minutes)"
+msgstr "De vez en cuando (cada 10 minutos)"
+
+msgid "Off"
+msgstr "Desactivado"
+
+msgid "Omni preview MIDI channel"
+msgstr "Canal MIDI de preescucha omni"
+
+msgid "On"
+msgstr "Activado"
+
+msgid "On startup, when starting a new project and when saving unsaved projects"
+msgstr "Al iniciar, al empezar un proyecto nuevo y al guardar proyectos sin guardar"
+
+msgid "Only when recording"
+msgstr "Solo al grabar"
+
+msgid "Open detached plugins with the main window"
+msgstr "Abrir los plugins flotantes con la ventana principal"
+
+msgid "Open new plugin windows floating"
+msgstr "Abrir las ventanas nuevas de plugins flotando"
+
+msgid "Optimize for"
+msgstr "Optimizar para"
+
+msgid "Options"
+msgstr "Opciones"
+
+msgid "Output"
+msgstr "Salida"
+
+msgid "Output device"
+msgstr "Dispositivo de salida"
+
+msgid "Output devices"
+msgstr "Dispositivos de salida"
+
+msgid "Panning law"
+msgstr "Ley de paneo"
+
+msgid "Pencil"
+msgstr "Lápiz"
+
+msgid "Performance mode MIDI channel"
+msgstr "Canal MIDI del modo interpretación"
+
+msgid "Play truncated notes in clips"
+msgstr "Reproducir las notas cortadas en los clips"
+
+msgid "Play truncated notes on transport"
+msgstr "Reproducir las notas cortadas al usar el transporte"
+
+msgid "Playback tracking"
+msgstr "Seguimiento de la reproducción"
+
+msgid "Plugins"
+msgstr "Plugins"
+
+msgid "Pop-ups scaling"
+msgstr "Escala de las ventanas emergentes"
+
+msgid "Priority"
+msgstr "Prioridad"
+
+msgid "Project"
+msgstr "Proyecto"
+
+msgid "Project credits"
+msgstr "Créditos del proyecto"
+
+msgid "Project data size warning"
+msgstr "Aviso de tamaño de los datos del proyecto"
+
+msgid "Quantize"
+msgstr "Cuantizar"
+
+msgid "Rarely (every 15 minutes)"
+msgstr "Rara vez (cada 15 minutos)"
+
+msgid "Read sample root note"
+msgstr "Leer la nota raíz de la muestra"
+
+msgid "Read sample tempo information"
+msgstr "Leer la información de tempo de la muestra"
+
+msgid "Recording filter"
+msgstr "Filtro de grabación"
+
+msgid "Recording starts playback"
+msgstr "La grabación inicia la reproducción"
+
+msgid "Recordings go to the project's data folder's Recorded folder, else the user folder's:"
+msgstr "Las grabaciones van a la carpeta Recorded de la carpeta de datos del proyecto o, si no hay, a la de la carpeta del usuario:"
+
+msgid "Redo"
+msgstr "Rehacer"
+
+msgid "Refresh device list"
+msgstr "Actualizar la lista de dispositivos"
+
+msgid "Regularly (every 5 minutes)"
+msgstr "Con regularidad (cada 5 minutos)"
+
+msgid "Release"
+msgstr "Liberación"
+
+msgid "Rename"
+msgstr "Renombrar"
+
+msgid "Rename the current project"
+msgstr "Renombrar el proyecto actual"
+
+msgid "Repair optional features"
+msgstr "Reparar las funciones opcionales"
+
+msgid "Resampling quality"
+msgstr "Calidad de remuestreo"
+
+msgid "Rescan all"
+msgstr "Volver a escanear todo"
+
+msgid "Rescan plugins with errors"
+msgstr "Volver a escanear los plugins con errores"
+
+msgid "Reset"
+msgstr "Restablecer"
+
+msgid "Reset browser cache"
+msgstr "Restablecer la caché del navegador"
+
+msgid "Reset factory content folder"
+msgstr "Restablecer la carpeta de contenido de fábrica"
+
+msgid "Reset plugins on transport"
+msgstr "Reiniciar los plugins al usar el transporte"
+
+msgid "Reset time spent on project"
+msgstr "Restablecer el tiempo dedicado al proyecto"
+
+msgid "Respect recording filter"
+msgstr "Respetar el filtro de grabación"
+
+msgid "Restore previous state after solo"
+msgstr "Restaurar el estado anterior tras el solo"
+
+msgid "Right button clears steps"
+msgstr "El botón derecho borra los pasos"
+
+msgid "Sample rate (Hz)"
+msgstr "Frecuencia de muestreo (Hz)"
+
+msgid "Samples"
+msgstr "Muestras"
+
+msgid "Save preset..."
+msgstr "Guardar preajuste..."
+
+msgid "Save to the project data folder if there is one"
+msgstr "Guardar en la carpeta de datos del proyecto si existe"
+
+msgid "Scan for new plugins"
+msgstr "Buscar plugins nuevos"
+
+msgid "Scan for new plugins at startup"
+msgstr "Buscar plugins nuevos al iniciar"
+
+msgid "Scanning"
+msgstr "Escaneando"
+
+msgid "Search folders"
+msgstr "Carpetas de búsqueda"
+
+msgid "Select a directory"
+msgstr "Seleccionar un directorio"
+
+msgid "Select first channel with notes when the pattern changes"
+msgstr "Seleccionar el primer canal con notas al cambiar de patrón"
+
+msgid "Select linked controls automatically"
+msgstr "Seleccionar automáticamente los controles vinculados"
+
+msgid "Set FL Studio factory content folder..."
+msgstr "Establecer la carpeta de contenido de fábrica de FL Studio..."
+
+msgid "Set as"
+msgstr "Establecer como"
+
+msgid "Set as time division"
+msgstr "Establecer como división temporal"
+
+msgid "Set as time signature"
+msgstr "Establecer como compás"
+
+msgid "Set data folder..."
+msgstr "Establecer la carpeta de datos..."
+
+msgid "Set start values automatically"
+msgstr "Establecer los valores iniciales automáticamente"
+
+msgid "Shared"
+msgstr "Compartido"
+
+msgid "Shared (other programs play too)"
+msgstr "Compartido (otros programas también reproducen)"
+
+msgid "Sharps - #"
+msgstr "Sostenidos - #"
+
+msgid "Show ASIO panel"
+msgstr "Mostrar el panel de ASIO"
+
+msgid "Show ASIO panel: the ASIO driver's own settings, while one is open"
+msgstr "Mostrar el panel de ASIO: los ajustes propios del controlador ASIO, mientras haya uno abierto"
+
+msgid "Show help in a web browser"
+msgstr "Mostrar la ayuda en un navegador web"
+
+msgid "Show info on opening"
+msgstr "Mostrar la información al abrir"
+
+msgid "Show recent changes at the top"
+msgstr "Mostrar los cambios recientes arriba"
+
+msgid "Show startup splash screen"
+msgstr "Mostrar la pantalla de inicio"
+
+msgid "Show undo history in the browser when undoing changes"
+msgstr "Mostrar el historial de deshacer en el navegador al deshacer cambios"
+
+msgid "Silent startup"
+msgstr "Inicio silencioso"
+
+msgid "Skins"
+msgstr "Aspectos"
+
+msgid "Small scrollbars in editors"
+msgstr "Barras de desplazamiento pequeñas en los editores"
+
+msgid "Smooth"
+msgstr "Suave"
+
+msgid "Smoothing"
+msgstr "Suavizado"
+
+msgid "Soft takeover"
+msgstr "Toma suave del control"
+
+msgid "Solfege (do, re, mi, ...)"
+msgstr "Solfeo (do, re, mi, ...)"
+
+msgid "Song marker jump MIDI channel"
+msgstr "Canal MIDI de salto al marcador de la canción"
+
+msgid "Source code"
+msgstr "Código fuente"
+
+msgid "Start on input"
+msgstr "Empezar con la entrada"
+
+msgid "Startup project"
+msgstr "Proyecto de inicio"
+
+msgid "Steps per beat"
+msgstr "Pasos por pulso"
+
+msgid "Sustain pedal releases notes"
+msgstr "El pedal de sostenido suelta las notas"
+
+msgid "Swap mouse buttons for drawing"
+msgstr "Intercambiar los botones del ratón al dibujar"
+
+msgid "Switch to External input only"
+msgstr "Cambiar a entrada externa solamente"
+
+msgid "Synchronization type"
+msgstr "Tipo de sincronización"
+
+msgid "System"
+msgstr "Sistema"
+
+msgid "The FL Studio installation folder that projects' factory samples are read from"
+msgstr "La carpeta de instalación de FL Studio de la que se leen las muestras de fábrica de los proyectos"
+
+msgid "The app bundle declares .flp files; the system's Open with settings decide"
+msgstr "El paquete de la aplicación declara los archivos .flp; los ajustes «Abrir con» del sistema deciden"
+
+msgid "The input device is chosen on the Audio page."
+msgstr "El dispositivo de entrada se elige en la página Audio."
+
+msgid "The project data folder has been changed. What do you want to do with the current project?"
+msgstr "La carpeta de datos del proyecto ha cambiado. ¿Qué quieres hacer con el proyecto actual?"
+
+msgid "The system's Open with settings decide which program opens .flp files"
+msgstr "Los ajustes «Abrir con» del sistema deciden qué programa abre los archivos .flp"
+
+msgid "Themes"
+msgstr "Temas"
+
+msgid "Thick lines"
+msgstr "Líneas gruesas"
+
+msgid "Threaded project sample loading"
+msgstr "Carga de muestras del proyecto en hilos"
+
+msgid "Time settings"
+msgstr "Ajustes de tiempo"
+
+msgid "Timebase (PPQ)"
+msgstr "Base de tiempo (PPQ)"
+
+msgid "Title"
+msgstr "Título"
+
+msgid "Toggle on release"
+msgstr "Conmutar al soltar"
+
+msgid "Toolbars scaling"
+msgstr "Escala de las barras de herramientas"
+
+msgid "Transparent menus"
+msgstr "Menús transparentes"
+
+msgid "Transparent windows"
+msgstr "Ventanas transparentes"
+
+msgid "Triple buffer"
+msgstr "Triple búfer"
+
+msgid "Troubleshooting"
+msgstr "Solución de problemas"
+
+msgid "Ultrasmooth"
+msgstr "Ultrasuave"
+
+msgid "Undo"
+msgstr "Deshacer"
+
+msgid "Undo history"
+msgstr "Historial de deshacer"
+
+msgid "Undo knob tweaks"
+msgstr "Deshacer los ajustes de los mandos"
+
+msgid "Update MIDI scripts"
+msgstr "Actualizar los scripts MIDI"
+
+msgid "Update languages"
+msgstr "Actualizar los idiomas"
+
+msgid "Updates"
+msgstr "Actualizaciones"
+
+msgid "Use the FL Studio installation found on this computer"
+msgstr "Usar la instalación de FL Studio encontrada en este ordenador"
+
+msgid "Use the high-performance power plan"
+msgstr "Usar el plan de energía de alto rendimiento"
+
+msgid "User data folder"
+msgstr "Carpeta de datos del usuario"
+
+msgid "Velocity"
+msgstr "Velocidad"
+
+msgid "Vertical scrolling speed"
+msgstr "Velocidad de desplazamiento vertical"
+
+msgid "Very frequently (every minute & before risky operations)"
+msgstr "Muy a menudo (cada minuto y antes de operaciones arriesgadas)"
+
+msgid "Web link"
+msgstr "Enlace web"
+
+msgid "Website"
+msgstr "Sitio web"
+
+msgid "What should be done with the samples used in this project?"
+msgstr "¿Qué se debe hacer con las muestras usadas en este proyecto?"
+
+msgid "When saving unsaved projects only"
+msgstr "Solo al guardar proyectos sin guardar"
+
+msgid "When should the program ask you to select a data folder for a project"
+msgstr "Cuándo debe preguntarte el programa por la carpeta de datos de un proyecto"
+
+msgid "When starting a new project and when saving unsaved projects"
+msgstr "Al empezar un proyecto nuevo y al guardar proyectos sin guardar"
+
+msgid "When starting a new project only"
+msgstr "Solo al empezar un proyecto nuevo"
+
+msgid "Wiki"
+msgstr "Wiki"
+
+msgid "of the GNU General Public License, version 3 or (at your option) any later version."
+msgstr "de la GNU General Public License, versión 3 o (a tu elección) cualquier versión posterior."
+
+msgid "the default device"
+msgstr "el dispositivo predeterminado"
+
+msgid "Settings"
+msgstr "Ajustes"
+
+msgid "General"
+msgstr "General"
+
+msgid "Audio"
+msgstr "Audio"
+
+msgid "Recording"
+msgstr "Grabación"
+
+msgid "Theme"
+msgstr "Tema"
+
+msgid "Debug"
+msgstr "Depuración"
+
+msgid "About"
+msgstr "Acerca de"
+
+msgid "MIDI input / output devices"
+msgstr "Dispositivos de entrada y salida MIDI"
+
+msgid "Audio devices / mixer"
+msgstr "Dispositivos de audio y mezclador"
+
+msgid "Recording options"
+msgstr "Opciones de grabación"
+
+msgid "System / miscellaneous"
+msgstr "Sistema y varios"
+
+msgid "Files & folders"
+msgstr "Archivos y carpetas"
+
+msgid "Plugin manager"
+msgstr "Gestor de plugins"
+
+msgid "Look and feel"
+msgstr "Aspecto"
+
+msgid "Current project"
+msgstr "Proyecto actual"
+
+msgid "Debugging log"
+msgstr "Registro de depuración"
+
+msgid "Input / output"
+msgstr "Entrada y salida"
+
+msgid "Status"
+msgstr "Estado"
+
+msgid "Close"
+msgstr "Cerrar"
+
+msgid "Fold"
+msgstr "Contraer"
+
+msgid "Unfold"
+msgstr "Desplegar"
+
+msgid "This option"
+msgstr "Esta opción"
+
+msgid "Status bar"
+msgstr "Barra de estado"
+
+msgid "Pattern: play the current pattern"
+msgstr "Patrón: reproducir el patrón actual"
+
+msgid "Song: play the arrangement"
+msgstr "Canción: reproducir el arreglo"
+
+msgid "About Lemon Studio"
+msgstr "Acerca de Lemon Studio"
+
+msgid "Accept"
+msgstr "Aceptar"
+
+msgid "Add a channel"
+msgstr "Añadir un canal"
+
+msgid "Add a new track after the selected track"
+msgstr "Añadir una pista nueva después de la pista seleccionada"
+
+msgid "Add more tracks"
+msgstr "Añadir más pistas"
+
+msgid "Apply tempo: tapped tempos set the project tempo"
+msgstr "Aplicar tempo: los tempos marcados fijan el tempo del proyecto"
+
+msgid "Arrangements (switch, add, clone, rename, delete)"
+msgstr "Arreglos (cambiar, añadir, clonar, renombrar, eliminar)"
+
+msgid "Arranger options"
+msgstr "Opciones del organizador"
+
+msgid "Audio input source"
+msgstr "Fuente de entrada de audio"
+
+msgid "Audio output target"
+msgstr "Destino de salida de audio"
+
+msgid "Back to the colours from before the picker opened"
+msgstr "Volver a los colores de antes de abrir el selector"
+
+msgid "Browser options"
+msgstr "Opciones del navegador"
+
+msgid "Browser: drag to resize, double-click for the default width"
+msgstr "Navegador: arrastra para cambiar el ancho, doble clic para el ancho predeterminado"
+
+msgid "Cable physics debug panel: drag a slider, right-click resets it"
+msgstr "Panel de depuración de la física de cables: arrastra un control, clic derecho lo restablece"
+
+msgid "Cancel"
+msgstr "Cancelar"
+
+msgid "Change the text colour so it reads on every surface"
+msgstr "Cambiar el color del texto para que se lea en todas las superficies"
+
+msgid "Channel display filter (PgUp/PgDn)"
+msgstr "Filtro de visualización de canales (PgUp/PgDn)"
+
+msgid "Channel options"
+msgstr "Opciones del canal"
+
+msgid "Clear the search"
+msgstr "Borrar la búsqueda"
+
+msgid "Click to change"
+msgstr "Clic para cambiar"
+
+msgid "Click to close"
+msgstr "Clic para cerrar"
+
+msgid "Click: plugin window, Shift+click: rename, right-click: channel menu"
+msgstr "Clic: ventana del plugin, Shift+clic: renombrar, clic derecho: menú del canal"
+
+msgid "Close (Esc)"
+msgstr "Cerrar (Esc)"
+
+msgid "Close (puts the notes back)"
+msgstr "Cerrar (devuelve las notas)"
+
+msgid "Close (the measurements are reset)"
+msgstr "Cerrar (se restablecen las medidas)"
+
+msgid "Close without renaming (Esc)"
+msgstr "Cerrar sin renombrar (Esc)"
+
+msgid "Collapse / expand the group"
+msgstr "Contraer o desplegar el grupo"
+
+msgid "Collapsed channel - Alt+U expands all"
+msgstr "Canal contraído; Alt+U los despliega todos"
+
+msgid "Device whose MIDI clock drives playback"
+msgstr "Dispositivo cuyo reloj MIDI controla la reproducción"
+
+msgid "Display PPI: drag, or turn the mouse wheel"
+msgstr "PPI de la pantalla: arrastra o gira la rueda del ratón"
+
+msgid "Done: the toolbar keeps this layout"
+msgstr "Listo: la barra de herramientas conserva esta disposición"
+
+msgid "Double-click: open the plugin's window"
+msgstr "Doble clic: abrir la ventana del plugin"
+
+msgid "Drag to move"
+msgstr "Arrastra para mover"
+
+msgid "Drag to resize"
+msgstr "Arrastra para cambiar el tamaño"
+
+msgid "Drag to resize channel buttons"
+msgstr "Arrastra para cambiar el tamaño de los botones del canal"
+
+msgid "Drag: move the play start - right-drag: select a time range"
+msgstr "Arrastra: mueve el inicio de reproducción; arrastra con el botón derecho: selecciona un intervalo de tiempo"
+
+msgid "Edit mapping curve"
+msgstr "Editar la curva de correspondencia"
+
+msgid "Event editor: click to bring it in front"
+msgstr "Editor de eventos: clic para traerlo al frente"
+
+msgid "Event editor: drag to select a stretch of time"
+msgstr "Editor de eventos: arrastra para seleccionar un tramo de tiempo"
+
+msgid "Event editor: left drag draws, right drag draws a line"
+msgstr "Editor de eventos: arrastrar con el botón izquierdo dibuja; con el derecho, una línea"
+
+msgid "Event panel: choose which note property to edit"
+msgstr "Panel de eventos: elige qué propiedad de las notas editar"
+
+msgid "Event panel: drag to resize, double-click to hide or show"
+msgstr "Panel de eventos: arrastra para cambiar el tamaño, doble clic para ocultarlo o mostrarlo"
+
+msgid "Event panel: drag to set this property of notes"
+msgstr "Panel de eventos: arrastra para fijar esta propiedad de las notas"
+
+msgid "Find: show only the plugins whose name, patch or place has this text (Esc clears)"
+msgstr "Buscar: muestra solo los plugins cuyo nombre, patch o ubicación contenga este texto (Esc borra)"
+
+msgid "Find: type to keep the plugins whose name, vendor or file contain the text (Esc clears)"
+msgstr "Buscar: escribe para quedarte con los plugins cuyo nombre, fabricante o archivo contengan el texto (Esc borra)"
+
+msgid "Group arpeggiated notes"
+msgstr "Agrupar las notas arpegiadas"
+
+msgid "Hue"
+msgstr "Matiz"
+
+msgid "Import the file with these settings (Enter)"
+msgstr "Importar el archivo con estos ajustes (Enter)"
+
+msgid "Instrument rack"
+msgstr "Rack de instrumentos"
+
+msgid "Instrument rack - drag to move"
+msgstr "Rack de instrumentos: arrastra para mover"
+
+msgid "Interactive step sequencer / piano roll overview"
+msgstr "Secuenciador de pasos interactivo / vista general del piano roll"
+
+msgid "Keep the spacing of the note starts"
+msgstr "Mantener el espaciado de los inicios de las notas"
+
+msgid "Keyboard"
+msgstr "Teclado"
+
+msgid "Listed when a plugin is found in several formats"
+msgstr "Se lista cuando un plugin aparece en varios formatos"
+
+msgid "Locked to its clips: Draw and Paint place this source (TOOLS: Unlock all tracks)"
+msgstr "Bloqueado a sus clips: Dibujar y Pintar colocan esta fuente (TOOLS: desbloquear todas las pistas)"
+
+msgid "Logo - drag onto the palette to take it off"
+msgstr "Logotipo: arrástralo fuera de la paleta para quitarlo"
+
+msgid "Loop mode"
+msgstr "Modo de bucle"
+
+msgid "Loop starter"
+msgstr "Inicio del bucle"
+
+msgid "MP3 music genres"
+msgstr "Géneros musicales MP3"
+
+msgid "Menu: open, levels, move, remove"
+msgstr "Menú: abrir, niveles, mover, quitar"
+
+msgid "Midi external clock sync offset (milliseconds; wheel or drag, right-click: reset)"
+msgstr "Desfase de sincronización del reloj MIDI externo (milisegundos; rueda o arrastre, clic derecho: restablecer)"
+
+msgid "Midi master clock sync offset (milliseconds; wheel or drag, right-click: reset)"
+msgstr "Desfase de sincronización del reloj MIDI maestro (milisegundos; rueda o arrastre, clic derecho: restablecer)"
+
+msgid "Mixer layout"
+msgstr "Disposición del mezclador"
+
+msgid "Mixer options"
+msgstr "Opciones del mezclador"
+
+msgid "Monitor debug panel: drag a slider, right-click resets it"
+msgstr "Panel de depuración del monitor: arrastra un control, clic derecho lo restablece"
+
+msgid "Multi-touch control"
+msgstr "Control multitáctil"
+
+msgid "Mute / solo"
+msgstr "Silenciar / solo"
+
+msgid "Mute / solo  (ctrl)0..9"
+msgstr "Silenciar / solo  (ctrl)0..9"
+
+msgid "Mute / solo  (shift/ctrl+)0..9"
+msgstr "Silenciar / solo  (shift/ctrl+)0..9"
+
+msgid "Mute all audio during first taps (during playback)"
+msgstr "Silenciar todo el audio durante los primeros toques (durante la reproducción)"
+
+msgid "Mute now, for a few bars (during playback)"
+msgstr "Silenciar ahora, durante unos compases (durante la reproducción)"
+
+msgid "Mute track (right-click / Ctrl+click: solo)"
+msgstr "Silenciar la pista (clic derecho / Ctrl+clic: solo)"
+
+msgid "Name suggestions"
+msgstr "Sugerencias de nombre"
+
+msgid "New pattern (find first / next empty)"
+msgstr "Patrón nuevo (buscar el primero / el siguiente vacío)"
+
+msgid "New pattern (find first empty)"
+msgstr "Patrón nuevo (buscar el primero vacío)"
+
+msgid "No device selected"
+msgstr "Ningún dispositivo seleccionado"
+
+msgid "Note color"
+msgstr "Color de la nota"
+
+msgid "Nudge tempo to align time (Left / pitch bend)"
+msgstr "Ajustar el tempo para alinear el tiempo (izquierda / pitch bend)"
+
+msgid "Nudge tempo to align time (Right / pitch bend)"
+msgstr "Ajustar el tempo para alinear el tiempo (derecha / pitch bend)"
+
+msgid "Ok with this ticked turns this message off (Manage messages)"
+msgstr "Con esto marcado, este mensaje deja de aparecer (Gestionar mensajes)"
+
+msgid "Oscilloscope / spectrum analyzer (click to switch)"
+msgstr "Osciloscopio / analizador de espectro (clic para cambiar)"
+
+msgid "Output level (peak L / R)"
+msgstr "Nivel de salida (pico L / R)"
+
+msgid "Pattern length"
+msgstr "Duración del patrón"
+
+msgid "Pattern options"
+msgstr "Opciones del patrón"
+
+msgid "Piano roll preview - click to open the Piano roll"
+msgstr "Vista previa del piano roll: haz clic para abrirlo"
+
+msgid "Piano roll view options"
+msgstr "Opciones de vista del piano roll"
+
+msgid "Piano roll: click to add a note, drag a note to move it or its end to resize, right-click to delete"
+msgstr "Piano roll: clic para añadir una nota, arrastra una nota para moverla o su extremo para cambiar su duración, clic derecho para borrar"
+
+msgid "Pick this colour"
+msgstr "Elegir este color"
+
+msgid "Play / pause pattern"
+msgstr "Reproducir o pausar el patrón"
+
+msgid "Plugin library (Shift+F8)"
+msgstr "Biblioteca de plugins (Shift+F8)"
+
+msgid "Presets"
+msgstr "Preajustes"
+
+msgid "Range: click or drag, the nearer end follows"
+msgstr "Intervalo: haz clic o arrastra; el extremo más cercano te sigue"
+
+msgid "Remove this folder"
+msgstr "Quitar esta carpeta"
+
+msgid "Resynchronize to taps"
+msgstr "Resincronizar con los toques"
+
+msgid "Reverse polarity"
+msgstr "Invertir la polaridad"
+
+msgid "Row - drag onto the other row to swap them"
+msgstr "Fila: arrástrala sobre la otra fila para intercambiarlas"
+
+msgid "Saturation (left to right) and brightness (bottom to top)"
+msgstr "Saturación (de izquierda a derecha) y brillo (de abajo arriba)"
+
+msgid "Scroll"
+msgstr "Desplazar"
+
+msgid "Scroll the keyboard"
+msgstr "Desplazar el teclado"
+
+msgid "Search by name, vendor, category or format (Esc clears)"
+msgstr "Buscar por nombre, fabricante, categoría o formato (Esc borra)"
+
+msgid "Search the browser (Enter = find next, Esc = clear)"
+msgstr "Buscar en el navegador (Enter = buscar el siguiente, Esc = borrar)"
+
+msgid "Select (Up/Down)"
+msgstr "Seleccionar (arriba/abajo)"
+
+msgid "Select clip source (right-click for its menu)"
+msgstr "Seleccionar la fuente del clip (clic derecho para su menú)"
+
+msgid "Select pattern"
+msgstr "Seleccionar patrón"
+
+msgid "Select what is included when recording audio"
+msgstr "Elegir qué se incluye al grabar audio"
+
+msgid "Set loop point"
+msgstr "Fijar el punto de bucle"
+
+msgid "Set the colour"
+msgstr "Fijar el color"
+
+msgid "Shape"
+msgstr "Forma"
+
+msgid "Song position (right-drag: time selection)"
+msgstr "Posición de la canción (arrastrar con el botón derecho: selección de tiempo)"
+
+msgid "Song position: the arranger is empty"
+msgstr "Posición de la canción: el organizador está vacío"
+
+msgid "Sort by this column"
+msgstr "Ordenar por esta columna"
+
+msgid "Step - click or drag to paint (left / right)"
+msgstr "Paso: haz clic o arrastra para pintar (izquierdo / derecho)"
+
+msgid "Step parameters (Ctrl+K)"
+msgstr "Parámetros del paso (Ctrl+K)"
+
+msgid "Swap left & right channels"
+msgstr "Intercambiar los canales izquierdo y derecho"
+
+msgid "Tags"
+msgstr "Etiquetas"
+
+msgid "Tap me, or press any key on your MIDI keyboard"
+msgstr "Tócame, o pulsa cualquier tecla de tu teclado MIDI"
+
+msgid "Tempo (drag up/down: the whole number, or the decimal place the drag starts on)"
+msgstr "Tempo (arrastra arriba/abajo: el número entero o el decimal donde empieza el arrastre)"
+
+msgid "The colour before: click to go back to it"
+msgstr "El color anterior: haz clic para volver a él"
+
+msgid "The toolbar presets, Save preset as... and Delete preset"
+msgstr "Los preajustes de la barra, Guardar preajuste como... y Eliminar preajuste"
+
+msgid "Time marker (click: song position, drag moves, right-click: menu)"
+msgstr "Marcador de tiempo (clic: posición de la canción; arrastrar: mueve; clic derecho: menú)"
+
+msgid "Track (double-click: rename, right-click: menu, Shift+wheel: move)"
+msgstr "Pista (doble clic: renombrar; clic derecho: menú; Shift+rueda: mover)"
+
+msgid "Track audio input"
+msgstr "Entrada de audio de la pista"
+
+msgid "Track inspector"
+msgstr "Inspector de pistas"
+
+msgid "Transpose: click or drag, the key becomes C5"
+msgstr "Transportar: haz clic o arrastra; la tonalidad pasa a C5"
+
+msgid "Type, Enter accepts, Esc cancels"
+msgstr "Escribe; Enter acepta, Esc cancela"
+
+msgid "Use this name"
+msgstr "Usar este nombre"
+
+msgid "View extra volume / stereo properties"
+msgstr "Ver propiedades adicionales de volumen y estéreo"
+
+msgid "View waveforms (Alt+W)"
+msgstr "Ver las formas de onda (Alt+W)"
+
+msgid "What happens to the note lengths"
+msgstr "Qué ocurre con la duración de las notas"
+
+msgid "Write the sequence to the channel's steps (Enter)"
+msgstr "Escribir la secuencia en los pasos del canal (Enter)"
+
+msgid "log: End's speed reached along an exponential curve"
+msgstr "log: la velocidad final se alcanza siguiendo una curva exponencial"
+
+msgid "EDIT"
+msgstr "EDITAR"
+
+msgid "ADD"
+msgstr "AÑADIR"
+
+msgid "PATTERNS"
+msgstr "PATRONES"
+
+msgid "VIEW"
+msgstr "VER"
+
+msgid "TOOLS"
+msgstr "HERRAMIENTAS"
+
+msgid "HELP"
+msgstr "AYUDA"
+
+msgid "About..."
+msgstr "Acerca de..."
+
+msgid "Arrange windows"
+msgstr "Organizar las ventanas"
+
+msgid "Audio clip"
+msgstr "Clip de audio"
+
+msgid "Audio settings"
+msgstr "Ajustes de audio"
+
+msgid "Automation clip"
+msgstr "Clip de automatización"
+
+msgid "Automation for the most recent parameter"
+msgstr "Automatización del parámetro más reciente"
+
+msgid "Background"
+msgstr "Fondo"
+
+msgid "Beat"
+msgstr "Pulso"
+
+msgid "Browse all installed plugins"
+msgstr "Explorar todos los plugins instalados"
+
+msgid "Browse plugin library"
+msgstr "Explorar la biblioteca de plugins"
+
+msgid "Browse presets"
+msgstr "Explorar los preajustes"
+
+msgid "Browser"
+msgstr "Navegador"
+
+msgid "Browser find..."
+msgstr "Buscar en el navegador..."
+
+msgid "By vendor"
+msgstr "Por fabricante"
+
+msgid "Cancel recording"
+msgstr "Cancelar la grabación"
+
+msgid "Categories"
+msgstr "Categorías"
+
+msgid "Change color..."
+msgstr "Cambiar el color..."
+
+msgid "Chord progression tool..."
+msgstr "Herramienta de progresiones de acordes..."
+
+msgid "Clip palette"
+msgstr "Paleta de clips"
+
+msgid "Clone"
+msgstr "Clonar"
+
+msgid "Close all plugin windows"
+msgstr "Cerrar todas las ventanas de plugins"
+
+msgid "Close all unfocused windows"
+msgstr "Cerrar todas las ventanas sin foco"
+
+msgid "Close all windows"
+msgstr "Cerrar todas las ventanas"
+
+msgid "Computer MIDI keyboard"
+msgstr "Teclado MIDI del ordenador"
+
+msgid "Control builder"
+msgstr "Constructor de controles"
+
+msgid "Delete"
+msgstr "Eliminar"
+
+msgid "Delete preset"
+msgstr "Eliminar preajuste"
+
+msgid "Diagnostics"
+msgstr "Diagnóstico"
+
+msgid "Effect"
+msgstr "Efecto"
+
+msgid "Effects in use"
+msgstr "Efectos en uso"
+
+msgid "Enable MIDI master sync"
+msgstr "Activar la sincronización MIDI maestra"
+
+msgid "Enable MIDI output"
+msgstr "Activar la salida MIDI"
+
+msgid "Enable MIDI remote control"
+msgstr "Activar el control remoto MIDI"
+
+msgid "Exit"
+msgstr "Salir"
+
+msgid "Export MIDI..."
+msgstr "Exportar MIDI..."
+
+msgid "Export MP3..."
+msgstr "Exportar MP3..."
+
+msgid "Export audio..."
+msgstr "Exportar audio..."
+
+msgid "File settings"
+msgstr "Ajustes de archivos"
+
+msgid "General settings"
+msgstr "Ajustes generales"
+
+msgid "Help index"
+msgstr "Índice de la ayuda"
+
+msgid "Import"
+msgstr "Importar"
+
+msgid "Insert one"
+msgstr "Insertar uno"
+
+msgid "Instruments in use"
+msgstr "Instrumentos en uso"
+
+msgid "Keyboard shortcuts"
+msgstr "Atajos de teclado"
+
+msgid "Layer"
+msgstr "Capa"
+
+msgid "Lemon Studio website"
+msgstr "Sitio web de Lemon Studio"
+
+msgid "Lock all tracks to their clips"
+msgstr "Bloquear todas las pistas a sus clips"
+
+msgid "MIDI file..."
+msgstr "Archivo MIDI..."
+
+msgid "MIDI settings"
+msgstr "Ajustes MIDI"
+
+msgid "Middle unit"
+msgstr "Unidad central"
+
+msgid "More plugins..."
+msgstr "Más plugins..."
+
+msgid "Most recent"
+msgstr "Más reciente"
+
+msgid "Move down"
+msgstr "Bajar"
+
+msgid "Move up"
+msgstr "Subir"
+
+msgid "New"
+msgstr "Nuevo"
+
+msgid "New empty pattern..."
+msgstr "Patrón vacío nuevo..."
+
+msgid "New from template"
+msgstr "Nuevo desde plantilla"
+
+msgid "Next empty pattern (unnamed)"
+msgstr "Siguiente patrón vacío (sin nombre)"
+
+msgid "Next empty pattern..."
+msgstr "Siguiente patrón vacío..."
+
+msgid "Open in project browser"
+msgstr "Abrir en el explorador del proyecto"
+
+msgid "Open..."
+msgstr "Abrir..."
+
+msgid "Pattern"
+msgstr "Patrón"
+
+msgid "Patterns"
+msgstr "Patrones"
+
+msgid "Piano roll"
+msgstr "Piano roll"
+
+msgid "Plugin library"
+msgstr "Biblioteca de plugins"
+
+msgid "Plugin palette"
+msgstr "Paleta de plugins"
+
+msgid "Plugin performance monitor"
+msgstr "Monitor de rendimiento de plugins"
+
+msgid "Project general settings"
+msgstr "Ajustes generales del proyecto"
+
+msgid "Project info"
+msgstr "Información del proyecto"
+
+msgid "Random color"
+msgstr "Color aleatorio"
+
+msgid "Remote control"
+msgstr "Control remoto"
+
+msgid "Remove unused audio clips"
+msgstr "Quitar los clips de audio sin usar"
+
+msgid "Rename and colour..."
+msgstr "Renombrar y colorear..."
+
+msgid "Render and replace..."
+msgstr "Renderizar y reemplazar..."
+
+msgid "Render as audio clip..."
+msgstr "Renderizar como clip de audio..."
+
+msgid "Render to audio clip"
+msgstr "Renderizar a clip de audio"
+
+msgid "Report a bug"
+msgstr "Informar de un error"
+
+msgid "Rescan plugins (fast)"
+msgstr "Volver a escanear plugins (rápido)"
+
+msgid "Reset empty tracks"
+msgstr "Restablecer las pistas vacías"
+
+msgid "Restore backup..."
+msgstr "Restaurar copia de seguridad..."
+
+msgid "Sampler"
+msgstr "Sampler"
+
+msgid "Save"
+msgstr "Guardar"
+
+msgid "Save as template..."
+msgstr "Guardar como plantilla..."
+
+msgid "Save as..."
+msgstr "Guardar como..."
+
+msgid "Save new version"
+msgstr "Guardar una versión nueva"
+
+msgid "Save preset as..."
+msgstr "Guardar preajuste como..."
+
+msgid "Save to new project folder..."
+msgstr "Guardar en una carpeta de proyecto nueva..."
+
+msgid "Script output"
+msgstr "Salida del script"
+
+msgid "Second most recent"
+msgstr "El segundo más reciente"
+
+msgid "Select in arranger"
+msgstr "Seleccionar en el organizador"
+
+msgid "Select unused instruments"
+msgstr "Seleccionar los instrumentos sin usar"
+
+msgid "Set time signature..."
+msgstr "Establecer el compás..."
+
+msgid "Set up for live performance"
+msgstr "Preparar para interpretación en directo"
+
+msgid "Simple"
+msgstr "Simple"
+
+msgid "Split by instrument"
+msgstr "Dividir por instrumento"
+
+msgid "Step"
+msgstr "Paso"
+
+msgid "Stop sound"
+msgstr "Detener el sonido"
+
+msgid "Tap tempo"
+msgstr "Marcar el tempo"
+
+msgid "Theme settings"
+msgstr "Ajustes del tema"
+
+msgid "Toolbars"
+msgstr "Barras de herramientas"
+
+msgid "Touch controller"
+msgstr "Controlador táctil"
+
+msgid "Transpose..."
+msgstr "Transportar..."
+
+msgid "Tutorials"
+msgstr "Tutoriales"
+
+msgid "Unlock all tracks from their clips"
+msgstr "Desbloquear todas las pistas de sus clips"
+
+msgid "User presets"
+msgstr "Preajustes del usuario"
+
+msgid "What's new"
+msgstr "Novedades"
+
+msgid "Don't show"
+msgstr "No mostrar"
+
+msgid "Folder"
+msgstr "Carpeta"
+
+msgid "Import every track, or only this one"
+msgstr "Importar todas las pistas, o solo esta"
+
+msgid "Show channel settings"
+msgstr "Mostrar los ajustes del canal"
+
+msgid "Show clip properties"
+msgstr "Mostrar las propiedades del clip"
+
+msgid "Show every time"
+msgstr "Mostrar siempre"
+
+msgid "Show plugin library"
+msgstr "Mostrar la biblioteca de plugins"
+
+msgid "Show when necessary"
+msgstr "Mostrar cuando sea necesario"
+
+msgid "The data folder's new name"
+msgstr "El nombre nuevo de la carpeta de datos"
+
+msgid "The files' name (each format adds its extension)"
+msgstr "El nombre de los archivos (cada formato añade su extensión)"
+
+msgid "The folder shown: type a path and press Enter to go there"
+msgstr "La carpeta mostrada: escribe una ruta y pulsa Enter para ir"
+
+msgid "The instrument the new channels play"
+msgstr "El instrumento que tocan los canales nuevos"
+
+msgid "The project's new name"
+msgstr "El nombre nuevo del proyecto"
+
+msgid "Toggle browser"
+msgstr "Mostrar u ocultar el navegador"
+
+msgid "Toggle plugin picker"
+msgstr "Mostrar u ocultar el selector de plugins"
+
+msgid "Toggle project picker"
+msgstr "Mostrar u ocultar el selector de proyectos"
+
+msgid "Yes"
+msgstr "Sí"
+
+msgid "Ok"
+msgstr "Aceptar"
+
+msgid "Open"
+msgstr "Abrir"
+
+msgid "File name"
+msgstr "Nombre del archivo"
+
+msgid "New folder"
+msgstr "Carpeta nueva"
+
+msgid "Overwrite"
+msgstr "Sobrescribir"
+
+msgid "Retry"
+msgstr "Reintentar"
+
+msgid "Discard"
+msgstr "Descartar"
+
+msgid "Don't save"
+msgstr "No guardar"
+
+msgid "Denominator: click to choose"
+msgstr "Denominador: haz clic para elegir"
+
+msgid "Numerator: click to choose"
+msgstr "Numerador: haz clic para elegir"
+
+msgid "Spacing in bars: click to choose"
+msgstr "Espaciado en compases: haz clic para elegir"
+
+msgid "Marker count: click to choose"
+msgstr "Número de marcadores: haz clic para elegir"
+
+msgid "Channel rack"
+msgstr "Rack de canales"
+
+msgid "PAT"
+msgstr "PAT"
+
+msgid "SONG"
+msgstr "CANCIÓN"
+
+msgid "NOTE"
+msgstr "NOTA"
+
+msgid "CHAN"
+msgstr "CAN"
+
+msgid "Arranger - "
+msgstr "Organizador -"
+
+msgid "Advanced fill"
+msgstr "Relleno avanzado"
+
+msgid "All"
+msgstr "Todo"
+
+msgid "Arm disk recording"
+msgstr "Armar la grabación en disco"
+
+msgid "Built-in"
+msgstr "Integrado"
+
+msgid "Bus"
+msgstr "Bus"
+
+msgid "Channel controls"
+msgstr "Controles del canal"
+
+msgid "Channel presets"
+msgstr "Preajustes de canales"
+
+msgid "Collapse structure (Ctrl+Up)"
+msgstr "Contraer la estructura (Ctrl+Arriba)"
+
+msgid "Controls with a start value"
+msgstr "Controles con valor inicial"
+
+msgid "Date"
+msgstr "Fecha"
+
+msgid "Delete (D): click or swipe to delete notes"
+msgstr "Borrar (D): haz clic o desliza para borrar notas"
+
+msgid "Drag and drop"
+msgstr "Arrastrar y soltar"
+
+msgid "Draw (P)"
+msgstr "Dibujar (P)"
+
+msgid "Effects"
+msgstr "Efectos"
+
+msgid "Equalizer"
+msgstr "Ecualizador"
+
+msgid "Expand folders"
+msgstr "Expandir las carpetas"
+
+msgid "Factory"
+msgstr "De fábrica"
+
+msgid "Favorites"
+msgstr "Favoritos"
+
+msgid "Fill type"
+msgstr "Tipo de relleno"
+
+msgid "Generators"
+msgstr "Generadores"
+
+msgid "History"
+msgstr "Historial"
+
+msgid "Installed"
+msgstr "Instalados"
+
+msgid "Instruments"
+msgstr "Instrumentos"
+
+msgid "Interval"
+msgstr "Intervalo"
+
+msgid "Last reset"
+msgstr "Último restablecimiento"
+
+msgid "Less"
+msgstr "Menos"
+
+msgid "Level scale"
+msgstr "Escala de nivel"
+
+msgid "More"
+msgstr "Más"
+
+msgid "My projects"
+msgstr "Mis proyectos"
+
+msgid "Native"
+msgstr "Nativo"
+
+msgid "No favorites yet: right-click a"
+msgstr "Aún no hay favoritos: haz clic derecho en un"
+
+msgid "No matches"
+msgstr "Sin coincidencias"
+
+msgid "No matches yet (indexing folders)"
+msgstr "Aún no hay coincidencias (indexando carpetas)"
+
+msgid "Note flags"
+msgstr "Marcas de las notas"
+
+msgid "Note properties"
+msgstr "Propiedades de las notas"
+
+msgid "Paint (B): drag to paint notes along the row"
+msgstr "Pintar (B): arrastra para pintar notas a lo largo de la fila"
+
+msgid "Paint and add"
+msgstr "Pintar y añadir"
+
+msgid "Path"
+msgstr "Ruta"
+
+msgid "Piano roll options"
+msgstr "Opciones del piano roll"
+
+msgid "Playback (Y): drag to hear the notes under the line"
+msgstr "Reproducción (Y): arrastra para oír las notas bajo la línea"
+
+msgid "Plugin presets"
+msgstr "Preajustes de plugins"
+
+msgid "Preview"
+msgstr "Vista previa"
+
+msgid "Project data"
+msgstr "Datos del proyecto"
+
+msgid "Random"
+msgstr "Aleatorio"
+
+msgid "Red from"
+msgstr "Rojo desde"
+
+msgid "Reread structure (Ctrl+R)"
+msgstr "Volver a leer la estructura (Ctrl+R)"
+
+msgid "Rotate left"
+msgstr "Girar a la izquierda"
+
+msgid "Rotate right"
+msgstr "Girar a la derecha"
+
+msgid "Scale and chord helpers"
+msgstr "Ayudas de escalas y acordes"
+
+msgid "Scroll the lane down"
+msgstr "Desplazar el carril hacia abajo"
+
+msgid "Scroll the lane up"
+msgstr "Desplazar el carril hacia arriba"
+
+msgid "Search box on top"
+msgstr "Cuadro de búsqueda arriba"
+
+msgid "Select (E): drag a box to select notes, Ctrl adds"
+msgstr "Seleccionar (E): arrastra un recuadro para seleccionar notas; Ctrl añade"
+
+msgid "Sequence"
+msgstr "Secuencia"
+
+msgid "Sequence length"
+msgstr "Longitud de la secuencia"
+
+msgid "Shift+drop"
+msgstr "Shift+soltar"
+
+msgid "Shown while held"
+msgstr "Se muestra mientras se mantiene"
+
+msgid "Size"
+msgstr "Tamaño"
+
+msgid "Slice (C): drag a line to cut notes"
+msgstr "Cortar (C): arrastra una línea para cortar notas"
+
+msgid "Step count"
+msgstr "Número de pasos"
+
+msgid "Step parameters"
+msgstr "Parámetros del paso"
+
+msgid "TAGS"
+msgstr "ETIQUETAS"
+
+msgid "Target channel (wheel: channels with notes; right-click: settings)"
+msgstr "Canal destino (rueda: canales con notas; clic derecho: ajustes)"
+
+msgid "Title-bar icons"
+msgstr "Iconos de la barra de título"
+
+msgid "Undo (Ctrl+Z)"
+msgstr "Deshacer (Ctrl+Z)"
+
+msgid "Unsorted"
+msgstr "Sin clasificar"
+
+msgid "Volume"
+msgstr "Volumen"
+
+msgid "Wide"
+msgstr "Ancho"
+
+msgid "Yellow from"
+msgstr "Amarillo desde"
+
+msgid "route to this track"
+msgstr "enrutar a esta pista"
+
+msgid "file or a plugin, tick Favorite"
+msgstr "archivo o un plugin y marca Favorito"
+
+msgid "Master"
+msgstr "Master"
+
+msgid "Generator"
+msgstr "Generador"
+
+msgid "Sample"
+msgstr "Muestra"
+
+msgid "Mixer track"
+msgstr "Pista de mezcla"
+
+msgid "Panning"
+msgstr "Paneo"
+
+msgid "Pitch"
+msgstr "Tono"
+
+msgid "Absolute"
+msgstr "Absoluto"
+
+msgid "Absolute pattern"
+msgstr "Patrón absoluto"
+
+msgid "Accept the arpeggio"
+msgstr "Aceptar el arpegio"
+
+msgid "Accept the change"
+msgstr "Aceptar el cambio"
+
+msgid "Accept the strum"
+msgstr "Aceptar el rasgueo"
+
+msgid "Alternate direction"
+msgstr "Dirección alterna"
+
+msgid "Alternate direction: every second chord strums the other way"
+msgstr "Dirección alterna: cada segundo acorde se rasguea al revés"
+
+msgid "Apply tempo"
+msgstr "Aplicar tempo"
+
+msgid "Before"
+msgstr "Antes"
+
+msgid "Bipolar"
+msgstr "Bipolar"
+
+msgid "Bipolar: move the levels both ways (off: one way, the knob's)"
+msgstr "Bipolar: mueve los niveles en ambos sentidos (desactivado: en uno, el del mando)"
+
+msgid "Center"
+msgstr "Centro"
+
+msgid "Chop chords"
+msgstr "Cortar acordes"
+
+msgid "Chop chords: notes still held where others start are cut there"
+msgstr "Cortar acordes: las notas aún mantenidas donde empiezan otras se cortan ahí"
+
+msgid "Chords"
+msgstr "Acordes"
+
+msgid "Draw"
+msgstr "Dibujar"
+
+msgid "Draw (left: freehand, right: line)"
+msgstr "Dibujar (izquierdo: a mano alzada, derecho: línea)"
+
+msgid "Duration"
+msgstr "Duración"
+
+msgid "End"
+msgstr "Fin"
+
+msgid "End: strum the note ends"
+msgstr "Fin: rasguear el final de las notas"
+
+msgid "End: the values reached at the end of the pattern"
+msgstr "Fin: los valores alcanzados al final del patrón"
+
+msgid "Erase"
+msgstr "Borrar"
+
+msgid "Erase events"
+msgstr "Borrar eventos"
+
+msgid "Event editor"
+msgstr "Editor de eventos"
+
+msgid "Event editor menu"
+msgstr "Menú del editor de eventos"
+
+msgid "Events"
+msgstr "Eventos"
+
+msgid "Events - LFO"
+msgstr "Eventos - LFO"
+
+msgid "Events - level scaling"
+msgstr "Eventos - escala de niveles"
+
+msgid "Flip horizontally"
+msgstr "Voltear horizontalmente"
+
+msgid "Flip vertically"
+msgstr "Voltear verticalmente"
+
+msgid "Gate"
+msgstr "Puerta"
+
+msgid "Glue same notes"
+msgstr "Pegar notas iguales"
+
+msgid "Glue same notes: touching notes of one key become one"
+msgstr "Pegar notas iguales: las notas contiguas de una tecla se vuelven una"
+
+msgid "Group notes"
+msgstr "Agrupar notas"
+
+msgid "Group the pieces of each note"
+msgstr "Agrupar las piezas de cada nota"
+
+msgid "Hide this section (it still applies)"
+msgstr "Ocultar esta sección (sigue aplicándose)"
+
+msgid "Insert flam before original drum"
+msgstr "Insertar el flam antes del golpe original"
+
+msgid "Interpolate (left: straight, right: smooth)"
+msgstr "Interpolar (izquierdo: recto, derecho: suave)"
+
+msgid "Key: the lowest key's name"
+msgstr "Tono: el nombre de la tecla más grave"
+
+msgid "Key: the scale's first note"
+msgstr "Tono: la primera nota de la escala"
+
+msgid "Keys"
+msgstr "Teclas"
+
+msgid "LFO applied"
+msgstr "LFO aplicado"
+
+msgid "Length"
+msgstr "Longitud"
+
+msgid "Levels"
+msgstr "Niveles"
+
+msgid "Levels: randomize the notes' levels"
+msgstr "Niveles: aleatoriza los niveles de las notas"
+
+msgid "Load a chopping pattern"
+msgstr "Cargar un patrón de corte"
+
+msgid "Load a pattern file"
+msgstr "Cargar un archivo de patrón"
+
+msgid "Load a quantize template"
+msgstr "Cargar una plantilla de cuantización"
+
+msgid "Mirror the notes in pitch"
+msgstr "Reflejar las notas en altura"
+
+msgid "Mirror the notes in time"
+msgstr "Reflejar las notas en el tiempo"
+
+msgid "Mouse on the keyboard"
+msgstr "Ratón en el teclado"
+
+msgid "Multiply"
+msgstr "Multiplicar"
+
+msgid "Mute"
+msgstr "Silenciar"
+
+msgid "Name the data folder as the project"
+msgstr "Nombrar la carpeta de datos como el proyecto"
+
+msgid "Next"
+msgstr "Siguiente"
+
+msgid "No events for this control in this pattern: draw some"
+msgstr "No hay eventos de este control en este patrón: dibuja algunos"
+
+msgid "Octave"
+msgstr "Octava"
+
+msgid "Octave down"
+msgstr "Bajar una octava"
+
+msgid "Octave up"
+msgstr "Subir una octava"
+
+msgid "Offset"
+msgstr "Desfase"
+
+msgid "Paint"
+msgstr "Pintar"
+
+msgid "Paint (draw ignoring the snap)"
+msgstr "Pintar (dibuja sin ajuste)"
+
+msgid "Pattern direction: Normal, Flip or Alternate"
+msgstr "Dirección del patrón: normal, volteado o alterno"
+
+msgid "Pattern: write new notes over the pattern"
+msgstr "Patrón: escribe notas nuevas sobre el patrón"
+
+msgid "Period"
+msgstr "Periodo"
+
+msgid "Period: the stretch of time each cut repeats over"
+msgstr "Periodo: el tramo de tiempo en que se repite cada corte"
+
+msgid "Phase"
+msgstr "Fase"
+
+msgid "Piano roll - LFO"
+msgstr "Piano roll - LFO"
+
+msgid "Piano roll - arpeggiator"
+msgstr "Piano roll - arpegiador"
+
+msgid "Piano roll - chopper"
+msgstr "Piano roll - cortador"
+
+msgid "Piano roll - claw machine"
+msgstr "Piano roll - máquina de garra"
+
+msgid "Piano roll - flamer"
+msgstr "Piano roll - flamer"
+
+msgid "Piano roll - level scaling"
+msgstr "Piano roll - escala de niveles"
+
+msgid "Piano roll - quantizer"
+msgstr "Piano roll - cuantizador"
+
+msgid "Piano roll - randomizer"
+msgstr "Piano roll - aleatorizador"
+
+msgid "Piano roll - score flipper"
+msgstr "Piano roll - volteador de partitura"
+
+msgid "Piano roll - strumizer"
+msgstr "Piano roll - strumizer"
+
+msgid "Piano roll LFO"
+msgstr "LFO del piano roll"
+
+msgid "Piano roll chop"
+msgstr "Corte del piano roll"
+
+msgid "Piano roll claw machine"
+msgstr "Máquina de garra del piano roll"
+
+msgid "Piano roll flam"
+msgstr "Flam del piano roll"
+
+msgid "Piano roll flip"
+msgstr "Volteo del piano roll"
+
+msgid "Piano roll level scaling"
+msgstr "Escala de niveles del piano roll"
+
+msgid "Piano roll limit"
+msgstr "Límite del piano roll"
+
+msgid "Piano roll quantize"
+msgstr "Cuantizar del piano roll"
+
+msgid "Piano roll randomize"
+msgstr "Aleatorizar del piano roll"
+
+msgid "Pick a pattern"
+msgstr "Elegir un patrón"
+
+msgid "Pick a template"
+msgstr "Elegir una plantilla"
+
+msgid "Population"
+msgstr "Población"
+
+msgid "Preserve end"
+msgstr "Conservar el fin"
+
+msgid "Preserve end: keep the note ends where they are"
+msgstr "Conservar el fin: mantiene los finales de las notas donde están"
+
+msgid "Preserve start times"
+msgstr "Conservar los inicios"
+
+msgid "Previous"
+msgstr "Anterior"
+
+msgid "Random portamento"
+msgstr "Portamento aleatorio"
+
+msgid "Random portamento: some new notes get their portamento switch"
+msgstr "Portamento aleatorio: algunas notas nuevas reciben su interruptor de portamento"
+
+msgid "Range"
+msgstr "Rango"
+
+msgid "Range direction: Normal, Flip or Alternate"
+msgstr "Dirección del rango: normal, volteado o alterno"
+
+msgid "Remove notes left shorter than a 24th of a beat"
+msgstr "Quitar las notas que quedan más cortas que un 24avo de pulso"
+
+msgid "Remove short notes"
+msgstr "Quitar las notas cortas"
+
+msgid "Rename the data folder too"
+msgstr "Renombrar también la carpeta de datos"
+
+msgid "Rename the project (Enter)"
+msgstr "Renombrar el proyecto (Enter)"
+
+msgid "Repeat the pattern from the song's start (off: from each note's start)"
+msgstr "Repetir el patrón desde el inicio de la canción (desactivado: desde el inicio de cada nota)"
+
+msgid "Reset before processing"
+msgstr "Restablecer antes de procesar"
+
+msgid "Reset before processing: start from a new note's levels"
+msgstr "Restablecer antes de procesar: parte de los niveles de una nota nueva"
+
+msgid "Reset every control"
+msgstr "Restablecer todos los controles"
+
+msgid "STRENGTH"
+msgstr "INTENSIDAD"
+
+msgid "Scale: the keys the new notes take"
+msgstr "Escala: las teclas que toman las notas nuevas"
+
+msgid "Scale: the notes move to its keys"
+msgstr "Escala: las notas se mueven a sus teclas"
+
+msgid "Scales"
+msgstr "Escalas"
+
+msgid "Seed"
+msgstr "Semilla"
+
+msgid "Select"
+msgstr "Seleccionar"
+
+msgid "Select a stretch of time"
+msgstr "Seleccionar un tramo de tiempo"
+
+msgid "Sensitivity"
+msgstr "Sensibilidad"
+
+msgid "Show this section"
+msgstr "Mostrar esta sección"
+
+msgid "Snap"
+msgstr "Ajuste"
+
+msgid "Snap: where a note halfway between two keys goes"
+msgstr "Ajuste: adónde va una nota a mitad entre dos teclas"
+
+msgid "Speed"
+msgstr "Velocidad"
+
+msgid "Stack"
+msgstr "Apilar"
+
+msgid "Start"
+msgstr "Inicio"
+
+msgid "Start time"
+msgstr "Inicio"
+
+msgid "Start: strum the note starts and velocities"
+msgstr "Inicio: rasguea los inicios y las velocidades de las notas"
+
+msgid "Strength"
+msgstr "Intensidad"
+
+msgid "Stretch the rest of each period over the cut"
+msgstr "Estirar el resto de cada periodo sobre el corte"
+
+msgid "Stretch to compensate"
+msgstr "Estirar para compensar"
+
+msgid "Sync"
+msgstr "Sincronizar"
+
+msgid "TAP"
+msgstr "TAP"
+
+msgid "TENSION"
+msgstr "TENSIÓN"
+
+msgid "Template"
+msgstr "Plantilla"
+
+msgid "Tension"
+msgstr "Tensión"
+
+msgid "Time"
+msgstr "Tiempo"
+
+msgid "Time dist"
+msgstr "Dist. temporal"
+
+msgid "Time mul"
+msgstr "Mult. temporal"
+
+msgid "Trash every"
+msgstr "Descartar cada"
+
+msgid "Trash every: the part of each period cut out"
+msgstr "Descartar cada: la parte de cada periodo que se recorta"
+
+msgid "Trigger ahead"
+msgstr "Disparar antes"
+
+msgid "Trigger ahead: the strum ends on the chord's start"
+msgstr "Disparar antes: el rasgueo termina al empezar el acorde"
+
+msgid "Value"
+msgstr "Valor"
+
+msgid "Variation"
+msgstr "Variación"
+
+msgid "Where the pattern restarts: Time, Block or Chord"
+msgstr "Dónde se reinicia el patrón: tiempo, bloque o acorde"
+
+msgid "Wrap: keys above the range go to its bottom, keys below to its top"
+msgstr "Envolver: las teclas por encima del rango van a su base y las de abajo, a su cima"
+
+msgid "Zoom"
+msgstr "Zoom"
+
+msgid "Zoom (Z; click: in, drag: on the stretch, right-click: out)"
+msgstr "Zoom (Z; clic: acercar, arrastrar: sobre el tramo, clic derecho: alejar)"
+
+msgid "chopped"
+msgstr "cortado"
+
+msgid "claw machine applied"
+msgstr "máquina de garra aplicada"
+
+msgid "flammed"
+msgstr "con flam"
+
+msgid "flipped"
+msgstr "volteado"
+
+msgid "just pushed"
+msgstr "recién movido"
+
+msgid "levels scaled"
+msgstr "niveles escalados"
+
+msgid "limited"
+msgstr "limitado"
+
+msgid "quantized"
+msgstr "cuantizado"
+
+msgid "randomized"
+msgstr "aleatorizado"
+
+msgid "Pattern name"
+msgstr "Nombre del patrón"
+
+msgid "Semitones"
+msgstr "Semitonos"
+
+msgid "Confirm"
+msgstr "Confirmar"
+
+msgid "The file goes from your themes folder."
+msgstr "El archivo viene de tu carpeta de temas."
+
+msgid "Revert"
+msgstr "Revertir"
+
+msgid "Text is hard to read on some surfaces with these colours."
+msgstr "El texto es difícil de leer en algunas superficies con estos colores."
+
+msgid "ASIO is a registered trademark of"
+msgstr "ASIO es una marca registrada de"
+
+msgid "Steinberg Media Technologies GmbH."
+msgstr "Steinberg Media Technologies GmbH."
+
+msgid "(no folders)"
+msgstr "(sin carpetas)"
+
+msgid "Preferred format"
+msgstr "Formato preferido"
+
+msgid "Find"
+msgstr "Buscar"
+
+msgid "Master sync offset (milliseconds)"
+msgstr "Desfase de sincronización maestro (milisegundos)"
+
+msgid "External sync offset (milliseconds)"
+msgstr "Desfase de sincronización externo (milisegundos)"
+
+msgid "External clock sync"
+msgstr "Sincronización de reloj externo"
+
+msgid "(no devices)"
+msgstr "(sin dispositivos)"
+
+msgid "Port"
+msgstr "Puerto"
+
+msgid "Tracking"
+msgstr "Seguimiento"
+
+msgid "Arpeggiator"
+msgstr "Arpegiador"
+
+msgid "Echo delay / fat mode"
+msgstr "Eco / modo fat"
+
+msgid "Done"
+msgstr "Listo"
+
+msgid "Link all parameters"
+msgstr "Vincular todos los parámetros"
+
+msgid "Remote control settings"
+msgstr "Ajustes del control remoto"
+
+msgid "(stopped)"
+msgstr "(detenido)"
+
+msgid "No channel settings here"
+msgstr "Aquí no hay ajustes de canal"
+
+msgid "on"
+msgstr "activado"
+
+msgid "off"
+msgstr "desactivado"
+
+msgid "A/B"
+msgstr "A/B"
+
+msgid "ACQUIRE"
+msgstr "ADQUIRIR"
+
+msgid "Amp"
+msgstr "Amp"
+
+msgid "APPEND"
+msgstr "AÑADIR"
+
+msgid "Citrus: block diagram"
+msgstr "Citrus: diagrama de bloques"
+
+msgid "Click to load a sample"
+msgstr "Haz clic para cargar una muestra"
+
+msgid "Click to return"
+msgstr "Haz clic para volver"
+
+msgid "COARSE"
+msgstr "GRUESO"
+
+msgid "COMPARE"
+msgstr "COMPARAR"
+
+msgid "Convolution reverb"
+msgstr "Reverb por convolución"
+
+msgid "CUSTOM SHAPE"
+msgstr "FORMA PERSONALIZADA"
+
+msgid "DETUNE"
+msgstr "DESAFINADO"
+
+msgid "Downbeat"
+msgstr "Tiempo fuerte"
+
+msgid "Drum(loop) stretch"
+msgstr "Estiramiento de batería (bucle)"
+
+msgid "e3 generic"
+msgstr "e3 genérico"
+
+msgid "filter"
+msgstr "filtro"
+
+msgid "FINE"
+msgstr "FINO"
+
+msgid "FOR"
+msgstr "PARA"
+
+msgid "FORMANT PRESERVATION"
+msgstr "PRESERVACIÓN DE FORMANTES"
+
+msgid "FREE"
+msgstr "LIBRE"
+
+msgid "FREQ"
+msgstr "FREC"
+
+msgid "HOLD"
+msgstr "MANTENER"
+
+msgid "IN"
+msgstr "ENT"
+
+msgid "Lemon Studio's additive synthesizer"
+msgstr "Sintetizador aditivo de Lemon Studio"
+
+msgid "Lemon Studio's multiband maximiser"
+msgstr "Maximizador multibanda de Lemon Studio"
+
+msgid "Lemon Studio's pattern-controlled multi-filter"
+msgstr "Multifiltro controlado por patrón de Lemon Studio"
+
+msgid "Lemon Studio's six-operator synthesizer"
+msgstr "Sintetizador de seis operadores de Lemon Studio"
+
+msgid "LENGTH"
+msgstr "DURACIÓN"
+
+msgid "Level scaling"
+msgstr "Escala de niveles"
+
+msgid "LOAD"
+msgstr "CARGAR"
+
+msgid "Loop"
+msgstr "Bucle"
+
+msgid "MIX"
+msgstr "MEZCLA"
+
+msgid "MONITOR"
+msgstr "MONITOR"
+
+msgid "Noise profile required: select noise only, then ACQUIRE (Alt+U)"
+msgstr "Se necesita el perfil de ruido: selecciona solo el ruido y pulsa ADQUIRIR (Alt+U)"
+
+msgid "OUT"
+msgstr "SAL"
+
+msgid "PANNING"
+msgstr "PANEO"
+
+msgid "PHASE OFS"
+msgstr "DESFASE DE FASE"
+
+msgid "Played as one period of the oscillator"
+msgstr "Se reproduce como un periodo del oscilador"
+
+msgid "post"
+msgstr "post"
+
+msgid "Precomputed effects"
+msgstr "Efectos precalculados"
+
+msgid "STEREO SEP"
+msgstr "SEP. ESTÉREO"
+
+msgid "threshold"
+msgstr "umbral"
+
+msgid "Time stretch / pitch shift"
+msgstr "Estiramiento de tiempo / cambio de tono"
+
+msgid "TITLE"
+msgstr "TÍTULO"
+
+msgid "AM OSC 3"
+msgstr "OSC AM 3"
+
+msgid "CHORUS"
+msgstr "CORO"
+
+msgid "COLOR"
+msgstr "COLOR"
+
+msgid "CURVE"
+msgstr "CURVA"
+
+msgid "Click removal"
+msgstr "Quitar clics"
+
+msgid "Envelope"
+msgstr "Envolvente"
+
+msgid "FLAT"
+msgstr "PLANO"
+
+msgid "Fine tune"
+msgstr "Afinación fina"
+
+msgid "Global"
+msgstr "Global"
+
+msgid "OVERSAMPLING"
+msgstr "SOBREMUESTREO"
+
+msgid "PHASE RAND"
+msgstr "FASE ALEAT."
+
+msgid "SATURATION"
+msgstr "SATURACIÓN"
+
+msgid "SEND"
+msgstr "ENVÍO"
+
+msgid "Tempo"
+msgstr "Tempo"
+
+msgid "WAVESHAPER"
+msgstr "MODELADOR DE ONDA"
+
+msgid "Attack"
+msgstr "Ataque"
+
+msgid "Decay"
+msgstr "Caída"
+
+msgid "Sustain"
+msgstr "Sostenido"
+
+msgid "Cutoff"
+msgstr "Corte"
+
+msgid "Resonance"
+msgstr "Resonancia"
+
+msgid "Drive"
+msgstr "Excitación"
+
+msgid "Gain"
+msgstr "Ganancia"
+
+msgid "Threshold"
+msgstr "Umbral"
+
+msgid "Ratio"
+msgstr "Relación"
+
+msgid "Knee"
+msgstr "Codo"
+
+msgid "Lookahead"
+msgstr "Anticipación"
+
+msgid "Makeup"
+msgstr "Compensación"
+
+msgid "Band"
+msgstr "Banda"
+
+msgid "Freq"
+msgstr "Frec"
+
+msgid "Width"
+msgstr "Anchura"
+
+msgid "Depth"
+msgstr "Profundidad"
+
+msgid "Rate"
+msgstr "Velocidad"
+
+msgid "Feedback"
+msgstr "Realimentación"
+
+msgid "Dry"
+msgstr "Seco"
+
+msgid "Wet"
+msgstr "Húmedo"
+
+msgid "Tune"
+msgstr "Afinación"
+
+msgid "Detune"
+msgstr "Desafinado"
+
+msgid "Spread"
+msgstr "Dispersión"
+
+msgid "Amount"
+msgstr "Cantidad"
+
+msgid "Type"
+msgstr "Tipo"
+
+msgid "Bypass"
+msgstr "Omisión"
+
+msgid "Mono"
+msgstr "Mono"
+
+msgid "Stereo"
+msgstr "Estéreo"
+
+msgid "Filter"
+msgstr "Filtro"
+
+msgid "Level"
+msgstr "Nivel"
+
+msgid "Cents"
+msgstr "Centésimas"
+
+msgid "Voices"
+msgstr "Voces"
+
+msgid "Unison"
+msgstr "Unísono"
+
+msgid "Fade"
+msgstr "Fundido"
+
+msgid "Delay"
+msgstr "Retardo"
+
+msgid "Predelay"
+msgstr "Pre-retardo"
+
+msgid "Damping"
+msgstr "Amortiguación"
+
+msgid "Diffusion"
+msgstr "Difusión"
+
+msgid "Tone"
+msgstr "Tono"
+
+msgid "Link"
+msgstr "Vincular"
+
+msgid "Enable"
+msgstr "Activar"
+
+msgid "not found: default device"
+msgstr "no encontrado: dispositivo predeterminado"
+
+msgid "Default"
+msgstr "Predeterminado"
+
+msgid "no output device"
+msgstr "sin dispositivo de salida"
+
+msgid "no input device"
+msgstr "sin dispositivo de entrada"
+
+msgid "blocks of"
+msgstr "bloques de"
+
+msgid "open at"
+msgstr "abierto a"
+
+msgid "opens with the first note or Play"
+msgstr "se abre con la primera nota o al reproducir"
+
+msgid "No dropouts so far."
+msgstr "Aún no hay cortes."
+
+msgid "Dropouts so far"
+msgstr "Cortes hasta ahora"
+
+msgid "device blocks the engine could not fill in time; a longer buffer helps"
+msgstr "bloques del dispositivo que el motor no pudo rellenar a tiempo; un búfer más largo ayuda"
+
+msgid "buffer"
+msgstr "búfer"
+
+msgid "Driver"
+msgstr "Controlador"
+
+msgid "Device"
+msgstr "Dispositivo"
+
+msgid "Smallest"
+msgstr "El más pequeño"
+
+msgid "Device default"
+msgstr "Predeterminado del dispositivo"
+
+msgid "Other programs can't play on"
+msgstr "Otros programas no pueden reproducir en"
+
+msgid "while Lemon Studio has it open."
+msgstr "mientras Lemon Studio lo tiene abierto."
+
+msgid "while Lemon Studio has it open through ALSA (it lets go once nothing plays)."
+msgstr "mientras Lemon Studio lo tiene abierto por ALSA (lo suelta cuando nada suena)."
+
+msgid "frames"
+msgstr "tramas"
+
+msgid "This project was started on"
+msgstr "Este proyecto se inició el"
+
+msgid "last saved in"
+msgstr "guardado por última vez en"
+
+msgid "Channels"
+msgstr "Canales"
+
+msgid "Mixer Tracks"
+msgstr "Pistas de mezcla"
+
+msgid "Arrangements"
+msgstr "Arreglos"
+
+msgid "PL tracks"
+msgstr "Pistas de la lista"
+
+msgid "PL clips"
+msgstr "Clips de la lista"
+
+msgid "Less than a minute was spent working on it."
+msgstr "Se dedicó menos de un minuto."
+
+msgid "Total time spent on it:"
+msgstr "Tiempo total dedicado:"
+
+msgid "hour"
+msgstr "hora"
+
+msgid "hours"
+msgstr "horas"
+
+msgid "minute"
+msgstr "minuto"
+
+msgid "minutes"
+msgstr "minutos"
+
+msgid "unused audio clip channel(s) are about to be deleted."
+msgstr "canal(es) de clip de audio sin usar están a punto de borrarse."
+
+msgid "The selected channel is about to be deleted."
+msgstr "El canal seleccionado está a punto de borrarse."
+
+msgid "The"
+msgstr "Los"
+
+msgid "selected channels are about to be deleted."
+msgstr "canales seleccionados están a punto de borrarse."
+
+msgid "is about to be deleted."
+msgstr "está a punto de borrarse."
+
+msgid "No folder"
+msgstr "No se encontró la carpeta"
+
+msgid "was not found"
+msgstr "no se encontró"
+
+msgid "Made"
+msgstr "Creada"
+
+msgid "Could not make a folder"
+msgstr "No se pudo crear la carpeta"
+
+msgid "Edit"
+msgstr "Editar"
+
+msgid "Add"
+msgstr "Añadir"
+
+msgid "View"
+msgstr "Ver"
+
+msgid "Tools"
+msgstr "Herramientas"
+
+msgid "Help"
+msgstr "Ayuda"
+
+msgid "Cable physics"
+msgstr "Física de cables"
+
+msgid "Monitor debug"
+msgstr "Depuración del monitor"
+
+msgid "Search plugins"
+msgstr "Buscar plugins"
+
+msgid "(drag or scroll; middle click: the theme's own value)"
+msgstr "(arrastra o usa la rueda; clic central: el valor propio del tema)"
+
+msgid "REC IN"
+msgstr "GRAB. ENT"
+
+msgid "(unknown vendor)"
+msgstr "(fabricante desconocido)"
+
+msgid "Add channel"
+msgstr "Añadir canal"
+
+msgid "Add effect to container"
+msgstr "Añadir efecto al contenedor"
+
+msgid "Add instrument to container"
+msgstr "Añadir instrumento al contenedor"
+
+msgid "Add the notes to the channel's notes in the pattern, or replace them"
+msgstr "Añadir las notas a las del canal en el patrón, o reemplazarlas"
+
+msgid "Align all channel editors"
+msgstr "Alinear todos los editores de canal"
+
+msgid "All of the channels are about to be turned into MIDI Out channels in order to allow output to a MIDI file."
+msgstr "Todos los canales se convertirán en canales MIDI Out para permitir la salida a un archivo MIDI."
+
+msgid "Always show advanced controls"
+msgstr "Mostrar siempre los controles avanzados"
+
+msgid "Assign to audio track(s)"
+msgstr "Asignar a pista(s) de audio"
+
+msgid "Assign to instrument track"
+msgstr "Asignar a pista de instrumento"
+
+msgid "Auto scrolling"
+msgstr "Desplazamiento automático"
+
+msgid "Auto switch display filter"
+msgstr "Cambiar automáticamente el filtro de visualización"
+
+msgid "Blend with existing data"
+msgstr "Mezclar con los datos existentes"
+
+msgid "Burn MIDI"
+msgstr "Grabar MIDI a disco"
+
+msgid "Capture MIDI"
+msgstr "Capturar MIDI"
+
+msgid "Capture MIDI into pattern"
+msgstr "Capturar MIDI en el patrón"
+
+msgid "Change click removal of selected channels to"
+msgstr "Cambiar la eliminación de clics de los canales seleccionados a"
+
+msgid "Channel mute / solo"
+msgstr "Silenciar / solo del canal"
+
+msgid "Channel type"
+msgstr "Tipo de canal"
+
+msgid "Choose what to do with created project files"
+msgstr "Elegir qué hacer con los archivos creados del proyecto"
+
+msgid "Chord progression"
+msgstr "Progresión de acordes"
+
+msgid "Clean up"
+msgstr "Limpiar"
+
+msgid "Clean up and save"
+msgstr "Limpiar y guardar"
+
+msgid "Clear log"
+msgstr "Borrar el registro"
+
+msgid "Clip end"
+msgstr "Fin del clip"
+
+msgid "Create"
+msgstr "Crear"
+
+msgid "Create automation clip"
+msgstr "Crear clip de automatización"
+
+msgid "Create the new project"
+msgstr "Crear el proyecto nuevo"
+
+msgid "Delete channel"
+msgstr "Eliminar canal"
+
+msgid "Delete pattern"
+msgstr "Eliminar patrón"
+
+msgid "Drag to scroll - right-drag resizes the previews"
+msgstr "Arrastra para desplazar; con el botón derecho cambias el tamaño de las vistas previas"
+
+msgid "Drag to zoom - the other end stays put"
+msgstr "Arrastra para hacer zoom; el otro extremo se queda quieto"
+
+msgid "Effect color in container"
+msgstr "Color del efecto en el contenedor"
+
+msgid "Effect icon in container"
+msgstr "Icono del efecto en el contenedor"
+
+msgid "Effect level in container"
+msgstr "Nivel del efecto en el contenedor"
+
+msgid "Effect name in container"
+msgstr "Nombre del efecto en el contenedor"
+
+msgid "Effect slot"
+msgstr "Ranura de efectos"
+
+msgid "Enabled"
+msgstr "Activado"
+
+msgid "Event editor edit"
+msgstr "Edición del editor de eventos"
+
+msgid "Export"
+msgstr "Exportar"
+
+msgid "Export audio"
+msgstr "Exportar audio"
+
+msgid "Export zipped project..."
+msgstr "Exportar proyecto comprimido..."
+
+msgid "Focus selected channel on playback"
+msgstr "Enfocar el canal seleccionado al reproducir"
+
+msgid "Grouped clips move together"
+msgstr "Los clips agrupados se mueven juntos"
+
+msgid "Import MIDI data"
+msgstr "Importar datos MIDI"
+
+msgid "Import MIDI file"
+msgstr "Importar archivo MIDI"
+
+msgid "Information..."
+msgstr "Información..."
+
+msgid "Initialized control"
+msgstr "Control inicializado"
+
+msgid "Insert mixer track"
+msgstr "Insertar pista del mezclador"
+
+msgid "Instrument tracks are not for audio clips"
+msgstr "Las pistas de instrumento no son para clips de audio"
+
+msgid "Into workspace"
+msgstr "A la zona de trabajo"
+
+msgid "Lemon Studio project"
+msgstr "Proyecto de Lemon Studio"
+
+msgid "Load channel sample(s)"
+msgstr "Cargar muestra(s) del canal"
+
+msgid "Load channel state"
+msgstr "Cargar estado del canal"
+
+msgid "Main snap / quantization / step edit step (Backspace: snap on / off)"
+msgstr "Paso del ajuste / cuantización / edición por pasos (Backspace: ajuste activado/desactivado)"
+
+msgid "Menus of detached plugin windows on Linux (dock the window)"
+msgstr "Menús de las ventanas de plugin separadas en Linux (acopla la ventana)"
+
+msgid "Metronome"
+msgstr "Metrónomo"
+
+msgid "Mixer routing"
+msgstr "Enrutamiento del mezclador"
+
+msgid "Mixer track audio input / output"
+msgstr "Entrada / salida de audio de la pista del mezclador"
+
+msgid "Mixer track volume"
+msgstr "Volumen de la pista del mezclador"
+
+msgid "Move effect in container"
+msgstr "Mover el efecto en el contenedor"
+
+msgid "Multi MIDI learn"
+msgstr "Aprendizaje MIDI múltiple"
+
+msgid "Mute removed steps"
+msgstr "Silenciar los pasos eliminados"
+
+msgid "Name and location"
+msgstr "Nombre y ubicación"
+
+msgid "New project"
+msgstr "Proyecto nuevo"
+
+msgid "Open capture in audio editor"
+msgstr "Abrir la captura en el editor de audio"
+
+msgid "Other"
+msgstr "Otro"
+
+msgid "Pattern time signature"
+msgstr "Compás del patrón"
+
+msgid "Playlist track mode"
+msgstr "Modo de pista de la lista"
+
+msgid "Plugin parameter"
+msgstr "Parámetro del plugin"
+
+msgid "Plugin preset"
+msgstr "Preajuste del plugin"
+
+msgid "Plugin windows on this system"
+msgstr "Ventanas de plugins de este sistema"
+
+msgid "Project settings"
+msgstr "Ajustes del proyecto"
+
+msgid "Quick record"
+msgstr "Grabación rápida"
+
+msgid "Recent projects"
+msgstr "Proyectos recientes"
+
+msgid "Recorded items"
+msgstr "Elementos grabados"
+
+msgid "Remember my choice"
+msgstr "Recordar mi elección"
+
+msgid "Remove all audio editor instances"
+msgstr "Quitar todas las instancias del editor de audio"
+
+msgid "Remove effect from container"
+msgstr "Quitar el efecto del contenedor"
+
+msgid "Remove start value"
+msgstr "Quitar el valor inicial"
+
+msgid "Rename project"
+msgstr "Renombrar el proyecto"
+
+msgid "Render and replace"
+msgstr "Renderizar y reemplazar"
+
+msgid "Render as audio clip"
+msgstr "Renderizar como clip de audio"
+
+msgid "Render to wave file"
+msgstr "Renderizar a archivo WAV"
+
+msgid "Rendered"
+msgstr "Renderizado"
+
+msgid "Replace channel"
+msgstr "Reemplazar canal"
+
+msgid "Replace effect in container"
+msgstr "Reemplazar el efecto en el contenedor"
+
+msgid "Retro audio capture"
+msgstr "Captura de audio retro"
+
+msgid "Sample start offset"
+msgstr "Desfase del inicio de la muestra"
+
+msgid "Save MIDI clipboard to browser"
+msgstr "Guardar el portapapeles MIDI en el navegador"
+
+msgid "Save as"
+msgstr "Guardar como"
+
+msgid "Save audio clipboard to browser"
+msgstr "Guardar el portapapeles de audio en el navegador"
+
+msgid "Save to new project folder"
+msgstr "Guardar en una carpeta de proyecto nueva"
+
+msgid "Select a project folder..."
+msgstr "Seleccionar una carpeta de proyecto..."
+
+msgid "Select or create a project folder"
+msgstr "Selecciona o crea una carpeta de proyecto"
+
+msgid "Set all audio clip channels to"
+msgstr "Poner todos los canales de clip de audio en"
+
+msgid "Set all plugin windows to"
+msgstr "Poner todas las ventanas de plugins en"
+
+msgid "Set as song start value"
+msgstr "Establecer como valor inicial de la canción"
+
+msgid "Set keyboard focus of all plugins to"
+msgstr "Poner el foco del teclado de todos los plugins en"
+
+msgid "Set the project name"
+msgstr "Poner el nombre del proyecto"
+
+msgid "Set to default project root folder"
+msgstr "Usar la carpeta raíz predeterminada de proyectos"
+
+msgid "Set up for MIDI export"
+msgstr "Preparar para exportar MIDI"
+
+msgid "Show a mute button on the piano roll preview"
+msgstr "Mostrar un botón de silencio en la vista previa del piano roll"
+
+msgid "Show complete piano roll preview"
+msgstr "Mostrar la vista previa completa del piano roll"
+
+msgid "Simulated"
+msgstr "Simulado"
+
+msgid "Skip"
+msgstr "Omitir"
+
+msgid "Skip to regular file browser"
+msgstr "Ir al explorador de archivos normal"
+
+msgid "Snap panel: click turns snapping on / off (Backspace)"
+msgstr "Panel de ajuste: un clic activa o desactiva el ajuste (Backspace)"
+
+msgid "Song info"
+msgstr "Información de la canción"
+
+msgid "Step edit"
+msgstr "Edición por pasos"
+
+msgid "Step seq edit"
+msgstr "Edición del secuenciador de pasos"
+
+msgid "Swap A / B"
+msgstr "Intercambiar A / B"
+
+msgid "Switch auto-bypass for all plugins"
+msgstr "Activar o desactivar el bypass automático de todos los plugins"
+
+msgid "Switch selected audio clip channels to"
+msgstr "Cambiar los canales de clip de audio seleccionados a"
+
+msgid "The project will be tweaked for best results in a live performance situation (no undo)."
+msgstr "El proyecto se ajustará para obtener los mejores resultados en directo (sin deshacer)."
+
+msgid "Time signature"
+msgstr "Compás"
+
+msgid "Track latency"
+msgstr "Latencia de la pista"
+
+msgid "Turn into automation clip"
+msgstr "Convertir en clip de automatización"
+
+msgid "Unassign audio track(s)"
+msgstr "Desasignar pista(s) de audio"
+
+msgid "Unzipped projects"
+msgstr "Proyectos descomprimidos"
+
+msgid "User"
+msgstr "Usuario"
+
+msgid "WASAPI exclusive"
+msgstr "WASAPI exclusivo"
+
+msgid "Which channels to import?"
+msgstr "¿Qué canales importar?"
+
+msgid "Which tracks to import?"
+msgstr "¿Qué pistas importar?"
+
+msgid "Widen the window or lower Toolbars scaling"
+msgstr "Ensancha la ventana o baja la escala de las barras"
+
+msgid "Windows opens .flp files with another program: choose Lemon Studio under Open with ▸ Choose another app"
+msgstr "Windows abre los archivos .flp con otro programa: elige Lemon Studio en Abrir con ▸ Elegir otra aplicación"
+
+msgid "Wrap all in container"
+msgstr "Envolver todo en un contenedor"
+
+msgid "Wrap in container"
+msgstr "Envolver en un contenedor"
+
+msgid "files created for this project to the folder"
+msgstr "archivos creados para este proyecto a la carpeta"
+
+msgid "a parameter"
+msgstr "un parámetro"
+
+msgid "b parameter"
+msgstr "parámetro b"
+
+msgid "c parameter"
+msgstr "parámetro c"
+
+msgid "Attack shape"
+msgstr "Forma del ataque"
+
+msgid "Attack time"
+msgstr "Tiempo de ataque"
+
+msgid "Balance"
+msgstr "Balance"
+
+msgid "Band count"
+msgstr "Número de bandas"
+
+msgid "Band pass"
+msgstr "Paso de banda"
+
+msgid "Band width"
+msgstr "Ancho de banda"
+
+msgid "Bass multiplier"
+msgstr "Multiplicador de graves"
+
+msgid "Bits reduction"
+msgstr "Reducción de bits"
+
+msgid "Carrier added noise high-pass"
+msgstr "Paso alto del ruido añadido"
+
+msgid "Carrier added noise level"
+msgstr "Nivel del ruido añadido"
+
+msgid "Carrier input"
+msgstr "Entrada de la portadora"
+
+msgid "Carrier pass-through level"
+msgstr "Nivel de paso de la portadora"
+
+msgid "Carrier pass-through low-pass"
+msgstr "Paso bajo de la portadora"
+
+msgid "Comp attack time"
+msgstr "Tiempo de ataque del compresor"
+
+msgid "Comp curve"
+msgstr "Curva del compresor"
+
+msgid "Comp knee"
+msgstr "Codo del compresor"
+
+msgid "Comp ratio"
+msgstr "Relación del compresor"
+
+msgid "Comp release time"
+msgstr "Tiempo de liberación del compresor"
+
+msgid "Comp RMS window"
+msgstr "Ventana RMS del compresor"
+
+msgid "Comp threshold"
+msgstr "Umbral del compresor"
+
+msgid "Crossover"
+msgstr "Cruce"
+
+msgid "Cutoff frequency"
+msgstr "Frecuencia de corte"
+
+msgid "Decay time"
+msgstr "Tiempo de caída"
+
+msgid "Delay time R/L offset"
+msgstr "Desfase de tiempo de retardo I/D"
+
+msgid "Delay type"
+msgstr "Tipo de retardo"
+
+msgid "Diffusion level"
+msgstr "Nivel de difusión"
+
+msgid "Diffusion spread"
+msgstr "Dispersión de la difusión"
+
+msgid "Distortion"
+msgstr "Distorsión"
+
+msgid "Distortion knee"
+msgstr "Codo de la distorsión"
+
+msgid "Distortion symmetry"
+msgstr "Simetría de la distorsión"
+
+msgid "Distortion type"
+msgstr "Tipo de distorsión"
+
+msgid "Dry level"
+msgstr "Nivel seco"
+
+msgid "Early reflection level"
+msgstr "Nivel de reflexiones tempranas"
+
+msgid "Feedback cutoff"
+msgstr "Corte de la realimentación"
+
+msgid "Feedback level"
+msgstr "Nivel de realimentación"
+
+msgid "Feedback resonance"
+msgstr "Resonancia de la realimentación"
+
+msgid "Filter mode"
+msgstr "Modo del filtro"
+
+msgid "High cut"
+msgstr "Corte de agudos"
+
+msgid "High damping"
+msgstr "Amortiguación de agudos"
+
+msgid "High pass"
+msgstr "Paso alto"
+
+msgid "Hold mode"
+msgstr "Modo de retención"
+
+msgid "Hold time"
+msgstr "Tiempo de retención"
+
+msgid "Input wet"
+msgstr "Entrada húmeda"
+
+msgid "Inversion"
+msgstr "Inversión"
+
+msgid "Keep pitch"
+msgstr "Mantener el tono"
+
+msgid "L/R interlaced input"
+msgstr "Entrada entrelazada I/D"
+
+msgid "LFO base"
+msgstr "Base del LFO"
+
+msgid "LFO phase"
+msgstr "Fase del LFO"
+
+msgid "LFO shape"
+msgstr "Forma del LFO"
+
+msgid "LFO speed"
+msgstr "Velocidad del LFO"
+
+msgid "LFO tension"
+msgstr "Tensión del LFO"
+
+msgid "LFO volume"
+msgstr "Volumen del LFO"
+
+msgid "Limiter attack curve"
+msgstr "Curva de ataque del limitador"
+
+msgid "Limiter attack time"
+msgstr "Tiempo de ataque del limitador"
+
+msgid "Limiter ceiling"
+msgstr "Techo del limitador"
+
+msgid "Limiter peak window"
+msgstr "Ventana de picos del limitador"
+
+msgid "Limiter release curve"
+msgstr "Curva de liberación del limitador"
+
+msgid "Limiter release time"
+msgstr "Tiempo de liberación del limitador"
+
+msgid "Low cut"
+msgstr "Corte de graves"
+
+msgid "Low pass"
+msgstr "Paso bajo"
+
+msgid "Mix"
+msgstr "Mezcla"
+
+msgid "Mod Depth"
+msgstr "Profundidad de la modulación"
+
+msgid "Mod Speed"
+msgstr "Velocidad de la modulación"
+
+msgid "Modulation cutoff"
+msgstr "Corte de la modulación"
+
+msgid "Modulation rate"
+msgstr "Velocidad de la modulación"
+
+msgid "Modulation time"
+msgstr "Tiempo de la modulación"
+
+msgid "Modulator input"
+msgstr "Entrada del modulador"
+
+msgid "Modulator pass-through high-pass"
+msgstr "Paso alto del modulador"
+
+msgid "Modulator pass-through level"
+msgstr "Nivel de paso del modulador"
+
+msgid "Noise gain"
+msgstr "Ganancia del ruido"
+
+msgid "Noise release time"
+msgstr "Tiempo de liberación del ruido"
+
+msgid "Noise threshold"
+msgstr "Umbral del ruido"
+
+msgid "Order"
+msgstr "Orden"
+
+msgid "Output dry"
+msgstr "Salida seca"
+
+msgid "Output tone"
+msgstr "Tono de salida"
+
+msgid "Output wet"
+msgstr "Salida húmeda"
+
+msgid "Pan"
+msgstr "Paneo"
+
+msgid "Peak base"
+msgstr "Base del pico"
+
+msgid "Peak decay"
+msgstr "Caída del pico"
+
+msgid "Peak tension"
+msgstr "Tensión del pico"
+
+msgid "Peak volume"
+msgstr "Volumen del pico"
+
+msgid "Phase offset"
+msgstr "Desfase de fase"
+
+msgid "Phase offset placement"
+msgstr "Ubicación del desfase de fase"
+
+msgid "Post gain"
+msgstr "Ganancia posterior"
+
+msgid "Pre amp"
+msgstr "Preamp"
+
+msgid "Processing"
+msgstr "Procesamiento"
+
+msgid "Ramp controllers"
+msgstr "Controladores de rampa"
+
+msgid "Rate reduction"
+msgstr "Reducción de velocidad"
+
+msgid "Release shape"
+msgstr "Forma de la liberación"
+
+msgid "Release time"
+msgstr "Tiempo de liberación"
+
+msgid "Room size"
+msgstr "Tamaño de la sala"
+
+msgid "Soft saturation threshold"
+msgstr "Umbral de saturación suave"
+
+msgid "Split balance"
+msgstr "Balance de la división"
+
+msgid "Split frequency"
+msgstr "Frecuencia de la división"
+
+msgid "Stereo separation"
+msgstr "Separación estéreo"
+
+msgid "Stereo spread"
+msgstr "Dispersión estéreo"
+
+msgid "Tempo sync"
+msgstr "Sincronización con el tempo"
+
+msgid "Time smooth"
+msgstr "Suavizado temporal"
+
+msgid "Wet level"
+msgstr "Nivel húmedo"
+
+msgid "X 2"
+msgstr "X 2"
+
+msgid "settings"
+msgstr "ajustes"
+
+msgid "FILL"
+msgstr "RELLENO"
+
+msgid "MODE"
+msgstr "MODO"
+
+msgid "(no name)"
+msgstr "(sin nombre)"
+
+msgid "Opened"
+msgstr "Abierto"
+
+msgid "Could not open"
+msgstr "No se pudo abrir"
+
+msgid "Save failed"
+msgstr "Error al guardar"
+
+msgid "Lemon Sampler did not take"
+msgstr "Lemon Sampler no aceptó"
+
+msgid "Added"
+msgstr "Añadido"
+
+msgid "hosted"
+msgstr "alojado"
+
+msgid "plugin"
+msgstr "plugin"
+
+msgid "Plugin"
+msgstr "Plugin"
+
+msgid "Could not load theme"
+msgstr "No se pudo cargar el tema"
+
+msgid "Audio input"
+msgstr "Entrada de audio"
+
+msgid "the skin's own colours"
+msgstr "los colores propios del aspecto"
+
+msgid "Target mixer track"
+msgstr "Pista del mezclador destino"
+
+msgid "Channel button width"
+msgstr "Ancho de los botones del canal"
+
+msgid "Computer keyboard octave"
+msgstr "Octava del teclado del ordenador"
+
+msgid "Toolbar preset"
+msgstr "Preajuste de la barra"
+
+msgid "Saved"
+msgstr "Guardado"
+
+msgid "Could not write"
+msgstr "No se pudo escribir"
+
+msgid "Backup failed"
+msgstr "Error en la copia de seguridad"
+
+msgid "Browser: added"
+msgstr "Navegador: añadido"
+
+msgid "Browser index: the folders hold more than"
+msgstr "El índice del navegador: las carpetas superan las"
+
+msgid "entries; a search finds the first ones"
+msgstr "entradas; la búsqueda encuentra las primeras"
+
+msgid "A container holds at most"
+msgstr "Un contenedor admite como máximo"
+
+msgid "effects"
+msgstr "efectos"
+
+msgid "Opening"
+msgstr "Abriendo"
+
+msgid "Imported"
+msgstr "Importado"
+
+msgid "channel"
+msgstr "canal"
+
+msgid "channels"
+msgstr "canales"
+
+msgid "into the piano roll"
+msgstr "en el piano roll"
+
+msgid "notes"
+msgstr "notas"
+
+msgid "latency"
+msgstr "latencia"
+
+msgid "Track"
+msgstr "Pista"
+
+msgid "FILE"
+msgstr "ARCHIVO"
+
+msgid "OPTIONS"
+msgstr "OPCIONES"
+
+msgid "Define 1 inch / 2.54 cm or set display's PPI"
+msgstr "Define 1 pulgada / 2,54 cm o fija las PPI de la pantalla"
+
+msgid "Playful"
+msgstr "Juguetón"
+
+msgid "Polished"
+msgstr "Pulido"
+
+msgid "Subtle"
+msgstr "Sutil"
+
+msgid "PPI/advised scaling:"
+msgstr "PPI/ajuste recomendado:"
+
+msgid "Line"
+msgstr "Línea"
+
+msgid "Cell"
+msgstr "Celda"
+
+msgid "1/6 step"
+msgstr "1/6 de paso"
+
+msgid "1/4 step"
+msgstr "1/4 de paso"
+
+msgid "1/3 step"
+msgstr "1/3 de paso"
+
+msgid "1/2 step"
+msgstr "1/2 de paso"
+
+msgid "1/6 beat"
+msgstr "1/6 de pulso"
+
+msgid "1/4 beat"
+msgstr "1/4 de pulso"
+
+msgid "1/3 beat"
+msgstr "1/3 de pulso"
+
+msgid "1/2 beat"
+msgstr "1/2 de pulso"
+
+msgid "Bar"
+msgstr "Compás"
+
+msgid "Filter cutoff"
+msgstr "Corte del filtro"
+
+msgid "Filter resonance"
+msgstr "Resonancia del filtro"
+
+msgid "Fine pitch"
+msgstr "Afinación fina"
+
+msgid "Repeat"
+msgstr "Repetición"
+
+msgid "Channel panning"
+msgstr "Paneo del canal"
+
+msgid "Channel volume"
+msgstr "Volumen del canal"
+
+msgid "Channel pitch"
+msgstr "Tono del canal"
+
+msgid "Note velocity"
+msgstr "Velocidad de la nota"
+
+msgid "Note pan"
+msgstr "Paneo de la nota"
+
+msgid "Note release"
+msgstr "Liberación de la nota"
+
+msgid "Note filter cutoff frequency"
+msgstr "Frecuencia de corte del filtro de la nota"
+
+msgid "Note filter resonance (Q)"
+msgstr "Resonancia del filtro de la nota (Q)"
+
+msgid "Note fine pitch"
+msgstr "Afinación fina de la nota"
+
+msgid "Note repeat"
+msgstr "Repetición de la nota"
+
+msgid "Slot"
+msgstr "Ranura"
+
+msgid "FX slot"
+msgstr "Ranura FX"
+
+msgid "options"
+msgstr "opciones"
+
+msgid "(no plugins)"
+msgstr "(sin plugins)"
+
+msgid "(no plugin matches)"
+msgstr "(ningún plugin coincide)"
+
+msgid "plugins"
+msgstr "plugins"
+
+msgid "of"
+msgstr "de"
+
+msgid "in"
+msgstr "en"
+
+msgid "file"
+msgstr "archivo"
+
+msgid "files"
+msgstr "archivos"
+
+msgid "instruments"
+msgstr "instrumentos"
+
+msgid "patterns"
+msgstr "patrones"
+
+msgid "mixer tracks"
+msgstr "pistas de mezcla"
+
+msgid "Instruments listed"
+msgstr "Instrumentos listados"
+
+msgid "effects listed"
+msgstr "efectos listados"
+
+msgid "Looking for plugin files..."
+msgstr "Buscando archivos de plugins..."
+
+msgid "new"
+msgstr "nuevos"
+
+msgid "It is free software: you can redistribute it and/or modify it under the terms"
+msgstr "Es software libre: puedes redistribuirlo y/o modificarlo bajo los términos"
+
+msgid "It comes with ABSOLUTELY NO WARRANTY. Licence: https://www.gnu.org/licenses/"
+msgstr "Se ofrece SIN NINGUNA GARANTÍA. Licencia: https://www.gnu.org/licenses/"
+
+msgid "Built from its source code: it doesn't update itself (git pull, then build it again)."
+msgstr "Compilado desde su código fuente: no se actualiza solo (git pull y vuelve a compilarlo)."
+
+msgid "A nightly build of main. It updates itself from the nightly releases."
+msgstr "Una compilación nightly de main. Se actualiza desde las versiones nightly."
+
+msgid "It updates itself from the"
+msgstr "Se actualiza desde las versiones"
+
+msgid "Show"
+msgstr "Mostrar"
+
+msgid "Vendor"
+msgstr "Fabricante"
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Templates (`os_lang::tr!`): text with values in it, `{}` where each goes. Added with the language framework, from the
+# words above where they had them; not reviewed by the translator yet.
+
+msgid "Language: {}"
+msgstr "Idioma: {}"
+
+msgid "Settings - {}"
+msgstr "Ajustes - {}"
+
+msgid "New ({})"
+msgstr "Nuevo ({})"
+
+msgid "Translated by {}"
+msgstr "Traducido por {}"
+
+msgid "{}: translated by {}"
+msgstr "{}: traducido por {}"
+
+msgid "Languages: {} found in {}"
+msgstr "Idiomas: {} encontrados en {}"
+
+msgid "{}; {} could not be read: {}"
+msgstr "{}; no se pudo leer {}: {}"
+
+msgid "There is no user folder to read languages from"
+msgstr "No hay ninguna carpeta de usuario de la que leer idiomas"
+
+msgid "{} (memory used: {}MB)"
+msgstr "{} (memoria usada: {} MB)"
+
+msgid "{}: not available yet"
+msgstr "{}: aún no disponible"

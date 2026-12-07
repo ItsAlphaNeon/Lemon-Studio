@@ -789,9 +789,13 @@ ASIO is a registered trademark of Steinberg Media Technologies GmbH.
 ## 🚧 Settings
 
 - Every page is there: MIDI, Audio, Recording, General, File, Plugins, Theme, Project and Info. About 14 controls are
-  still greyed (Mix in buffer switch, Triple buffer, Priority, Safe overloads, Playback tracking, Language, External
-  tools, Troubleshooting and others), and 11 are only kept for now, with nothing reading them (Resampling quality, Align
-  tick lengths and others); the program's choices are kept in `settings.txt` in the user folder
+  still greyed (Mix in buffer switch, Triple buffer, Priority, Safe overloads, Playback tracking, External tools,
+  Troubleshooting and others), and 11 are only kept for now, with nothing reading them (Resampling quality, Align tick
+  lengths and others); the program's choices are kept in `settings.txt` in the user folder
+- General ▸ Language: the interface in English or Spanish (more to come), at once, no restart. The Settings window, the
+  menus (the macOS menu bar's too), popups, hints, messages, dialogs and the plugin editors' labels are translated so
+  far; the other windows' own labels follow. `.po` files in the user folder's `Languages` folder add languages or stand
+  in for a built-in one, and Update languages reads them again ([translations.md](translations.md))
 - General ▸ Input ▸ Manage shortcuts: the F8 keys (browser, plugin picker, plugin database) and the audio clip
   double-click can be swapped
 - File ▸ Browser extra search folders: the folders added to the browser, renamed or replaced from here

@@ -95,6 +95,7 @@ pub mod init_ui;
 pub use os_session::knob_id;
 pub mod keys;
 pub mod knobs;
+pub mod language;
 pub mod layout;
 pub use os_session::lemon_state;
 pub mod lemon_state_ui;

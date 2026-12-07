@@ -121,7 +121,8 @@ pub fn paint_hint_bar(ui: &mut Ui, s: &State, f: &FrameInfo) {
     let half = (r.h / 2.0).round();
     ui.c.fill_rect_gradient(Rect::new(r.x, r.y, r.w, half), edge, mid, 0.0);
     ui.c.fill_rect_gradient(Rect::new(r.x, r.y + half, r.w, r.h - half), mid, edge, 0.0);
-    let hint: &str = if !f.hint.is_empty() { &f.hint } else { s.message.as_deref().unwrap_or("") };
+    // In the interface's language: a hint or message with values in it was made in it (`os_lang::tr!`).
+    let hint: &str = os_lang::t(if !f.hint.is_empty() { &f.hint } else { s.message.as_deref().unwrap_or("") });
     let font = Font::new(14);
     let chord = chord_shown(s);
     let cw = chord.map_or(0.0, |c| ui.c.text_width(font, c) + 12.0);
@@ -315,7 +316,8 @@ fn hint_panel(ui: &mut Ui, c: &Ctx) {
     sunken(ui, hp, t.sunken);
     ui.hit(hp, Action::DragWindow, "Status bar");
     ui.c.text_clip(Font::new(13), a.x(76.0), a.y(6.0), 280.0, t.text_dim.shade(-0.05), &f.title);
-    let hint: &str = if !f.hint.is_empty() { &f.hint } else { s.message.as_deref().unwrap_or("") };
+    // In the interface's language: a hint or message with values in it was made in it (`os_lang::tr!`).
+    let hint: &str = os_lang::t(if !f.hint.is_empty() { &f.hint } else { s.message.as_deref().unwrap_or("") });
     // The detected chord at the panel's right, the hint giving way to it.
     let chord = chord_shown(s);
     let cw = chord.map_or(0.0, |c| ui.c.text_width(Font::new(14), c) + 8.0);
@@ -730,9 +732,10 @@ fn menu_bar(ui: &mut Ui, c: &Ctx) {
     }
     let layout = menus::bar_layout(ui.c);
     for (i, (m, (x0, x1, width))) in menus::MENUS.iter().zip(layout).enumerate() {
-        let title = m.title;
+        // In the interface's language, laid out for it (`menus::bar_layout`).
+        let title = os_lang::t(m.title);
         let r = a.r(Rect::new(x0 - 3.0, 47.0, x1 - x0 + 6.0, 29.0));
-        let hov = ui.hit(r, Action::Menu(i), title);
+        let hov = ui.hit(r, Action::Menu(i), m.title);
         let open = s.menu_open == Some(i) && !c.preview;
         if lemon && open {
             os_ui::kit::lemon::lit_in(ui.c, ui.t, r.inset(1.0), 4.0, false);

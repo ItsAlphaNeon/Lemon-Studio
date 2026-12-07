@@ -131,7 +131,7 @@ fn bottom(ui: &mut Ui, r: Rect, f: &SaveForm) {
     let font = Font::new(13);
     let by = r.bottom() - 12.0 - BTN_H;
     check(ui, r.x + 16.0, by + BTN_H / 2.0, sf::CHECKS[2], f.dont_show, true, FHit::Check(2), sf::CHECK_HINTS[2]);
-    let width = |ui: &mut Ui, s: &str| (ui.c.text_width(font, s) + 28.0).max(BTN_W).round();
+    let width = |ui: &mut Ui, s: &str| (ui.c.text_width(font, os_lang::t(s)) + 28.0).max(BTN_W).round();
     let mut parts = vec![("Cancel", DHit::Cancel, false, "Close without saving (Esc)"), (f.main(), DHit::Form(FHit::Main), true, sf::MAIN_HINT)];
     if !f.new {
         parts.push((sf::SKIP, DHit::Form(FHit::Skip), false, sf::SKIP_HINT));

@@ -914,7 +914,7 @@ pub const OFF_VEIL: u8 = 155;
 
 /// Hint and message of a control or menu entry that is not implemented yet.
 pub fn off_text(name: &str) -> String {
-    format!("{name}: not available yet")
+    os_lang::tr!("{}: not available yet", os_lang::t(name))
 }
 
 /// What is not available where plugin windows are not (`cfg(plugin_windows)`: Windows, Linux and macOS so far).
@@ -1610,6 +1610,8 @@ pub fn play_in(ses: &mut crate::session::Session, sel: Option<(u32, u32)>, bars:
 
 impl App {
     pub fn new(path: Option<PathBuf>) -> App {
+        // General ▸ Language: drawn in the language kept from the last run, the user folder's languages read.
+        crate::language::start();
         // Each test's app looks for missing samples only in its own project's folders, never another test's.
         #[cfg(test)]
         os_engine::sample::set_thread_search_folders(Vec::new());
@@ -5363,6 +5365,11 @@ impl App {
                 let now = crate::anim::level();
                 crate::anim::Level::MENU.into_iter().map(|l| PItem::new(l.name(), Cmd::Mixer(crate::mixer::MCmd::Animations(l))).mark(Mark::Radio(l == now))).collect()
             }
+            // General ▸ Language: every language, each by its own name (`crate::language`).
+            crate::language::COMBO => {
+                let now = os_lang::current();
+                os_lang::languages().into_iter().map(|l| PItem::new(l.label(), Cmd::Language(l)).mark(Mark::Radio(l == now))).collect()
+            }
             _ => return,
         };
         self.state.playlist.popup = Some(Popup { x, y: y + 1.0, items, sub: None, scroll: [0; 2] });
@@ -5703,6 +5710,10 @@ impl App {
             SAct::Button(views::settings::WEBSITE) => self.open_web(crate::help_links::WEBSITE_URL),
             SAct::Button(views::settings::WIKI) => self.open_web(crate::help_links::HELP_INDEX_URL),
             SAct::Button(views::settings::SOURCE_CODE) => self.open_web(crate::help_links::SOURCE_CODE_URL),
+            SAct::Button(crate::language::UPDATE) => {
+                self.state.message = Some(crate::language::update());
+                self.language_changed();
+            }
             SAct::Button("Manage plugins") => self.open_settings(views::settings::PLUGINS),
             SAct::Button("Manage messages") => return self.messages_menu(),
             SAct::Button("Scan for new plugins") => self.start_scan(crate::plugin_db::Mode::Changed),

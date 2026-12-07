@@ -141,7 +141,7 @@ pub fn panel_tab(c: &mut Canvas, t: &Palette, panel: Rect, w: f32, title: &str) 
         if !title.is_empty() {
             let f = LABEL.bold();
             let lh = c.line_height(f);
-            c.text(f, panel.x + 10.0, (panel.y + 11.5 - lh / 2.0).round(), os_theme::design::lemon::TEXT, title);
+            c.text(f, panel.x + 10.0, (panel.y + 11.5 - lh / 2.0).round(), os_theme::design::lemon::TEXT, crate::lang::t(title));
         }
         return;
     }
@@ -151,7 +151,7 @@ pub fn panel_tab(c: &mut Canvas, t: &Palette, panel: Rect, w: f32, title: &str) 
     c.line(r, top, r - 9.0, bot, 1.0, t.s(0x1a1d1d));
     c.fill_rect(Rect::new(l, bot, r - 9.0 - l, 1.0), t.s(0x1a1d1d));
     if !title.is_empty() {
-        c.text(LABEL, panel.x + 4.0, top + 1.0, t.tx(0xd2d8dc), title);
+        c.text(LABEL, panel.x + 4.0, top + 1.0, t.tx(0xd2d8dc), crate::lang::t(title));
     }
 }
 
@@ -165,9 +165,9 @@ fn device_track(c: &Canvas, track: f32) -> f32 {
     (track * k).round() / k
 }
 
-/// Width of a letter-spaced caption.
+/// Width of a letter-spaced caption, in the interface's language (`crate::lang`).
 pub fn caption_width(c: &mut Canvas, s: &str, track: f32) -> f32 {
-    caption_xs(c, 0.0, s, track).1
+    caption_xs(c, 0.0, crate::lang::t(s), track).1
 }
 
 /// Left edge of each letter of a caption starting at `x`, and the caption's width. Laid out in device pixels: the
@@ -187,8 +187,9 @@ fn caption_xs(c: &mut Canvas, x: f32, s: &str, track: f32) -> (Vec<f32>, f32) {
     (xs, w)
 }
 
-/// Letter-spaced caption with its left edge at `x`, top at `y`.
+/// Letter-spaced caption with its left edge at `x`, top at `y`, in the interface's language (`crate::lang`).
 pub fn caption_at(c: &mut Canvas, x: f32, y: f32, col: Color, s: &str, track: f32) {
+    let s = crate::lang::t(s);
     let (xs, _) = caption_xs(c, x, s, track);
     for (ch, x) in s.chars().zip(xs) {
         c.text(CAPTION, x, y, col, ch.encode_utf8(&mut [0; 4]));
@@ -213,8 +214,10 @@ pub fn caption_spaced(c: &mut Canvas, t: &Palette, cx: f32, y: f32, s: &str, dis
     caption_at(c, (cx - w / 2.0).round(), y, col, s, track);
 }
 
-/// Label left-aligned at `x`, vertically centred on `cy`; returns its width.
+/// Label left-aligned at `x`, vertically centred on `cy`, in the interface's language (`crate::lang`); returns its
+/// width.
 pub fn label(c: &mut Canvas, t: &Palette, x: f32, cy: f32, s: &str, disabled: bool) -> f32 {
+    let s = crate::lang::t(s);
     let lh = c.line_height(LABEL);
     let col = if lemon::on(t) {
         if disabled { plug::FAINT } else { os_theme::design::lemon::TEXT }
@@ -232,7 +235,7 @@ pub fn list_box(c: &mut Canvas, t: &Palette, r: Rect, text: &str, st: State) {
         lemon::field(c, r, st);
         let lh = c.line_height(LABEL);
         let col = if st.disabled { plug::FAINT } else if st.hover { Color::rgb(0xffffff) } else { os_theme::design::lemon::TEXT };
-        c.text_clip(LABEL, r.x + 7.0, (r.cy() - lh / 2.0).round(), r.w - 24.0, col, text);
+        c.text_clip(LABEL, r.x + 7.0, (r.cy() - lh / 2.0).round(), r.w - 24.0, col, crate::lang::t(text));
         let ac = if st.hover { os_theme::design::lemon::MAIN } else { plug::DIM };
         super::chevron(c, r.right() - 10.0, r.cy(), 3.5, Dir::Down, ac);
         return;
@@ -242,7 +245,7 @@ pub fn list_box(c: &mut Canvas, t: &Palette, r: Rect, text: &str, st: State) {
     c.fill_rect(Rect::new(r.x + 1.0, r.y + 2.0, r.w - 2.0, r.h - 3.0), if st.pressed { t.s(0x17181a) } else { t.s(0x1d1e1f) });
     let lh = c.line_height(LABEL);
     let col = if st.disabled { t.s(0x606364) } else if st.hover { t.tx(0xffffff) } else { t.tx(0xd2d8dc) };
-    c.text_clip(LABEL, r.x + 5.0, (r.cy() - lh / 2.0).round(), r.w - 20.0, col, text);
+    c.text_clip(LABEL, r.x + 5.0, (r.cy() - lh / 2.0).round(), r.w - 20.0, col, crate::lang::t(text));
     let ac = if st.hover { t.tx(0xc8ccce) } else { t.s(0x686c6e) };
     let (x, y) = (r.right() - 9.0, r.cy());
     let mut g = Glyph::new();
@@ -253,7 +256,7 @@ pub fn list_box(c: &mut Canvas, t: &Palette, r: Rect, text: &str, st: State) {
 /// Small push button with a text label ("Reset"), lit when `st.on`.
 pub fn text_button(c: &mut Canvas, r: Rect, s: &str, st: State) {
     let ink = lemon::plug_button(c, r, 6.0, st);
-    c.text_center(LABEL, r, ink, s);
+    c.text_center(LABEL, r, ink, crate::lang::t(s));
 }
 
 /// Vertical A / B switch (reverb type): a rounded slot with a lit square on the chosen side, letters to the right.
