@@ -84,7 +84,7 @@ pub fn paint(ui: &mut Ui, s: &State, b: &LinkBox) {
     let mode = Rect::new(r.x + 20.0, gy + 88.0, 90.0, 21.0);
     let hov = hit(ui, mode, RAct::Mode, "How to treat a note or button link (click for the next)");
     combo(ui, mode, b.mode.name(), hov);
-    ui.c.text(f, mode.right() + 8.0, mode.y + 3.0, t.text, "Mode");
+    ui.c.text(f, mode.right() + 8.0, mode.y + 3.0, t.text, os_lang::t("Mode"));
 
     // Mapping formula.
     let gy = r.y + 184.0;

@@ -46,6 +46,21 @@ use os_ui::{kit, Color, Rect};
 use crate::app::{Action, Bar, Scroll, Seg, State, Ui, Win};
 use crate::icons::{self, Icon};
 
+/// `text`, written in English in the code, in the interface's language, and `font` condensed as far as it takes for
+/// it to fit `room` px (`kit::fit_translated`; English as it is): a label in a window laid out for English, translated
+/// before it is measured.
+pub fn fit_label<'a>(ui: &mut Ui, font: os_ui::Font, text: &'a str, room: f32) -> (os_ui::Font, &'a str) {
+    let text = os_lang::t(text);
+    (kit::fit_translated(ui.c, font, text, room), text)
+}
+
+/// Template `template` (English, as written in the code, with one `{}`) in the interface's language, split where its
+/// value goes: the text before it and after it, for a value drawn in a colour of its own where the language puts it.
+pub fn template_parts(template: &str) -> (&str, &str) {
+    let t = os_lang::t(template);
+    t.split_once("{}").or_else(|| t.split_once("{0}")).unwrap_or((t, ""))
+}
+
 /// Per-frame values that don't live in `State`.
 pub struct FrameInfo {
     pub title: String,

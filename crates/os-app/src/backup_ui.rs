@@ -26,7 +26,7 @@ impl App {
                 // A project loading or an export rendering: at a later tick.
                 None => return,
                 Some(Err(e)) => {
-                    self.state.message = Some(format!("Backup failed: {e}"));
+                    self.state.message = Some(os_lang::tr!("Backup failed: {}", e));
                     self.invalidate();
                 }
                 Some(Ok(_)) => {}

@@ -1204,7 +1204,7 @@ fn name_panel(ui: &mut Ui, s: &State, e: &crate::theme_library::NameEdit, win: R
         ui.c.text(f, x, y, t.text, text);
         ui.c.pop_clip();
     } else {
-        ui.c.text_clip(Font::new(13), field.x, field.y + 4.0, field.w, t.text_dim, "The file goes from your themes folder.");
+        ui.c.text_clip(Font::new(13), field.x, field.y + 4.0, field.w, t.text_dim, os_lang::t("The file goes from your themes folder."));
     }
     for (b, act, label, hint) in [
         (ok, SAct::NameOk, e.target.ok(), "Enter"),
@@ -1316,7 +1316,7 @@ fn picker(ui: &mut Ui, s: &State, p: &crate::theme_adjust::Picker, win: Rect) {
     } else {
         kit::bordered(ui.c, b, 2.0, t.s(0x161819), kit::face(t.s(0x212425), kit::State::hover(hov)));
     }
-    ui.c.text_center(Font::new(13), b, if hov { t.glyph } else { t.text }, "Revert");
+    ui.c.text_center(Font::new(13), b, if hov { t.glyph } else { t.text }, os_lang::t("Revert"));
 }
 
 /// Tab rects in window `r`: text width + 10 px each side, 11 px apart, 15 px more between groups. When that is wider
@@ -1710,7 +1710,7 @@ fn paint_row_at(ui: &mut Ui, s: &State, group: &'static str, row: &Row, g: Rect,
             let (cx, cy) = (b.right() + 20.0, cy);
             ui.c.fill_circle(cx, cy, 8.0, warn);
             ui.c.text_center(Font::new(13).bold(), Rect::new(cx - 8.0, cy - 8.0, 16.0, 16.0), Color::rgb(0x1a1a1a), "!");
-            ui.c.text_clip(f, cx + 14.0, ty, g.right() - 12.0 - (cx + 14.0), t.text, "Text is hard to read on some surfaces with these colours.");
+            ui.c.text_clip(f, cx + 14.0, ty, g.right() - 12.0 - (cx + 14.0), t.text, os_lang::t("Text is hard to read on some surfaces with these colours."));
         }
         // The applied theme's values and colours, edited live (spec: ui/theme-presets.md §C, `crate::theme_adjust`).
         Row::ThemeKnobs => {
@@ -1722,7 +1722,7 @@ fn paint_row_at(ui: &mut Ui, s: &State, group: &'static str, row: &Row, g: Rect,
                 let v = adj::knob_value(&th, i);
                 let act = Action::Settings(SAct::ThemeKnob(i as u8));
                 let held = ui.held(&act);
-                let hint = format!("{} (drag or scroll; middle click: the theme's own value)", k.text(v));
+                let hint = os_lang::tr!("{} (drag or scroll; middle click: the theme's own value)", k.text(v));
                 let hov = ui.hit(Rect::new(cx - 28.0, y + 4.0, 56.0, 58.0), act, hint);
                 kit::knob(ui.c, t, cx, y + 24.0, 14.0, k.pos(v), true, kit::KnobLook::Ring, kit::State::hover(hov || held));
                 ui.c.text_center(Font::new(13), Rect::new(cx - 30.0, y + 42.0, 60.0, 18.0), t.text, k.label);
@@ -1732,10 +1732,10 @@ fn paint_row_at(ui: &mut Ui, s: &State, group: &'static str, row: &Row, g: Rect,
                 let (cx, cy) = (x0 + 28.0 + i as f32 * 61.0, y + 92.0);
                 let parts = adj::parts(&text, i);
                 let cr = Rect::new(cx - 16.0, cy - 16.0, 32.0, 32.0);
-                let hint = format!("{k} colour: click to pick");
+                let hint = os_lang::tr!("{} colour: click to pick", k);
                 let hov = if i == adj::STEPS {
-                    let l = ui.hit(Rect::new(cr.x, cr.y, 16.0, 32.0), Action::Settings(SAct::Swatch(i as u8, 0)), format!("{k} colour (even groups): click to pick"));
-                    let r = ui.hit(Rect::new(cx, cr.y, 16.0, 32.0), Action::Settings(SAct::Swatch(i as u8, 1)), format!("{k} colour (odd groups): click to pick"));
+                    let l = ui.hit(Rect::new(cr.x, cr.y, 16.0, 32.0), Action::Settings(SAct::Swatch(i as u8, 0)), os_lang::tr!("{} colour (even groups): click to pick", k));
+                    let r = ui.hit(Rect::new(cx, cr.y, 16.0, 32.0), Action::Settings(SAct::Swatch(i as u8, 1)), os_lang::tr!("{} colour (odd groups): click to pick", k));
                     l || r
                 } else {
                     ui.hit(cr, Action::Settings(SAct::Swatch(i as u8, 0)), hint)
@@ -1802,7 +1802,7 @@ fn paint_row_at(ui: &mut Ui, s: &State, group: &'static str, row: &Row, g: Rect,
             let small = Font::new(13);
             let lh = ui.c.line_height(small);
             let ty = (r.cy() - lh).round();
-            ui.c.text(small, r.right() + 8.0, ty, t.text_dim, "ASIO is a registered trademark of");
+            ui.c.text(small, r.right() + 8.0, ty, t.text_dim, os_lang::t("ASIO is a registered trademark of"));
             ui.c.text(small, r.right() + 8.0, ty + lh, t.text_dim, "Steinberg Media Technologies GmbH.");
         }
     }
@@ -2049,7 +2049,7 @@ fn folders(ui: &mut Ui, list: &[(String, &'static str, bool, bool)], b: Rect) {
 fn prefer(ui: &mut Ui, cur: Prefer, x0: f32, y: f32, ty: f32) {
     let t = ui.t;
     let f = LABEL;
-    let lw = ui.c.text(f, x0, ty, t.text, "Preferred format");
+    let lw = ui.c.text(f, x0, ty, t.text, os_lang::t("Preferred format"));
     let lemon = super::lemon(ui);
     let mut x = x0 + lw + 12.0;
     for p in [Prefer::Vst3, Prefer::Clap, Prefer::Vst2] {
@@ -2169,7 +2169,7 @@ fn table(ui: &mut Ui, s: &State, area: Rect) {
     let tx = fr.x + 23.0;
     let ty = (fr.cy() - lh / 2.0).round();
     if d.find.is_empty() && !d.finding {
-        ui.c.text(f, tx, ty, t.text_dim, "Find");
+        ui.c.text(f, tx, ty, t.text_dim, os_lang::t("Find"));
     } else {
         ui.c.text_clip(f, tx, ty, fr.w - 30.0, t.text, &d.find);
         if d.finding {

@@ -56,13 +56,13 @@ impl App {
             match capture::open_input(&input.device) {
                 Ok(s) => Some(s),
                 Err(e) => {
-                    self.state.message = Some(format!("Audio input: {e}"));
+                    self.state.message = Some(os_lang::tr!("Audio input: {}", e));
                     return self.invalidate();
                 }
             }
         };
         if let Err(e) = self.one_click_begin(input, stream, editor) {
-            self.state.message = Some(format!("Audio recording: {e}"));
+            self.state.message = Some(os_lang::tr!("Audio recording: {}", e));
             return self.invalidate();
         }
         if !self.state.song_mode() {

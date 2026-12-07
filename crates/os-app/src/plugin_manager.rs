@@ -43,7 +43,7 @@ impl App {
                 self.state.plugdb.prefs.remove_folder(&d.path);
                 self.prefs_changed();
                 self.start_scan(Mode::Changed);
-                self.state.message = Some(format!("Removed search folder {}", d.path.display()));
+                self.state.message = Some(os_lang::tr!("Removed search folder {}", d.path.display()));
             }
             Plug::Prefer(p) => {
                 self.state.plugdb.prefs.prefer = p;

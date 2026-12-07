@@ -268,7 +268,7 @@ impl App {
         let s = &mut self.state;
         if s.browser_index.poll() {
             if s.browser_index.cut() {
-                s.message = Some(format!("Browser index: the folders hold more than {} entries; a search finds the first ones", crate::browser_index::MAX_ENTRIES));
+                s.message = Some(os_lang::tr!("Browser index: the folders hold more than {} entries; a search finds the first ones", crate::browser_index::MAX_ENTRIES));
             }
             if !s.browser_search.is_empty() {
                 s.browser_scroll = s.browser_scroll.min(view::max_scroll(s));
@@ -805,7 +805,7 @@ impl App {
         s.browser_open.insert(key.clone());
         select(s, &key);
         reveal(s);
-        s.message = Some(format!("Browser: added {}", path.display()));
+        s.message = Some(os_lang::tr!("Browser: added {}", path.display()));
         self.invalidate();
     }
 
@@ -1371,7 +1371,7 @@ fn find(s: &mut crate::app::State, dir: isize) -> Option<String> {
     }
     let rows = view::rows(s);
     let Some(i) = step(s, &rows, dir, |r| view::matches(s, r, &q)) else {
-        return Some(format!("\"{}\" not found", s.browser_search));
+        return Some(os_lang::tr!("\"{}\" not found", s.browser_search));
     };
     let key = rows[i].key.clone();
     select(s, &key);
@@ -1406,7 +1406,7 @@ fn send_sample(s: &mut crate::app::State, path: &str, label: &str) -> Option<Str
     if let Err(e) = crate::control_ui::command(s, crate::history::LOAD_SAMPLE, None, vec![crate::control::command::Command::LoadSample { channel, path }]) {
         return Some(e);
     }
-    Some(format!("Sent {label} to the selected channel"))
+    Some(os_lang::tr!("Sent {} to the selected channel", label))
 }
 
 #[cfg(test)]

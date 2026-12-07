@@ -41,6 +41,13 @@ fn label(ui: &mut Ui, f: Font, x: f32, cy: f32, align: i8, col: Color, s: &str) 
     ui.c.text(f, x.round(), (cy - lh / 2.0).round(), col, s);
 }
 
+/// `label` for text written in the code: in the interface's language, condensed to fit `room` px.
+#[allow(clippy::too_many_arguments)]
+fn tlabel(ui: &mut Ui, f: Font, x: f32, cy: f32, align: i8, col: Color, s: &str, room: f32) {
+    let (f, s) = super::fit_label(ui, f, s, room);
+    label(ui, f, x, cy, align, col, s);
+}
+
 pub fn paint(ui: &mut Ui, s: &State, _f: &FrameInfo) {
     let t = ui.t;
     let win = rect(s);
@@ -57,7 +64,7 @@ pub fn paint(ui: &mut Ui, s: &State, _f: &FrameInfo) {
     }
     ui.hit(win, Action::Swallow, "");
     ui.hit(at(1.0, 1.0, SIZE.0 - 30.0, 26.0), Action::WinDrag(Win::Arp), "");
-    label(ui, Font::new(17), x0 + 7.0, y0 + 14.0, -1, t.text, "Piano roll - arpeggiator");
+    tlabel(ui, Font::new(17), x0 + 7.0, y0 + 14.0, -1, t.text, "Piano roll - arpeggiator", 270.0);
     let close = at(284.0, 10.0, 10.0, 10.0);
     let hov = ui.hit(close.outset(4.0), Action::CloseWin(Win::Arp), "Close (puts the notes back)");
     icons::draw(ui.c, Icon::Close, close.outset(1.0), if hov { t.tx(0xffffff) } else { t.glyph });
@@ -75,7 +82,7 @@ pub fn paint(ui: &mut Ui, s: &State, _f: &FrameInfo) {
 
     // Pattern: its name, the folder button, the ▸ menu.
     boxed(ui, at(6.0, 28.0, 288.0, 28.0));
-    label(ui, lf, x0 + 14.0, y0 + 42.0, -1, t.text_dim, "Pattern");
+    tlabel(ui, lf, x0 + 14.0, y0 + 42.0, -1, t.text_dim, "Pattern", 50.0);
     label(ui, lf, x0 + 68.0, y0 + 42.0, -1, t.text, &s.arp.pattern.name);
     for (r, act, hint) in [(at(240.0, 31.0, 31.0, 22.0), Act::Folder, "Load a pattern file"), (at(273.0, 31.0, 19.0, 22.0), Act::Menu(Menu::Pattern), "Pick a pattern")] {
         let hov = ui.hit(r, Action::Arp(act), hint);
@@ -90,22 +97,23 @@ pub fn paint(ui: &mut Ui, s: &State, _f: &FrameInfo) {
 
     // Options.
     boxed(ui, at(6.0, 63.0, 288.0, 224.0));
-    label(ui, lf, x0 + 10.0, y0 + 72.0, -1, t.text, "Options");
+    tlabel(ui, lf, x0 + 10.0, y0 + 72.0, -1, t.text, "Options", 280.0);
     let menu = |ui: &mut Ui, y: f32, text: &str, m: Menu, hint: &'static str, off: bool| {
         let r = at(91.0, y - 9.0, 72.0, 18.0);
         let hov = !off && ui.hit(r, Action::Arp(Act::Menu(m)), hint);
-        kit::combo(ui.c, t, r, text, Font::new(13), kit::State::new(hov, false, false).with_disabled(off));
+        kit::combo(ui.c, t, r, os_lang::t(text), Font::new(13), kit::State::new(hov, false, false).with_disabled(off));
     };
-    let side = |ui: &mut Ui, x: f32, y: f32, s: &str, off: bool| label(ui, lf, x0 + x, y0 + y, 1, if off { t.text_faint } else { t.text }, s);
-    side(ui, 68.0, 103.0, "Pattern", false);
+    // Right-aligned at `x`, in `room` px.
+    let side = |ui: &mut Ui, x: f32, y: f32, s: &str, room: f32| tlabel(ui, lf, x0 + x, y0 + y, 1, t.text, s, room);
+    side(ui, 68.0, 103.0, "Pattern", 56.0);
     menu(ui, 103.0, set.order.name(), Menu::Order, "Pattern direction: Normal, Flip or Alternate", false);
-    side(ui, 51.0, 134.0, "Range", false);
+    side(ui, 51.0, 134.0, "Range", 40.0);
     let range = at(57.0, 124.0, 28.0, 20.0);
     let id = KnobId::Arp(Knob::Range);
     let hov = ui.hit(range, Action::Knob(id), s.knob_text(id));
     kit::combo(ui.c, t, range, &set.range_text(), Font::new(13), kit::State::new(hov, false, false));
     menu(ui, 134.0, set.range_order.name(), Menu::RangeOrder, "Range direction: Normal, Flip or Alternate", set.range == 1);
-    side(ui, 51.0, 165.0, "Sync", false);
+    side(ui, 51.0, 165.0, "Sync", 40.0);
     menu(ui, 165.0, set.sync.name(), Menu::Sync, "Where the pattern restarts: Time, Block or Chord", false);
 
     let knob = |ui: &mut Ui, cx: f32, cy: f32, r: f32, k: Knob| {
@@ -114,18 +122,18 @@ pub fn paint(ui: &mut Ui, s: &State, _f: &FrameInfo) {
         ui.hit(Rect::new(cx - r - 2.0, cy - r - 2.0, 2.0 * r + 4.0, 2.0 * r + 4.0), Action::Knob(id), s.knob_text(id));
         super::knob(ui, cx, cy, r, s.knob_at(id, cx, cy, r + 2.0), k == Knob::TimeMul, t.text, t.text_dim);
     };
-    side(ui, 241.0, 103.0, "Time mul", false);
+    side(ui, 241.0, 103.0, "Time mul", 72.0);
     knob(ui, 264.0, 104.0, 13.0, Knob::TimeMul);
-    side(ui, 241.0, 165.0, "Gate", false);
+    side(ui, 241.0, 165.0, "Gate", 72.0);
     knob(ui, 265.0, 166.0, 13.0, Knob::Gate);
 
     // Levels.
-    side(ui, 52.0, 221.0, "Levels", false);
+    side(ui, 52.0, 221.0, "Levels", 41.0);
     for (i, (&cx, &(name, ..))) in [74.0, 108.0, 142.0, 182.0, 216.0, 256.0].iter().zip(LEVELS.iter()).enumerate() {
         knob(ui, cx, 221.0, 13.0, Knob::Level(i as u8));
         let ring = t.h(LEVEL_COLOURS[i]);
         ui.c.stroke_circle(x0 + cx, y0 + 221.0, 14.5, 1.5, ring);
-        label(ui, small, x0 + cx, y0 + 243.0, 0, t.text_dim, name);
+        tlabel(ui, small, x0 + cx, y0 + 243.0, 0, t.text_dim, name, 33.0);
     }
 
     // Group notes.
@@ -136,12 +144,12 @@ pub fn paint(ui: &mut Ui, s: &State, _f: &FrameInfo) {
     } else {
         super::led(ui, x0 + 19.0, y0 + 272.0, set.group);
     }
-    label(ui, Font::new(13), x0 + 29.0, y0 + 272.0, -1, if hov { t.tx(0xffffff) } else { t.text }, "Group notes");
+    tlabel(ui, Font::new(13), x0 + 29.0, y0 + 272.0, -1, if hov { t.tx(0xffffff) } else { t.text }, "Group notes", 92.0);
 
     // Reset, Accept.
     for (r, act, name, hint) in [(at(6.0, 295.0, 59.0, 28.0), Act::Reset, "Reset", "Reset every control"), (at(235.0, 295.0, 59.0, 28.0), Act::Accept, "Accept", "Accept the arpeggio")] {
         let hov = ui.hit(r, Action::Arp(act), hint);
         super::button_face(ui, r, if hov { Look::Hover } else { Look::Off });
-        label(ui, lf, r.cx(), r.cy(), 0, if hov { t.tx(0xffffff) } else { t.text }, name);
+        tlabel(ui, lf, r.cx(), r.cy(), 0, if hov { t.tx(0xffffff) } else { t.text }, name, r.w - 6.0);
     }
 }

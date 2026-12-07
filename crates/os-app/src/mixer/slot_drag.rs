@@ -42,7 +42,7 @@ pub fn arm_move(app: &mut App, armed: Option<Action>) -> bool {
     let Some(p) = track(&app.state.session, t).and_then(|m| m.slots.get(usize::from(k))?.clone()) else { return false };
     app.state.playlist.popup = None;
     app.drag = Some(Drag::SlotCopy { track: t, slot: k });
-    app.hint = std::borrow::Cow::Owned(format!("Dragging {}.fst", p.name));
+    app.hint = std::borrow::Cow::Owned(os_lang::tr!("Dragging {}.fst", p.name));
     app.invalidate();
     true
 }
@@ -134,7 +134,7 @@ pub fn sample_to_strip(app: &mut App, path: String, n: u16) -> Option<String> {
     }
     select(s, n, false);
     s.session.dirty = true;
-    Some(format!("{} loaded in Lemon Sampler, into {}", stem.unwrap_or_default(), name(&s.session, n)))
+    Some(os_lang::tr!("{} loaded in Lemon Sampler, into {}", stem.unwrap_or_default(), crate::mixer::shown_name(&s.session, n)))
 }
 
 #[cfg(test)]

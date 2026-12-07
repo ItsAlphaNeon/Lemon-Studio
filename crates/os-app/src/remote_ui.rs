@@ -72,7 +72,7 @@ impl App {
             b.port = port;
             b.ch = ch;
             b.cc = Some(cc);
-            self.state.message = Some(format!("Detected: channel {}, controller {cc}", ch + 1));
+            self.state.message = Some(os_lang::tr!("Detected: channel {}, controller {}", ch + 1, cc));
             if crate::prefs::check(&crate::prefs::AUTO_ACCEPT) {
                 self.link_accept();
             }
@@ -88,7 +88,7 @@ impl App {
                 add(&self.state.session.settings, l, true);
                 self.remote.sync(&self.state.session.settings);
                 let name = crate::typein_ui::caption(&self.state, t);
-                self.state.message = Some(format!("Linked channel {}, controller {cc} to {}", ch + 1, name.trim_start_matches("Value for ")));
+                self.state.message = Some(os_lang::tr!("Linked channel {}, controller {} to {}", ch + 1, cc, name.trim_start_matches("Value for ")));
                 if self.state.multilink.queue.is_empty() {
                     self.state.multilink.on = false;
                 }
@@ -298,7 +298,7 @@ impl App {
             Some(l) => {
                 add(&self.state.session.settings, l, b.conflicts);
                 let name = crate::typein_ui::caption(&self.state, b.target);
-                self.state.message = Some(format!("Linked channel {}, controller {} to {}", l.ch + 1, l.cc, name.trim_start_matches("Value for ")));
+                self.state.message = Some(os_lang::tr!("Linked channel {}, controller {} to {}", l.ch + 1, l.cc, name.trim_start_matches("Value for ")));
             }
             None => self.state.message = Some("No controller: nothing linked".into()),
         }
@@ -376,7 +376,7 @@ impl App {
             m.queue.push_back(t);
             let name = crate::typein_ui::caption(&self.state, t);
             let n = self.state.multilink.queue.len();
-            self.state.message = Some(format!("MIDI learn {n}: {}", name.trim_start_matches("Value for ")));
+            self.state.message = Some(os_lang::tr!("MIDI learn {}: {}", n, name.trim_start_matches("Value for ")));
         }
     }
 }

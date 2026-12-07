@@ -286,7 +286,7 @@ fn header(ui: &mut Ui, hint: &str) {
         let mut kst = ui.state(r, &t);
         kst.on = ui.st.bank == b;
         let ink = lemon::plug_button(ui.c, r, 6.0, kst);
-        ui.c.text_center(PILL, r, ink, label);
+        ui.c.text_center(PILL, r, ink, os_ui::lang::t(label));
         ui.hit(r, t);
     }
     if !hint.is_empty() {
@@ -335,6 +335,7 @@ fn grid(ui: &mut Ui, look: &Look) {
 
 /// A card with its title centred in a band and a line under the band.
 fn titled(ui: &mut Ui, r: Rect, title: &str) {
+    let title = os_ui::lang::t(title);
     lemon::plug_panel(ui.c, r);
     ui.c.fill_rect(Rect::new(r.x + 1.0, r.y + BAND, r.w - 2.0, 1.0), plug::PANEL_LINE);
     ui.c.text_center(SMALL.bold(), Rect::new(r.x, r.y, r.w, BAND), plug::DIM, title);
@@ -371,7 +372,7 @@ fn knob(ui: &mut Ui, cx: f32, cy: f32, f: Field, v: Option<i32>, caption: &str) 
 
 /// The chosen pad: its name, key and cut groups, and its volume, pan and tune.
 fn pad_card(ui: &mut Ui, pad: Option<&Pad>, n: usize) {
-    titled(ui, PAD_CARD, &format!("PAD {}{}", if n >= 16 { "B" } else { "A" }, n % 16 + 1));
+    titled(ui, PAD_CARD, &os_ui::lang::tr!("PAD {}", format!("{}{}", if n >= 16 { "B" } else { "A" }, n % 16 + 1)));
     lemon::field(ui.c, NAME, Kst { disabled: pad.is_none(), ..Kst::NORMAL });
     let name = pad.map(|p| p.name.clone()).filter(|s| !s.is_empty()).unwrap_or_else(|| "(no name)".into());
     ui.c.text_center(LABEL, NAME, if pad.is_some_and(|p| !p.name.is_empty()) { brand::TEXT } else { plug::FAINT }, &name);
@@ -388,7 +389,7 @@ fn pad_card(ui: &mut Ui, pad: Option<&Pad>, n: usize) {
 fn layer_card(ui: &mut Ui, pad: Option<&Pad>, layer: usize, loaded: bool) {
     let n = pad.map_or(0, |p| p.layers.len());
     let layer = layer.min(n.saturating_sub(1));
-    titled(ui, LAYER_CARD, &if n == 0 { "LAYER".to_string() } else { format!("LAYER {} OF {n}", layer + 1) });
+    titled(ui, LAYER_CARD, &if n == 0 { "LAYER".to_string() } else { os_ui::lang::tr!("LAYER {} OF {}", layer + 1, n) });
     for (r, t, left) in [(PREV, Target::Prev, true), (NEXT, Target::Next, false)] {
         let enabled = if left { layer > 0 } else { layer + 1 < n };
         let kst = ui.state(r, &t);
@@ -409,7 +410,7 @@ fn layer_card(ui: &mut Ui, pad: Option<&Pad>, layer: usize, loaded: bool) {
     ui.c.text(LABEL, SAMPLE.x + 6.0, SAMPLE.cy() - 7.0, col, &s);
     let kst = ui.state(LOAD, &Target::Load);
     let ink = lemon::plug_button(ui.c, LOAD, 6.0, kst);
-    ui.c.text_center(PILL, LOAD, ink, "LOAD");
+    ui.c.text_center(PILL, LOAD, ink, os_ui::lang::t("LOAD"));
     ui.hit(LOAD, Target::Load);
     let v = |f: Field| pad.and_then(|p| value(p, layer, f));
     value_box(ui, BOX_X[0], LAYER_BOX_Y, Field::VelLo, v(Field::VelLo), "VEL LOW");

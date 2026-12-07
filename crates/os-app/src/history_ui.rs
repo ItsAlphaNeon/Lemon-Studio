@@ -79,7 +79,7 @@ pub fn go_to(s: &mut State, p: usize) -> Option<String> {
         redo(s);
     }
     let name = if p == 0 { LAST_RESET } else { &s.session.history.steps[p - 1].name };
-    Some(format!("History: {}", lower(name)))
+    Some(os_lang::tr!("History: {}", lower(name)))
 }
 
 #[cfg(test)]

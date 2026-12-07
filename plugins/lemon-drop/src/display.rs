@@ -141,7 +141,7 @@ pub fn paint(c: &mut Canvas, st: &State, a: &Analyzer, area: Rect, ptr: Pointer)
         hint(c, st, a, inn, mode, x, y);
     }
     if ptr.held {
-        c.text_right(Font::new(9), inn.right() - 8.0, inn.bottom() - 16.0, color(st, LABELS, 1.0), "HOLD");
+        c.text_right(Font::new(9), inn.right() - 8.0, inn.bottom() - 16.0, color(st, LABELS, 1.0), os_ui::lang::t("HOLD"));
     }
     c.pop_clip();
     if st.glow && st.background {

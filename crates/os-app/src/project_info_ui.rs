@@ -169,7 +169,7 @@ impl App {
         accept_info(s);
         set_info(s, &[(InfoField::Genre, genre.unwrap_or(""))]);
         self.invalidate();
-        Some(format!("Genre: {}", genre.unwrap_or("(none)")))
+        Some(os_lang::tr!("Genre: {}", genre.unwrap_or(os_lang::t("(none)"))))
     }
 
     /// Lemon Studio's main window came to the foreground (`on`) or left it: the working time counts only while it is in
@@ -204,7 +204,7 @@ impl App {
     pub fn toggle_show_info(&mut self) {
         let on = self.state.session.project.show_info != Some(true);
         self.state.session.set_show_info(on);
-        self.state.message = Some(format!("Show info on opening: {}", if on { "on" } else { "off" }));
+        self.state.message = Some(os_lang::tr!("Show info on opening: {}", os_lang::t(if on { "on" } else { "off" })));
     }
 
     /// A click on the Song info box closes it, as does a click anywhere else in the main window or in a plugin window.

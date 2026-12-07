@@ -4064,3 +4064,987 @@ msgstr "{} (memoria usada: {} MB)"
 
 msgid "{}: not available yet"
 msgstr "{}: aún no disponible"
+
+msgid "Arranger - {}  ›  {}  ›"
+msgstr "Organizador - {}  ›  {}  ›"
+
+msgid "Arrangement"
+msgstr "Arreglo"
+
+msgid "Piano roll - {}"
+msgstr "Piano roll - {}"
+
+msgid "Piano roll - limiter / transposer"
+msgstr "Piano roll - limitador / transpositor"
+
+msgid "Mixer - {}"
+msgstr "Mezclador - {}"
+
+msgid "Note properties - {}"
+msgstr "Propiedades de la nota - {}"
+
+msgid "Step properties -"
+msgstr "Propiedades del paso -"
+
+msgid "slide to {}"
+msgstr "deslizar a {}"
+
+msgid "porta to {}"
+msgstr "portamento a {}"
+
+msgid "Events - {}"
+msgstr "Eventos - {}"
+
+msgid "Container ({})"
+msgstr "Contenedor ({})"
+
+msgid "Track {}"
+msgstr "Pista {}"
+
+msgid "Pattern {}"
+msgstr "Patrón {}"
+
+msgid "Channel {}"
+msgstr "Canal {}"
+
+msgid "Bus {}"
+msgstr "Bus {}"
+
+msgid "Slot {}"
+msgstr "Ranura {}"
+
+msgid "[untitled]"
+msgstr "[sin título]"
+
+msgid "Custom"
+msgstr "Personalizado"
+
+msgid "Control"
+msgstr "Control"
+
+msgid "Color"
+msgstr "Color"
+
+msgid "Normal"
+msgstr "Normal"
+
+msgid "Above"
+msgstr "Encima"
+
+msgid "Freeze"
+msgstr "Congelar"
+
+msgid "Pads"
+msgstr "Pads"
+
+msgid "Peak"
+msgstr "Pico"
+
+msgid "Total"
+msgstr "Total"
+
+msgid "EQ"
+msgstr "EQ"
+
+msgid "MIDI"
+msgstr "MIDI"
+
+msgid "Quantize end time"
+msgstr "Cuantizar el final"
+
+msgid "Reset on transport"
+msgstr "Reiniciar con el transporte"
+
+msgid "Wrap to top / bottom"
+msgstr "Envolver arriba / abajo"
+
+msgid "Key / scale"
+msgstr "Tono / escala"
+
+msgid "Key / scale restriction"
+msgstr "Restricción de tono / escala"
+
+msgid "Keyboard range ({}..{}) / transpose"
+msgstr "Rango del teclado ({}..{}) / transponer"
+
+msgid "Next seed (now {})"
+msgstr "Semilla siguiente (ahora {})"
+
+msgid "Previous seed (now {})"
+msgstr "Semilla anterior (ahora {})"
+
+msgid "Color group / MIDI channel {}"
+msgstr "Grupo de color / canal MIDI {}"
+
+msgid "MOD X"
+msgstr "MOD X"
+
+msgid "MOD Y"
+msgstr "MOD Y"
+
+msgid "PAN"
+msgstr "PAN"
+
+msgid "VEL"
+msgstr "VEL"
+
+msgid "REL"
+msgstr "LIB"
+
+msgid "PITCH"
+msgstr "TONO"
+
+msgid "REPEAT"
+msgstr "REPET"
+
+msgid "VOL"
+msgstr "VOL"
+
+msgid "LFO"
+msgstr "LFO"
+
+msgid "DRY"
+msgstr "SECO"
+
+msgid "WET"
+msgstr "HÚMEDO"
+
+msgid "FX"
+msgstr "FX"
+
+msgid "TEMPO"
+msgstr "TEMPO"
+
+msgid "{} cents"
+msgstr "{} centésimas"
+
+msgid "{}% to {}%"
+msgstr "{}% a {}%"
+
+msgid "{} wet: {}%"
+msgstr "{} húmedo: {}%"
+
+msgid "{} dry: {}%"
+msgstr "{} seco: {}%"
+
+msgid "(empty - plays the built-in pluck)"
+msgstr "(vacío: suena el pluck integrado)"
+
+msgid "(empty)"
+msgstr "(vacío)"
+
+msgid "(not available)"
+msgstr "(no disponible)"
+
+msgid "- nudge"
+msgstr "- empujar"
+
+msgid "nudge +"
+msgstr "empujar +"
+
+msgid "now"
+msgstr "ahora"
+
+msgid "log"
+msgstr "registro"
+
+msgid "Synth"
+msgstr "Sintetizador"
+
+msgid "Others"
+msgstr "Otros"
+
+msgid "Favourites"
+msgstr "Favoritos"
+
+msgid "Add effect"
+msgstr "Añadir efecto"
+
+msgid "Add plugin"
+msgstr "Añadir plugin"
+
+msgid "No plugin matches"
+msgstr "Ningún plugin coincide"
+
+msgid "No plugins are hosted"
+msgstr "No se aloja ningún plugin"
+
+msgid "No favorites yet: right-click a file or a plugin, tick Favorite"
+msgstr "Aún no hay favoritos: haz clic derecho en un archivo o un plugin y marca Favorito"
+
+msgid "{} of {}"
+msgstr "{} de {}"
+
+msgid "{} plugin"
+msgstr "{} plugin"
+
+msgid "{} plugins"
+msgstr "{} plugins"
+
+msgid "Add {} (Shift+click: keep the palette open)"
+msgstr "Añadir {} (Shift+clic: mantener la paleta abierta)"
+
+msgid "Points"
+msgstr "Puntos"
+
+msgid "Container"
+msgstr "Contenedor"
+
+msgid "Target links"
+msgstr "Destinos enlazados"
+
+msgid "Abort"
+msgstr "Cancelar"
+
+msgid "Current  {}dB  {}"
+msgstr "Actual  {}dB  {}"
+
+msgid "Track latency  {}"
+msgstr "Latencia de la pista  {}"
+
+msgid "Input latency  {}"
+msgstr "Latencia de entrada  {}"
+
+msgid "Record to: {}"
+msgstr "Grabar en: {}"
+
+msgid "Remove the send from {} to {}"
+msgstr "Quitar el envío de {} a {}"
+
+msgid "Enable send from {} to {}  Ctrl/Shift"
+msgstr "Activar el envío de {} a {}  Ctrl/Shift"
+
+msgid "FX slot {} options"
+msgstr "Opciones de la ranura de efectos {}"
+
+msgid "Target mixer track: {}"
+msgstr "Pista del mezclador destino: {}"
+
+msgid "Target mixer track: {}  (double-click)"
+msgstr "Pista del mezclador destino: {}  (doble clic)"
+
+msgid "Step {} - click to toggle"
+msgstr "Paso {}: clic para activar o desactivar"
+
+msgid "Step parameters: {} - click / drag to set (left or right button)"
+msgstr "Parámetros del paso: {}; clic / arrastrar para ajustar (botón izquierdo o derecho)"
+
+msgid "Open {}'s window (right-click: its menu)"
+msgstr "Abrir la ventana de {} (clic derecho: su menú)"
+
+msgid "{} was not found (right-click: its menu)"
+msgstr "No se encontró {} (clic derecho: su menú)"
+
+msgid "Touch controller: {}"
+msgstr "Controlador táctil: {}"
+
+msgid "Sort by {} (click again to reverse)"
+msgstr "Ordenar por {} (clic de nuevo para invertir)"
+
+msgid "Unknown type {}"
+msgstr "Tipo desconocido {}"
+
+msgid "{}  -  velocity {}%"
+msgstr "{}  -  velocidad {}%"
+
+msgid "Snap: {}"
+msgstr "Ajuste: {}"
+
+msgid "Drag panels to and from the toolbar"
+msgstr "Arrastra los paneles hacia la barra de herramientas o fuera de ella"
+
+msgid "Preset: {}"
+msgstr "Preajuste: {}"
+
+msgid "{} is on the toolbar"
+msgstr "{} está en la barra de herramientas"
+
+msgid "{} - drag onto the toolbar"
+msgstr "{}: arrástralo a la barra de herramientas"
+
+msgid "{} - drag to move it, onto the palette to take it off"
+msgstr "{}: arrástralo para moverlo, o a la paleta para quitarlo"
+
+msgid "The toolbar in {}"
+msgstr "La barra de herramientas en {}"
+
+msgid "1 row"
+msgstr "1 fila"
+
+msgid "2 rows"
+msgstr "2 filas"
+
+msgid "Logo"
+msgstr "Logo"
+
+msgid "CPU and memory"
+msgstr "CPU y memoria"
+
+msgid "Caption buttons"
+msgstr "Botones de la barra de título"
+
+msgid "Flexible space"
+msgstr "Espacio flexible"
+
+msgid "Global snap"
+msgstr "Ajuste global"
+
+msgid "Hint panel"
+msgstr "Panel de pistas"
+
+msgid "Main pitch"
+msgstr "Tono principal"
+
+msgid "Main volume"
+msgstr "Volumen principal"
+
+msgid "Menu bar"
+msgstr "Barra de menús"
+
+msgid "Mode buttons"
+msgstr "Botones de modo"
+
+msgid "Output monitor"
+msgstr "Monitor de salida"
+
+msgid "Pattern picker"
+msgstr "Selector de patrones"
+
+msgid "Pickers and tools"
+msgstr "Selectores y herramientas"
+
+msgid "Song position"
+msgstr "Posición de la canción"
+
+msgid "Space"
+msgstr "Espacio"
+
+msgid "Time display"
+msgstr "Indicador de tiempo"
+
+msgid "Transport"
+msgstr "Transporte"
+
+msgid "Utility buttons"
+msgstr "Botones de utilidades"
+
+msgid "Window buttons"
+msgstr "Botones de ventana"
+
+msgid "Classic"
+msgstr "Clásico"
+
+msgid "Hint first"
+msgstr "Pistas primero"
+
+msgid "Menu first"
+msgstr "Menú primero"
+
+msgid "Menu first, caption left"
+msgstr "Menú primero, título a la izquierda"
+
+msgid "Streamlined"
+msgstr "Simplificado"
+
+msgid "Compact"
+msgstr "Compacto"
+
+msgid "One row"
+msgstr "Una fila"
+
+msgid "One row, centered"
+msgstr "Una fila, centrada"
+
+msgid "Toolbar preset: {}"
+msgstr "Preajuste de la barra de herramientas: {}"
+
+msgid "Markers"
+msgstr "Marcadores"
+
+msgid "Settings…"
+msgstr "Ajustes…"
+
+msgid "Services"
+msgstr "Servicios"
+
+msgid "Hide Lemon Studio"
+msgstr "Ocultar Lemon Studio"
+
+msgid "Hide Others"
+msgstr "Ocultar los demás"
+
+msgid "Show All"
+msgstr "Mostrar todo"
+
+msgid "Quit Lemon Studio"
+msgstr "Salir de Lemon Studio"
+
+msgid "RECORDING"
+msgstr "GRABANDO"
+
+msgid "PAD {}"
+msgstr "PAD {}"
+
+msgid "LAYER"
+msgstr "CAPA"
+
+msgid "LAYER {} OF {}"
+msgstr "CAPA {} DE {}"
+
+msgid "KEEP PITCH"
+msgstr "MANTENER TONO"
+
+msgid "TEMPO SYNC"
+msgstr "SINC. TEMPO"
+
+msgid "APPEARANCE"
+msgstr "APARIENCIA"
+
+msgid "COLORS"
+msgstr "COLORES"
+
+msgid "INPUT"
+msgstr "ENTRADA"
+
+msgid "MID/SIDE"
+msgstr "MID/SIDE"
+
+msgid "BEATS"
+msgstr "TIEMPOS"
+
+msgid "DUMP"
+msgstr "VOLCAR"
+
+msgid "PLAY"
+msgstr "REPRODUCIR"
+
+msgid "SLICING"
+msgstr "CORTE"
+
+msgid "ENVELOPE"
+msgstr "ENVOLVENTE"
+
+msgid "MISC"
+msgstr "VARIOS"
+
+msgid "PEAK"
+msgstr "PICO"
+
+msgid "SOLO"
+msgstr "SOLO"
+
+msgid "CENTER"
+msgstr "CENTRO"
+
+msgid "HQ ENVELOPES"
+msgstr "ENVOLVENTES HQ"
+
+msgid "ON"
+msgstr "ACT."
+
+msgid "SMOOTH"
+msgstr "SUAVE"
+
+msgid "GLOBAL"
+msgstr "GLOBAL"
+
+msgid "\"{}\" is a built-in theme's name: choose another"
+msgstr "\"{}\" es el nombre de un tema integrado: elige otro"
+
+msgid "\"{}\" not found"
+msgstr "No se encontró \"{}\""
+
+msgid "+Scene {}: 1 track"
+msgstr "+Escena {}: 1 pista"
+
+msgid "+Scene {}: {} tracks"
+msgstr "+Escena {}: {} pistas"
+
+msgid "Scene {}: 1 track"
+msgstr "Escena {}: 1 pista"
+
+msgid "Scene {}: {} tracks"
+msgstr "Escena {}: {} pistas"
+
+msgid "A container holds at most {} effects"
+msgstr "Un contenedor admite como máximo {} efectos"
+
+msgid "Added {} on {}"
+msgstr "Se añadió {} en {}"
+
+msgid "Arpeggiator: {}"
+msgstr "Arpegiador: {}"
+
+msgid "Audio input: {}"
+msgstr "Entrada de audio: {}"
+
+msgid "Audio recording: {}"
+msgstr "Grabación de audio: {}"
+
+msgid "Audio: {}"
+msgstr "Audio: {}"
+
+msgid "Audio: {}, {} Hz"
+msgstr "Audio: {}, {} Hz"
+
+msgid "Auto locate {}"
+msgstr "Localizar automáticamente {}"
+
+msgid "Auto-create audio clips {}"
+msgstr "Crear clips de audio automáticamente {}"
+
+msgid "Automatic crossfades: {}"
+msgstr "Fundidos cruzados automáticos: {}"
+
+msgid "Automatic plugin delay compensation {}"
+msgstr "Compensación automática del retardo de los plugins {}"
+
+msgid "Backup failed: {}"
+msgstr "La copia de seguridad falló: {}"
+
+msgid "Browser folder: {}"
+msgstr "Carpeta del navegador: {}"
+
+msgid "Browser index: the folders hold more than {} entries; a search finds the first ones"
+msgstr "Índice del navegador: las carpetas tienen más de {} entradas; una búsqueda encuentra las primeras"
+
+msgid "Browser name of {}: {}"
+msgstr "Nombre en el navegador de {}: {}"
+
+msgid "Browser: added {}"
+msgstr "Navegador: se añadió {}"
+
+msgid "Can't route {} to {}: it would make a loop"
+msgstr "No se puede enrutar {} a {}: haría un bucle"
+
+msgid "Captured 1 note into the pattern"
+msgstr "Se capturó 1 nota en el patrón"
+
+msgid "Captured {} notes into the pattern"
+msgstr "Se capturaron {} notas en el patrón"
+
+msgid "Channel button width: {}%"
+msgstr "Ancho de los botones del canal: {}%"
+
+msgid "Channel state {} not loaded: {}"
+msgstr "No se cargó el estado de canal {}: {}"
+
+msgid "Chopper: {}"
+msgstr "Troceador: {}"
+
+msgid "Computer keyboard octave {}"
+msgstr "Octava del teclado del ordenador {}"
+
+msgid "Could not load theme {}: {}"
+msgstr "No se pudo cargar el tema {}: {}"
+
+msgid "Could not make a folder: {}"
+msgstr "No se pudo crear la carpeta: {}"
+
+msgid "Could not open {}: {}"
+msgstr "No se pudo abrir {}: {}"
+
+msgid "Could not write {}: {}"
+msgstr "No se pudo escribir {}: {}"
+
+msgid "Couldn't create the file \"{}\".\nPlease check that no other application is currently using it."
+msgstr "No se pudo crear el archivo \"{}\".\nComprueba que ninguna otra aplicación lo esté usando."
+
+msgid "Created automation clip \"{}\""
+msgstr "Se creó el clip de automatización \"{}\""
+
+msgid "Data folder: {}"
+msgstr "Carpeta de datos: {}"
+
+msgid "Default template: {}"
+msgstr "Plantilla predeterminada: {}"
+
+msgid "Deleted {}"
+msgstr "Se eliminó {}"
+
+msgid "Detected: channel {}, controller {}"
+msgstr "Detectado: canal {}, controlador {}"
+
+msgid "Did not import {}"
+msgstr "No se importó {}"
+
+msgid "Downloading the update: {}%"
+msgstr "Descargando la actualización: {}%"
+
+msgid "Dragging {}.fst"
+msgstr "Arrastrando {}.fst"
+
+msgid "Dumped {} notes to the piano roll"
+msgstr "Se volcaron {} notas al piano roll"
+
+msgid "Export zipped project failed: {}"
+msgstr "Falló la exportación del proyecto comprimido: {}"
+
+msgid "Exported {} with {} samples"
+msgstr "Se exportó {} con {} muestras"
+
+msgid "External clock sync: {}"
+msgstr "Sincronización con reloj externo: {}"
+
+msgid "FL Studio factory content folder: {}"
+msgstr "Carpeta del contenido de fábrica de FL Studio: {}"
+
+msgid "Genre: {}"
+msgstr "Género: {}"
+
+msgid "Grouped {} clips"
+msgstr "Se agruparon {} clips"
+
+msgid "History: {}"
+msgstr "Historial: {}"
+
+msgid "Imported {} (1 channel)"
+msgstr "Se importó {} (1 canal)"
+
+msgid "Imported {} ({} channels)"
+msgstr "Se importó {} ({} canales)"
+
+msgid "Imported {} into the piano roll ({} notes)"
+msgstr "Se importó {} en el piano roll ({} notas)"
+
+msgid "Insert multiple: \"{}\" is not a number"
+msgstr "Insertar varias: \"{}\" no es un número"
+
+msgid "Inserted 1 mixer track"
+msgstr "Se insertó 1 pista del mezclador"
+
+msgid "Inserted {} mixer tracks"
+msgstr "Se insertaron {} pistas del mezclador"
+
+msgid "Lemon Studio can't replace itself in {}: that folder can't be written to. Download the new version from the release page instead."
+msgstr "Lemon Studio no puede reemplazarse a sí mismo en {}: no se puede escribir en esa carpeta. Descarga la nueva versión desde la página de versiones."
+
+msgid "Lemon Studio {} installs when Lemon Studio closes"
+msgstr "Lemon Studio {} se instala cuando se cierra Lemon Studio"
+
+msgid "Linked channel {}, controller {} to {}"
+msgstr "Se enlazó el canal {}, controlador {} a {}"
+
+msgid "Loaded channel state {}"
+msgstr "Se cargó el estado de canal {}"
+
+msgid "Loading {} in a new channel"
+msgstr "Cargando {} en un canal nuevo"
+
+msgid "Loading {} in a new effect"
+msgstr "Cargando {} en un efecto nuevo"
+
+msgid "MIDI devices: {} input(s), {} output(s)"
+msgstr "Dispositivos MIDI: {} entrada(s), {} salida(s)"
+
+msgid "MIDI input in use by another program: {}"
+msgstr "Entrada MIDI en uso por otro programa: {}"
+
+msgid "MIDI input: {}"
+msgstr "Entrada MIDI: {}"
+
+msgid "MIDI learn {}: {}"
+msgstr "Aprendizaje MIDI {}: {}"
+
+msgid "Made unique: {}"
+msgstr "Hecho único: {}"
+
+msgid "Made {}"
+msgstr "Se creó {}"
+
+msgid "Merged the clips of {}"
+msgstr "Se fusionaron los clips de {}"
+
+msgid "Merged {} automation clips"
+msgstr "Se fusionaron {} clips de automatización"
+
+msgid "Metronome sound: {}"
+msgstr "Sonido del metrónomo: {}"
+
+msgid "Metronome volume: {}"
+msgstr "Volumen del metrónomo: {}"
+
+msgid "Move {}.app to your Applications folder and open it from there: macOS runs it from a read-only copy where it is now, so it can't update itself."
+msgstr "Mueve {}.app a tu carpeta Aplicaciones y ábrelo desde allí: macOS lo ejecuta desde una copia de solo lectura donde está ahora, así que no puede actualizarse."
+
+msgid "New project from the template {}"
+msgstr "Proyecto nuevo a partir de la plantilla {}"
+
+msgid "No folder {}"
+msgstr "No existe la carpeta {}"
+
+msgid "No presets for {} yet (Save preset as... stores one)"
+msgstr "Aún no hay preajustes para {} (Guardar preajuste como... guarda uno)"
+
+msgid "Note grid highlights {}"
+msgstr "Resaltado de la cuadrícula de notas {}"
+
+msgid "Opened {}"
+msgstr "Se abrió {}"
+
+msgid "Opening {}"
+msgstr "Abriendo {}"
+
+msgid "Panning law: {}"
+msgstr "Ley de paneo: {}"
+
+msgid "Performance MIDI grid: tracks {}–{}, columns {}–{}{}"
+msgstr "Cuadrícula MIDI de interpretación: pistas {}–{}, columnas {}–{}{}"
+
+msgid "Piano roll: new notes {} {}"
+msgstr "Piano roll: notas nuevas {} {}"
+
+msgid "slide"
+msgstr "deslizamiento"
+
+msgid "portamento"
+msgstr "portamento"
+
+msgid "Play truncated notes in clips: {}"
+msgstr "Reproducir las notas truncadas en los clips: {}"
+
+msgid "Plugin: {}"
+msgstr "Plugin: {}"
+
+msgid "Preset not imported: {}"
+msgstr "No se importó el preajuste: {}"
+
+msgid "Quantizer: {}"
+msgstr "Cuantizador: {}"
+
+msgid "Recording format: {}"
+msgstr "Formato de grabación: {}"
+
+msgid "Relocate events {}"
+msgstr "Reubicar los eventos {}"
+
+msgid "Removed search folder {}"
+msgstr "Se quitó la carpeta de búsqueda {}"
+
+msgid "Removed {} from the browser"
+msgstr "Se quitó {} del navegador"
+
+msgid "Removed {} unused mixer track(s)"
+msgstr "Se quitaron {} pista(s) del mezclador sin usar"
+
+msgid "Render failed: {}: {}"
+msgstr "Falló el renderizado: {}: {}"
+
+msgid "Replaced with {}"
+msgstr "Reemplazado por {}"
+
+msgid "Reverted to {}"
+msgstr "Se revirtió a {}"
+
+msgid "Save as template failed: {}"
+msgstr "Falló guardar como plantilla: {}"
+
+msgid "Saved {}"
+msgstr "Se guardó {}"
+
+msgid "Selected {} channel(s)"
+msgstr "{} canal(es) seleccionado(s)"
+
+msgid "Selected {} channel(s) and {} playlist track(s)"
+msgstr "{} canal(es) y {} pista(s) del organizador seleccionados"
+
+msgid "Selected {} clip(s) of {}"
+msgstr "{} clip(s) de {} seleccionado(s)"
+
+msgid "Sent {} to the selected channel"
+msgstr "Se envió {} al canal seleccionado"
+
+msgid "Show chord name for selection {}"
+msgstr "Mostrar el nombre del acorde de la selección {}"
+
+msgid "Show info on opening: {}"
+msgstr "Mostrar la información al abrir: {}"
+
+msgid "Skin: {}"
+msgstr "Aspecto: {}"
+
+msgid "Snap incoming MIDI (all devices) {}"
+msgstr "Ajustar el MIDI entrante (todos los dispositivos) {}"
+
+msgid "Snap incoming MIDI (typing keyboard) {}"
+msgstr "Ajustar el MIDI entrante (teclado de escritura) {}"
+
+msgid "Snap to scale {}"
+msgstr "Ajustar a la escala {}"
+
+msgid "Stamp: only one {}"
+msgstr "Sello: solo uno {}"
+
+msgid "Swing mix {}% for {} channel(s)"
+msgstr "Mezcla de swing {}% para {} canal(es)"
+
+msgid "Tempo {} BPM"
+msgstr "Tempo {} BPM"
+
+msgid "The score log has no notes from the last {} minutes"
+msgstr "El registro de partitura no tiene notas de los últimos {} minutos"
+
+msgid "Theme: {}"
+msgstr "Tema: {}"
+
+msgid "Theme: {} (the skin's own colours)"
+msgstr "Tema: {} (los colores propios del aspecto)"
+
+msgid "This copy of Lemon Studio is not inside its {}.app, so it can't update itself."
+msgstr "Esta copia de Lemon Studio no está dentro de su {}.app, así que no puede actualizarse."
+
+msgid "Timebase: {} PPQ"
+msgstr "Base de tiempo: {} PPQ"
+
+msgid "Truncate swing notes {} for {} channel(s)"
+msgstr "Truncar las notas con swing {} para {} canal(es)"
+
+msgid "Unassigned {}"
+msgstr "Se desasignó {}"
+
+msgid "Unassigned {} audio tracks"
+msgstr "Se desasignaron {} pistas de audio"
+
+msgid "Ungrouped {} clips"
+msgstr "Se desagruparon {} clips"
+
+msgid "Wallpaper: {}"
+msgstr "Fondo: {}"
+
+msgid "You have a theme called \"{}\" already"
+msgstr "Ya tienes un tema llamado \"{}\""
+
+msgid "{} (drag or scroll; middle click: the theme's own value)"
+msgstr "{} (arrastra o usa la rueda; clic central: el valor propio del tema)"
+
+msgid "{} (locked to {})"
+msgstr "{} (fijado a {})"
+
+msgid "{} - {} latency: {}"
+msgstr "{} - latencia de {}: {}"
+
+msgid "{} colour (even groups): click to pick"
+msgstr "Color de {} (grupos pares): clic para elegir"
+
+msgid "{} colour (odd groups): click to pick"
+msgstr "Color de {} (grupos impares): clic para elegir"
+
+msgid "{} colour: click to pick"
+msgstr "Color de {}: clic para elegir"
+
+msgid "{} could not be read: {}"
+msgstr "No se pudo leer {}: {}"
+
+msgid "{} failed: {}"
+msgstr "{} falló: {}"
+
+msgid "{} generates no notes: its arpeggiator and echo delay are off"
+msgstr "{} no genera notas: su arpegiador y su eco están desactivados"
+
+msgid "{} generates no notes: its arpeggiator and echo delay are off, and its plugin put out none"
+msgstr "{} no genera notas: su arpegiador y su eco están desactivados, y su plugin no produjo ninguna"
+
+msgid "{} has no notes in this pattern to burn"
+msgstr "{} no tiene notas que grabar en este patrón"
+
+msgid "{} has no state to save"
+msgstr "{} no tiene ningún estado que guardar"
+
+msgid "{} has no window"
+msgstr "{} no tiene ventana"
+
+msgid "{} holds no preset"
+msgstr "{} no contiene ningún preajuste"
+
+msgid "{} is already a target of this clip"
+msgstr "{} ya es un destino de este clip"
+
+msgid "{} is for {}, which is not installed"
+msgstr "{} es para {}, que no está instalado"
+
+msgid "a plugin"
+msgstr "un plugin"
+
+msgid "{} is in the audio editor"
+msgstr "{} está en el editor de audio"
+
+msgid "{} is in the list already"
+msgstr "{} ya está en la lista"
+
+msgid "{} is not available"
+msgstr "{} no está disponible"
+
+msgid "{} is not in this build"
+msgstr "{} no está en esta versión"
+
+msgid "{} loaded in Lemon Sampler"
+msgstr "{} cargado en Lemon Sampler"
+
+msgid "{} loaded in Lemon Sampler, into {}"
+msgstr "{} cargado en Lemon Sampler, en {}"
+
+msgid "{} loaded in the plugin"
+msgstr "{} cargado en el plugin"
+
+msgid "{} loaded in {} ({} slices)"
+msgstr "{} cargado en {} ({} cortes)"
+
+msgid "{} no longer sends to {}"
+msgstr "{} ya no envía a {}"
+
+msgid "{} unused channel(s) selected"
+msgstr "{} canal(es) sin usar seleccionado(s)"
+
+msgid "{} was not found"
+msgstr "No se encontró {}"
+
+msgid "{}. This version doesn't play: {}"
+msgstr "{}. Esta versión no reproduce: {}"
+
+msgid "{}: back to how it was"
+msgstr "{}: como estaba"
+
+msgid "{}: drop it on a plugin window, a channel or a mixer slot"
+msgstr "{}: suéltalo en una ventana de plugin, un canal o una ranura del mezclador"
+
+msgid "{}: kept"
+msgstr "{}: conservado"
+
+msgid "{}: pick a colour"
+msgstr "{}: elige un color"
+
+msgid "{}: stopped"
+msgstr "{}: detenido"
+
+msgid "{}: stopping"
+msgstr "{}: deteniéndose"
+
+msgid "{}: the mouse wheel changes it"
+msgstr "{}: la rueda del ratón lo cambia"
+
+msgid "{}: the program's own path is not known"
+msgstr "{}: no se conoce la ruta del programa"
+
+msgid "{}: {} at {}:{}"
+msgstr "{}: {} en {}:{}"
+
+msgid "BUILT-IN"
+msgstr "INTEGRADO"
+
+msgid "SEND TO"
+msgstr "ENVIAR A"
+
+msgid "Export all playlist track groups..."
+msgstr "Exportar todos los grupos de pistas del organizador..."
+
+msgid "Delete mixer track"
+msgstr "Eliminar pista del mezclador"
+
+msgid "Assigned {} to {}"
+msgstr "Se asignó {} a {}"
+
+msgid "Assigned {} mixer tracks to new audio tracks"
+msgstr "Se asignaron {} pistas del mezclador a pistas de audio nuevas"
+
+msgid "Assigned {} channels to new instrument tracks"
+msgstr "Se asignaron {} canales a pistas de instrumento nuevas"

@@ -96,7 +96,7 @@ fn remove(s: &mut State, row: usize) {
     forget_open(s, &path);
     s.browser_scroll = s.browser_scroll.min(view::max_scroll(s));
     crate::browser::save_folders(s);
-    s.message = Some(format!("Removed {} from the browser", path.display()));
+    s.message = Some(os_lang::tr!("Removed {} from the browser", path.display()));
 }
 
 /// Commits the cell being typed into: a Browser name relabels its root (empty: the folder's own name); an emptied
@@ -117,7 +117,7 @@ pub fn commit(s: &mut State) {
                 s.browser_names.insert(path.clone(), text.to_string());
             }
             crate::browser::save_folders(s);
-            s.message = Some(format!("Browser name of {}: {}", path.display(), view::root_label(s, &path)));
+            s.message = Some(os_lang::tr!("Browser name of {}: {}", path.display(), view::root_label(s, &path)));
         }
         Col::Folder if text.is_empty() => remove(s, e.row),
         Col::Folder => {
@@ -156,10 +156,10 @@ impl App {
             return;
         }
         if s.browser_folders.contains(&path) {
-            s.message = Some(format!("{} is in the list already", path.display()));
+            s.message = Some(os_lang::tr!("{} is in the list already", path.display()));
         } else if row < s.browser_folders.len() {
             replace(s, row, path.clone());
-            s.message = Some(format!("Browser folder: {}", path.display()));
+            s.message = Some(os_lang::tr!("Browser folder: {}", path.display()));
         } else {
             self.add_browser_folder(path);
         }

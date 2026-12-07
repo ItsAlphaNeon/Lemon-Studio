@@ -172,7 +172,7 @@ impl App {
             // is ticked; the old folder and file stay. Don't save to the folder: the folder only (Lemon Studio rule).
             (DThen::Changed(dir), _) => {
                 self.set_data_folder(&dir);
-                self.state.message = Some(format!("Data folder: {}", dir.display()));
+                self.state.message = Some(os_lang::tr!("Data folder: {}", dir.display()));
                 if yes {
                     if crate::prefs::check(&crate::prefs::COPY_USED_SAMPLES) {
                         self.copy_used_samples();
@@ -288,7 +288,7 @@ impl App {
             put(s, Some(i), text);
         }
         self.invalidate();
-        Some(format!("Data folder: {label}"))
+        Some(os_lang::tr!("Data folder: {}", os_lang::t(label)))
     }
 }
 

@@ -56,7 +56,7 @@ pub fn title(s: &State) -> String {
 }
 
 fn title_of(e: &EventsUi) -> String {
-    format!("Events - {}", e.name)
+    os_lang::tr!("Events - {}", e.name)
 }
 
 fn ppq(s: &State) -> f64 {
@@ -103,7 +103,7 @@ fn button(ui: &mut Ui, live: bool, r: Rect, a: Action, hint: &'static str, face:
     let ink = if on && super::lemon(ui) { lk::ink_on_lit(t) } else if hov { t.tx(0xffffff) } else { t.text };
     match face {
         Ok(text) => {
-            let f = Font::new(14);
+            let (f, text) = super::fit_label(ui, Font::new(14), text, r.w - 6.0);
             let w = ui.c.text_width(f, text);
             label(ui, f, (r.cx() - w / 2.0).round(), r.cy(), false, ink, text);
         }
@@ -248,7 +248,7 @@ fn paint_one(ui: &mut Ui, s: &State, e: &EventsUi, front: bool) {
         label(ui, Font::new(12), g.x - 6.0, y_of(g, lv).clamp(g.y + 6.0, g.bottom() - 6.0), true, t.text_dim, &text);
     }
     if points.is_empty() {
-        let msg = "No events for this control in this pattern: draw some";
+        let msg = os_lang::t("No events for this control in this pattern: draw some");
         let w = ui.c.text_width(Font::new(14), msg);
         label(ui, Font::new(14), (g.cx() - w / 2.0).round(), g.cy(), false, t.text_dim, msg);
     }

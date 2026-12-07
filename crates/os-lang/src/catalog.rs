@@ -89,7 +89,7 @@ impl Catalog {
     /// `text`'s translation, if the catalog has one.
     pub fn get(&self, text: &str) -> Option<&str> {
         if self.pseudo {
-            return Some(crate::pseudo::spell(text));
+            return (!crate::pseudo::is_spelled(text)).then(|| crate::pseudo::spell(text));
         }
         self.entries.get(text).map(|s| &**s)
     }
@@ -97,7 +97,7 @@ impl Catalog {
     /// `text`'s translation in `context`; an entry without a context stands in when there is none for it.
     pub fn get_in(&self, context: &str, text: &str) -> Option<&str> {
         if self.pseudo {
-            return Some(crate::pseudo::spell(text));
+            return (!crate::pseudo::is_spelled(text)).then(|| crate::pseudo::spell(text));
         }
         self.contexts.get(context).and_then(|c| c.get(text)).map(|s| &**s).or_else(|| self.get(text))
     }

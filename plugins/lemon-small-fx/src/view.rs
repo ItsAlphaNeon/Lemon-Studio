@@ -239,6 +239,7 @@ fn choices(ui: &mut Ui, id: &str, x: f32, top: f32, min: i32, names: &[&str]) {
 /// middle when `bipolar`), `label` over it in `col`.
 #[allow(clippy::too_many_arguments)]
 fn fader(ui: &mut Ui, id: &str, x: f32, top: f32, bot: f32, label: &str, col: Color, bipolar: bool, marks: &[f32]) {
+    let label = os_ui::lang::t(label);
     let target = Target::Fader(id.into(), bot - top);
     let hr = Rect::new(x - 11.0, top - 8.0, 22.0, bot - top + 16.0);
     let st = ui.state(hr, &target);

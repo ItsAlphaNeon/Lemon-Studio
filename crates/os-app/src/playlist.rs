@@ -1174,6 +1174,25 @@ fn marker_cmd(s: &mut State, i: usize) -> Option<Command> {
     Some(Command::SetMarker { marker: marker_id(s, i)?, position: None, name: None, kind: None, numerator: None, denominator: None })
 }
 
+/// Track `t`'s name as drawn: the user's, else its default ("Track 3") in the language chosen. `track_name` is the
+/// English one, for files and the session's own text.
+pub fn track_shown(s: &crate::session::Session, t: u16) -> String {
+    track_info(s, t).and_then(|t| t.name.clone()).filter(|n| !n.is_empty()).unwrap_or_else(|| os_lang::tr!("Track {}", t + 1))
+}
+
+/// A clip source's name as drawn: the user's, else its default ("Pattern 2", "Channel 4") in the language chosen.
+pub fn source_shown(s: &crate::session::Session, src: ClipSource) -> String {
+    match src {
+        ClipSource::Pattern(n) => s.project.pattern(n).and_then(|p| p.name.clone()).unwrap_or_else(|| os_lang::tr!("Pattern {}", n)),
+        ClipSource::Channel(c) => channel_of(s, c).and_then(|ch| ch.name.clone()).unwrap_or_else(|| os_lang::tr!("Channel {}", c + 1)),
+    }
+}
+
+/// The current arrangement's name as drawn: the user's, else "Arrangement" in the language chosen.
+pub fn arrangement_shown(s: &crate::session::Session) -> String {
+    s.project.arrangement().and_then(|a| a.name.clone()).unwrap_or_else(|| os_lang::owned("Arrangement"))
+}
+
 /// The current clip source (the current pattern unless another was picked).
 pub fn source(s: &State) -> ClipSource {
     s.playlist.source.unwrap_or(ClipSource::Pattern(s.pattern().max(1)))
@@ -1764,7 +1783,7 @@ pub fn make_unique_audio(s: &mut State, i: usize) -> Option<String> {
     let made = s.session.project.channels.last()?;
     let (index, name) = (made.index, made.name.clone().unwrap_or_default());
     s.playlist.source = Some(ClipSource::Channel(index));
-    Some(format!("Made unique: {name}"))
+    Some(os_lang::tr!("Made unique: {}", name))
 }
 
 /// Make unique as sample on an audio clip: the clip as it sounds alone (its part of the sample, fades, gain and the
@@ -2361,7 +2380,7 @@ fn edit_sample(app: &mut App, row: usize) -> Option<String> {
         Ok(s) => s,
         Err(_) => match os_engine::sample::load(&file) {
             Ok(s) => tesla::sample::Sample::from_channels(s.rate, vec![s.left, s.right], tesla::sample::Format::Float32),
-            Err(e) => return Some(format!("{name} could not be read: {e}")),
+            Err(e) => return Some(os_lang::tr!("{} could not be read: {}", name, e)),
         },
     };
     let text = file.to_string_lossy().into_owned();
@@ -2369,7 +2388,7 @@ fn edit_sample(app: &mut App, row: usize) -> Option<String> {
         s.sample = sample;
         s.path = text;
     }) {
-        Some(format!("{name} is in the audio editor"))
+        Some(os_lang::tr!("{} is in the audio editor", name))
     } else {
         app.state.message.take()
     }
@@ -2686,7 +2705,7 @@ pub fn press_grid(app: &mut App, grid: Rect, right: bool) {
         let s = &mut app.state;
         if right {
             crate::perform_ui::stop(s, t, now, alt);
-            s.message = Some(format!("{}: stopping", track_name(&s.session, t)));
+            s.message = Some(os_lang::tr!("{}: stopping", track_shown(&s.session, t)));
         } else if app.ctrl {
             // Ctrl+click: the clip's clip group, track group or column as a scene (§3a).
             let plus = s.playlist.perf_plus_scene;
@@ -3722,8 +3741,8 @@ fn toggle_group_solo(s: &mut State, (a, b): (u16, u16)) {
 
 pub fn start_edit(s: &mut State, target: EditTarget, at: (f32, f32)) {
     let text = match target {
-        EditTarget::TrackName(t) => track_name(&s.session, t),
-        EditTarget::ArrangementName => arrangement_name(&s.session),
+        EditTarget::TrackName(t) => track_shown(&s.session, t),
+        EditTarget::ArrangementName => arrangement_shown(&s.session),
         EditTarget::MarkerName(i) => markers(&s.session).get(i).map(|m| m.name.clone()).unwrap_or_default(),
         EditTarget::NewMarker(_) | EditTarget::MarkerBase(_) | EditTarget::MarkerTwo(..) => String::new(),
         EditTarget::PointValue(ch, i) => {
@@ -3733,7 +3752,7 @@ pub fn start_edit(s: &mut State, target: EditTarget, at: (f32, f32)) {
                 _ => format!("{:.1}%", v * 100.0),
             }
         }
-        EditTarget::PatternName(n) => source_name(&s.session, ClipSource::Pattern(n)),
+        EditTarget::PatternName(n) => source_shown(&s.session, ClipSource::Pattern(n)),
         EditTarget::MixerName(n) => crate::edit::mixer::name(&s.session, n),
         EditTarget::SlotName(t, k) => crate::edit::mixer::slot_name(&s.session, t, k).unwrap_or_default(),
         EditTarget::MemberName(t, k, id) => crate::edit::container::member(&s.session, t, k, id).map(|m| m.shown().to_string()).unwrap_or_default(),
@@ -3783,10 +3802,11 @@ pub fn commit_edit(s: &mut State) {
             }
         }
         EditTarget::TrackName(t) => {
-            let def = format!("Track {}", t + 1);
+            // Its default, in English or in the language drawn, leaves it unnamed.
+            let def = text == format!("Track {}", t + 1) || text == os_lang::tr!("Track {}", t + 1);
             let mut c = track_cmd(t);
             if let Command::SetPlaylistTrack { name, .. } = &mut c {
-                *name = Some(if text == def { String::new() } else { text });
+                *name = Some(if def { String::new() } else { text });
             }
             if let Some(e) = arr_apply(s, ARRANGER_EDIT, vec![c]) {
                 s.message = Some(e);
@@ -4114,12 +4134,12 @@ pub fn run(app: &mut App, cmd: Cmd) -> Option<String> {
         Cmd::MetronomeSound(sound) => {
             crate::metronome::set_sound(sound);
             app.invalidate();
-            return Some(format!("Metronome sound: {}", sound.label()));
+            return Some(os_lang::tr!("Metronome sound: {}", os_lang::t(sound.label())));
         }
         Cmd::MetronomeVolume(db) => {
             crate::metronome::set_volume(db);
             app.invalidate();
-            return Some(format!("Metronome volume: {}", os_engine::metronome::volume_label(db)));
+            return Some(os_lang::tr!("Metronome volume: {}", os_engine::metronome::volume_label(db)));
         }
         Cmd::Bar(beats, steps) => return app.set_bar(beats, steps),
         Cmd::TimeMode(signature) => return app.set_time_mode(signature),
@@ -4204,7 +4224,7 @@ pub fn run(app: &mut App, cmd: Cmd) -> Option<String> {
         Cmd::Snap(p) => {
             s.playlist.snap = p;
             crate::snap::save(s);
-            Some(format!("Snap: {}", p.label()))
+            Some(os_lang::tr!("Snap: {}", os_lang::t(p.label())))
         }
         Cmd::GlobalSnap(sn) => Some(crate::snap::set(s, sn)),
         Cmd::Undo => crate::history_ui::ctrl_z(s),
@@ -4277,19 +4297,19 @@ pub fn run(app: &mut App, cmd: Cmd) -> Option<String> {
                 crate::history::unrecord(&mut s.session);
                 Some("Group: select two or more clips first".into())
             }
-            n => Some(format!("Grouped {n} clips")),
+            n => Some(os_lang::tr!("Grouped {} clips", n)),
         },
         Cmd::UngroupClips => match arr_edit(s, ARRANGER_EDIT, ungroup_clips) {
             0 => {
                 crate::history::unrecord(&mut s.session);
                 Some("Ungroup: no grouped clip is selected".into())
             }
-            n => Some(format!("Ungrouped {n} clips")),
+            n => Some(os_lang::tr!("Ungrouped {} clips", n)),
         },
         Cmd::CycleSnap => {
             s.playlist.snap = next_snap(s.playlist.snap);
             crate::snap::save(s);
-            Some(format!("Snap: {}", s.playlist.snap.label()))
+            Some(os_lang::tr!("Snap: {}", os_lang::t(s.playlist.snap.label())))
         }
         Cmd::DeleteSpace => (!arr_edit(s, ARRANGER_EDIT, delete_space)).then(|| "Delete space: make a time selection first (right-drag the ruler)".into()),
         Cmd::Consolidate | Cmd::ExportTracks | Cmd::QuantizeStarts | Cmd::PointValue(..) | Cmd::ClipPreview(_) | Cmd::TypeIn(_) | Cmd::Reset(_) | Cmd::Remote(_) | Cmd::MidiExt(_) => None,
@@ -4486,7 +4506,7 @@ pub fn run(app: &mut App, cmd: Cmd) -> Option<String> {
         Cmd::AutoCrossfades => {
             let on = !s.session.project.auto_crossfades.unwrap_or(false);
             match crate::control_ui::command(s, "Automatic crossfades", None, vec![Command::SetAutoCrossfades { on }]) {
-                Ok(_) => Some(format!("Automatic crossfades: {}", if on { "on" } else { "off" })),
+                Ok(_) => Some(os_lang::tr!("Automatic crossfades: {}", os_lang::t(if on { "on" } else { "off" }))),
                 Err(e) => Some(e),
             }
         }
@@ -4679,7 +4699,7 @@ pub fn run(app: &mut App, cmd: Cmd) -> Option<String> {
                 a.clips.extend(other.clips.iter().map(|c| Clip { id: os_model::Id::NONE, ..*c }));
                 a.clips.sort_by_key(|c| c.position);
             });
-            Some(format!("Merged the clips of {}", other.name.unwrap_or_else(|| "Arrangement".into())))
+            Some(os_lang::tr!("Merged the clips of {}", other.name.unwrap_or_else(|| "Arrangement".into())))
         }
         Cmd::TrackUp(t) if t > 0 => {
             s.playlist.track = t - 1;
@@ -4714,7 +4734,7 @@ pub fn run(app: &mut App, cmd: Cmd) -> Option<String> {
         Cmd::CreateAutomation(tgt, name, v) => {
             create_automation(s, tgt, &name, v);
             s.raise(crate::app::Win::Playlist);
-            Some(format!("Created automation clip \"{name}\""))
+            Some(os_lang::tr!("Created automation clip \"{}\"", name))
         }
         // "Set as song start value": one undo step; "Remove start value": none (FL makes none). Nothing for a control
         // whose stored units aren't known (a plugin parameter).

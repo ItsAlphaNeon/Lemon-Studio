@@ -128,14 +128,14 @@ pub fn add(app: &mut App, path: &Path) -> Option<String> {
     let c = Command::LoadChannelState { path: path.to_string_lossy().into_owned(), name: None };
     let r = match crate::control_ui::command(s, LOAD, None, vec![c]) {
         Ok(r) => r,
-        Err(e) => return Some(format!("Channel state {shown} not loaded: {}", e.rsplit(": ").next().unwrap_or(&e))),
+        Err(e) => return Some(os_lang::tr!("Channel state {} not loaded: {}", shown, e.rsplit(": ").next().unwrap_or(&e))),
     };
     let id = r.first().and_then(|v| v["channel"].as_u64());
     let row = s.session.project.channels.iter().position(|c| Some(u64::from(c.id.0)) == id)?;
     s.selected_channel = row;
     s.rack.select_only(row);
     app.invalidate();
-    Some(format!("Loaded channel state {shown}"))
+    Some(os_lang::tr!("Loaded channel state {}", shown))
 }
 
 /// The undo step of a loaded channel state.

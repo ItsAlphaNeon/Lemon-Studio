@@ -66,6 +66,13 @@ pub(super) fn label(ui: &mut Ui, f: Font, x: f32, cy: f32, align: i8, col: Color
     ui.c.text(f, x.round(), (cy - lh / 2.0).round(), col, s);
 }
 
+/// `label` for text written in the code: in the interface's language, condensed to fit `room` px.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn tlabel(ui: &mut Ui, f: Font, x: f32, cy: f32, align: i8, col: Color, s: &str, room: f32) {
+    let (f, s) = super::fit_label(ui, f, s, room);
+    label(ui, f, x, cy, align, col, s);
+}
+
 pub fn paint(ui: &mut Ui, s: &State, _f: &FrameInfo) {
     let t = ui.t;
     let win = rect(s);
@@ -82,7 +89,7 @@ pub fn paint(ui: &mut Ui, s: &State, _f: &FrameInfo) {
     }
     ui.hit(win, Action::Swallow, "");
     ui.hit(at(1.0, 1.0, SIZE.0 - 30.0, 26.0), Action::WinDrag(Win::Strum), "");
-    label(ui, Font::new(17), x0 + 7.0, y0 + 15.0, -1, t.text, "Piano roll - strumizer");
+    tlabel(ui, Font::new(17), x0 + 7.0, y0 + 15.0, -1, t.text, "Piano roll - strumizer", 280.0);
     let close = at(292.0, 10.0, 10.0, 10.0);
     let hov = ui.hit(close.outset(4.0), Action::CloseWin(Win::Strum), "Close (puts the notes back)");
     icons::draw(ui.c, Icon::Close, close.outset(1.0), if hov { t.tx(0xffffff) } else { t.glyph });
@@ -99,7 +106,7 @@ pub fn paint(ui: &mut Ui, s: &State, _f: &FrameInfo) {
         }
         let hov = ui.hit(Rect::new(r.x + 2.0, r.y + 1.0, 60.0, 16.0), Action::Strum(act), hint);
         led(ui, r.x + 10.0, r.y + 8.0, on, hov, false);
-        label(ui, lf, r.x + 20.0, r.y + 8.0, -1, if hov { t.tx(0xffffff) } else { t.text }, name);
+        tlabel(ui, lf, r.x + 20.0, r.y + 8.0, -1, if hov { t.tx(0xffffff) } else { t.text }, name, r.w - 24.0);
     };
     section(ui, at(8.0, 30.0, 146.0, 184.0), set.start, Act::Start, "Start", "Start: strum the note starts and velocities");
     section(ui, at(160.0, 30.0, 146.0, 92.0), set.end, Act::End, "End", "End: strum the note ends");
@@ -117,15 +124,15 @@ pub fn paint(ui: &mut Ui, s: &State, _f: &FrameInfo) {
         }
     };
     let (soff, eoff) = (!set.start, !set.end);
-    let head = |ui: &mut Ui, x: f32, txt: &str, off: bool| label(ui, small, x0 + x, y0 + 57.0, 0, if off { t.text_faint } else { t.text_dim }, txt);
+    let head = |ui: &mut Ui, x: f32, txt: &str, off: bool| tlabel(ui, small, x0 + x, y0 + 57.0, 0, if off { t.text_faint } else { t.text_dim }, txt, 39.0);
     head(ui, 81.0, "STRENGTH", soff);
     head(ui, 121.0, "TENSION", soff);
     head(ui, 233.0, "STRENGTH", eoff);
     head(ui, 274.0, "TENSION", eoff);
     let side = |off: bool| if off { t.text_faint } else { t.text };
-    label(ui, lf, x0 + 59.0, y0 + 87.0, 1, side(soff), "Time");
-    label(ui, lf, x0 + 59.0, y0 + 132.0, 1, side(soff), "Velocity");
-    label(ui, lf, x0 + 211.0, y0 + 87.0, 1, side(eoff), "Time");
+    tlabel(ui, lf, x0 + 59.0, y0 + 87.0, 1, side(soff), "Time", 47.0);
+    tlabel(ui, lf, x0 + 59.0, y0 + 132.0, 1, side(soff), "Velocity", 47.0);
+    tlabel(ui, lf, x0 + 211.0, y0 + 87.0, 1, side(eoff), "Time", 47.0);
     knob(ui, 81.0, 87.0, Knob::Time, soff);
     knob(ui, 121.0, 87.0, Knob::TimeTension, soff);
     knob(ui, 81.0, 132.0, Knob::Vel, soff);
@@ -137,7 +144,8 @@ pub fn paint(ui: &mut Ui, s: &State, _f: &FrameInfo) {
     let check = |ui: &mut Ui, x: f32, cy: f32, on: bool, act: Act, name: &str, hint: &'static str, off: bool| {
         let hov = !off && ui.hit(at(x - 9.0, cy - 9.0, 130.0, 18.0), Action::Strum(act), hint);
         led(ui, x0 + x, y0 + cy, on, hov, off);
-        label(ui, lf, x0 + x + 11.0, y0 + cy, -1, if off { t.text_faint } else if hov { t.tx(0xffffff) } else { t.text }, name);
+        let room = if x < 150.0 { 146.0 - x - 13.0 } else { 306.0 - x - 13.0 };
+        tlabel(ui, lf, x0 + x + 11.0, y0 + cy, -1, if off { t.text_faint } else if hov { t.tx(0xffffff) } else { t.text }, name, room);
     };
     check(ui, 21.0, 174.0, set.preserve_end, Act::PreserveEnd, "Preserve end", "Preserve end: keep the note ends where they are", soff);
     check(ui, 21.0, 193.0, set.ahead, Act::Ahead, "Trigger ahead", "Trigger ahead: the strum ends on the chord's start", soff);
@@ -148,6 +156,6 @@ pub fn paint(ui: &mut Ui, s: &State, _f: &FrameInfo) {
     for (r, act, name, hint) in [(at(160.0, 180.0, 58.0, 33.0), Act::Reset, "Reset", "Reset every control"), (at(247.0, 180.0, 58.0, 33.0), Act::Accept, "Accept", "Accept the strum")] {
         let hov = ui.hit(r, Action::Strum(act), hint);
         super::button_face(ui, r, if hov { Look::Hover } else { Look::Off });
-        label(ui, lf, r.cx(), r.cy(), 0, if hov { t.tx(0xffffff) } else { t.text }, name);
+        tlabel(ui, lf, r.cx(), r.cy(), 0, if hov { t.tx(0xffffff) } else { t.text }, name, r.w - 6.0);
     }
 }

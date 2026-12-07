@@ -219,6 +219,7 @@ pub fn paint(c: &mut Canvas, t: &Palette, st: &ViewState, look: &Look, hint: &st
 
 /// A card with its title in a band and a line under the band.
 fn titled(ui: &mut Ui, r: Rect, title: &str) {
+    let title = os_ui::lang::t(title);
     lemon::plug_panel(ui.c, r);
     ui.c.fill_rect(Rect::new(r.x + 1.0, r.y + BAND, r.w - 2.0, 1.0), plug::PANEL_LINE);
     ui.c.text(SMALL.bold(), r.x + 8.0, r.y + 3.0, plug::DIM, title);
@@ -247,7 +248,7 @@ fn font_card(ui: &mut Ui, look: &Look) {
     ui.c.text(LABEL.bold(), FILE.x + 8.0, FILE.cy() - 7.0, col, &s);
     ui.hit(FILE, Target::Open);
     for (r, cap) in [(PATCH, "PATCH"), (BANK, "BANK"), (NAME, "NAME")] {
-        ui.c.text(Font::new(8).bold(), r.x + 1.0, r.y - 11.0, plug::FAINT, cap);
+        ui.c.text(Font::new(8).bold(), r.x + 1.0, r.y - 11.0, plug::FAINT, os_ui::lang::t(cap));
     }
     let p = look.preset.as_ref();
     for (r, t, v) in [(PATCH, Target::Patch, p.map(|p| p.1 + 1)), (BANK, Target::Bank, p.map(|p| p.0))] {
@@ -295,7 +296,7 @@ fn effect_card(ui: &mut Ui, r: Rect, title: &str, fx: usize, level: Control, loo
     titled(ui, r, title);
     // Send to: a mixer track box.
     let send = Rect::new(r.x + 66.0, r.y + 28.0, 54.0, 20.0);
-    ui.c.text(Font::new(9).bold(), r.x + 10.0, send.cy() - 6.0, plug::DIM, "SEND TO");
+    ui.c.text(Font::new(9).bold(), r.x + 10.0, send.cy() - 6.0, plug::DIM, os_ui::lang::t("SEND TO"));
     let t = Target::Send(fx);
     let kst = ui.state(send, &t);
     lemon::field(ui.c, send, kst);
@@ -308,7 +309,7 @@ fn effect_card(ui: &mut Ui, r: Rect, title: &str, fx: usize, level: Control, loo
     let t = Target::BuiltIn(fx);
     let kst = Kst { on: look.state.built_in(fx), ..ui.state(led, &t) };
     lemon::toggle(ui.c, led.x + 6.0, led.cy(), kst.on, kst);
-    ui.c.text(Font::new(9).bold(), led.x + 16.0, led.cy() - 6.0, plug::DIM, "BUILT-IN");
+    ui.c.text(Font::new(9).bold(), led.x + 16.0, led.cy() - 6.0, plug::DIM, os_ui::lang::t("BUILT-IN"));
     ui.hit(led, t);
     knob(ui, r.right() - 36.0, r.y + 42.0, level, "LEVEL", look);
 }
@@ -343,13 +344,13 @@ fn envelope(ui: &mut Ui, look: &Look) {
 
 fn strip(ui: &mut Ui, look: &Look, hint: &str) {
     lemon::plug_panel(ui.c, STRIP);
-    ui.c.text(Font::new(9).bold(), STRIP.x + 8.0, CLASSIC.cy() - 6.0, plug::DIM, "MODE");
+    ui.c.text(Font::new(9).bold(), STRIP.x + 8.0, CLASSIC.cy() - 6.0, plug::DIM, os_ui::lang::t("MODE"));
     for (r, m, label) in [(CLASSIC, Mode::Classic, "CLASSIC"), (MODERN, Mode::Modern, "MODERN")] {
         let t = Target::Mode(m);
         let mut kst = ui.state(r, &t);
         kst.on = look.mode == m;
         let ink = lemon::plug_button(ui.c, r, 6.0, kst);
-        ui.c.text_center(PILL, r, ink, label);
+        ui.c.text_center(PILL, r, ink, os_ui::lang::t(label));
         ui.hit(r, t);
     }
     if hint.is_empty() {

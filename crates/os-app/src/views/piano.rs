@@ -104,8 +104,9 @@ pub fn chord_name(s: &State) -> Option<String> {
 pub fn paint(ui: &mut Ui, s: &State, r: Rect, f: &FrameInfo) {
     let t = ui.t;
     let channel = s.session.project.channels.get(s.selected_channel);
-    let name = channel.and_then(|c| c.name.clone()).unwrap_or_else(|| "(none)".into());
-    let title = "Piano roll - ";
+    let name = channel.and_then(|c| c.name.clone()).unwrap_or_else(|| os_lang::owned("(none)"));
+    // The target channel's name sits in the title's `{}`, drawn apart to be hovered.
+    let (title, after) = super::template_parts("Piano roll - {}");
     window_body(ui, r);
     let outer = r;
     let floating = !s.wins[Win::PianoRoll.slot().unwrap_or(0)].maxed && r.h >= 2.0 * crate::app::TITLE_H;
@@ -114,6 +115,9 @@ pub fn paint(ui: &mut Ui, s: &State, r: Rect, f: &FrameInfo) {
     let font = Font::new(17);
     let nx = r.x + 365.0 + ui.c.text_width(font, title);
     let nw = ui.c.text_width(font, &name);
+    if !after.is_empty() {
+        ui.c.text(font, nx + nw + 20.0, r.y + 1.0, t.text, after);
+    }
     // Short of the window buttons, as the title (a narrow window cuts it).
     let room = Rect::new(r.x, r.y, super::title_room(r, true).max(0.0), 23.0);
     ui.c.push_clip(room);
@@ -236,7 +240,7 @@ pub fn paint(ui: &mut Ui, s: &State, r: Rect, f: &FrameInfo) {
             continue;
         }
         let selected = sel.contains(&i);
-        let hint = format!("{}  -  velocity {}%", key_name(i32::from(n.key)), (u32::from(n.velocity) * 100 + 64) / 128);
+        let hint = os_lang::tr!("{}  -  velocity {}%", key_name(i32::from(n.key)), (u32::from(n.velocity) * 100 + 64) / 128);
         ui.hit(vis, Action::PianoNote(i), hint);
         let (top, bottom, rim, text) = if selected {
             (t.note_sel_top, t.note_sel_bottom, t.note_sel_rim, t.note_sel_text)
@@ -756,7 +760,8 @@ fn velocity_panel(ui: &mut Ui, s: &State, l: &Layout, g: &Geom, notes: &[Note], 
     ui.c.fill_rect(l.label, t.window_title);
     let btn = Rect::new(l.label.x, l.label.y, l.label.w, 22.0);
     let hov = ui.hit(btn, Action::PianoLaneMenu, "Event panel: choose which note property to edit");
-    ui.c.text(Font::new(16), l.label.x + 12.0, l.label.y + 2.0, if hov || s.lane_menu { ui.t.tx(0xffffff) } else { t.text }, "Control");
+    let (cf, control) = super::fit_label(ui, Font::new(16), "Control", 47.0);
+    ui.c.text(cf, l.label.x + 12.0, l.label.y + 2.0, if hov || s.lane_menu { ui.t.tx(0xffffff) } else { t.text }, control);
     ui.c.fill_polygon(&[(l.label.x + 61.0, l.label.y + 9.0), (l.label.x + 65.0, l.label.y + 12.5), (l.label.x + 61.0, l.label.y + 16.0)], t.text_dim);
     ui.c.fill_rect(Rect::new(l.panel.x - 2.0, l.panel.y, 1.0, l.panel.h), ui.t.s(0x131718));
     ui.c.fill_rect(Rect::new(l.panel.x - 1.0, l.panel.y, 1.0, l.panel.h), ui.t.s(0x000205));
@@ -784,7 +789,7 @@ fn velocity_panel(ui: &mut Ui, s: &State, l: &Layout, g: &Geom, notes: &[Note], 
         i += 1;
     }
     columns(ui, g, p, &bands, bar_line(t));
-    ui.c.text(Font::new(16), p.x + 7.0, p.y + 2.0, t.text_faint.shade(-0.35), lane.name());
+    ui.c.text(Font::new(16), p.x + 7.0, p.y + 2.0, t.text_faint.shade(-0.35), os_lang::t(lane.name()));
 
     if lane.is_channel() {
         control_bars(ui, s, g, p, lane, ch);
@@ -892,7 +897,8 @@ fn lane_menu(ui: &mut Ui, s: &State, l: &Layout, k: f32) {
     let font = Font::new(14);
     let head = |ui: &mut Ui, x: f32, w: f32, text: &str| {
         ui.c.fill_rect(Rect::new(x, body.y, w, HEAD), t.menu_pop_head);
-        ui.c.text(Font::new(12), x + 4.0, body.y + 1.0, t.menu_pop_head_text, text);
+        let (f, text) = super::fit_label(ui, Font::new(12), text, w - 8.0);
+        ui.c.text(f, x + 4.0, body.y + 1.0, t.menu_pop_head_text, text);
     };
     head(ui, body.x, w0, "Note properties");
     head(ui, body.x + w0 + 2.0, w1, "Channel controls");
@@ -907,6 +913,7 @@ fn lane_menu(ui: &mut Ui, s: &State, l: &Layout, k: f32) {
         if ui.hit(rr, Action::PianoLanePick(i), lane.menu_name()) || *lane == s.piano.lane {
             ui.c.fill_rect(rr, t.menu_pop_hi);
         }
-        ui.c.text(font, rr.x + 20.0, rr.y + 2.0, t.menu_pop_text, lane.menu_name());
+        let (f, name) = super::fit_label(ui, font, lane.menu_name(), rr.w - 24.0);
+        ui.c.text(f, rr.x + 20.0, rr.y + 2.0, t.menu_pop_text, name);
     }
 }

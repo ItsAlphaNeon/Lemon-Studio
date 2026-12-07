@@ -769,7 +769,7 @@ impl App {
         match font {
             Some(font) => self.midi_accepted(path, smf, Options { font: Some(font), ..o }, false, false),
             None => {
-                self.state.message = Some(format!("Did not import {}", file_name(&path)));
+                self.state.message = Some(os_lang::tr!("Did not import {}", file_name(&path)));
                 self.invalidate();
             }
         }
@@ -850,7 +850,11 @@ impl App {
         }
         let s = &mut self.state;
         crate::piano::center_keys(s, self.piano_grid.map_or(700.0, |g| g.h));
-        s.message = Some(format!("Imported {} ({parts} channel{})", file_name(path), if parts == 1 { "" } else { "s" }));
+        s.message = Some(if parts == 1 {
+            os_lang::tr!("Imported {} (1 channel)", file_name(path))
+        } else {
+            os_lang::tr!("Imported {} ({} channels)", file_name(path), parts)
+        });
         self.invalidate();
     }
 
@@ -875,7 +879,7 @@ impl App {
         }
         s.piano.select(n, ch, sel);
         s.session.dirty = true;
-        s.message = Some(format!("Imported {} into the piano roll ({} notes)", file_name(path), new.len()));
+        s.message = Some(os_lang::tr!("Imported {} into the piano roll ({} notes)", file_name(path), new.len()));
         self.invalidate();
     }
 
@@ -967,9 +971,9 @@ impl App {
         match std::fs::create_dir_all(&dir).and_then(|()| std::fs::write(&path, os_smf::write(&file))) {
             Ok(()) => {
                 self.add_browser_folder(dir);
-                self.state.message = Some(format!("Saved {}", path.display()));
+                self.state.message = Some(os_lang::tr!("Saved {}", path.display()));
             }
-            Err(e) => self.state.message = Some(format!("Could not write {}: {e}", path.display())),
+            Err(e) => self.state.message = Some(os_lang::tr!("Could not write {}: {}", path.display(), e)),
         }
         self.invalidate();
     }

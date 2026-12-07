@@ -702,7 +702,7 @@ pub fn command(s: &mut State, c: ACmd) -> Option<String> {
         ACmd::Pattern(None) => s.arp.pattern = Pattern::default(),
         ACmd::Pattern(Some(p)) => match load(&p) {
             Ok(pat) => s.arp.pattern = pat,
-            Err(e) => msg = Some(format!("Arpeggiator: {e}")),
+            Err(e) => msg = Some(os_lang::tr!("Arpeggiator: {}", e)),
         },
         ACmd::Order(o) => s.arp.set.order = o,
         ACmd::RangeOrder(o) => s.arp.set.range_order = o,

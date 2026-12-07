@@ -70,6 +70,10 @@ Set `OPENSTUDIO_PSEUDO_LANGUAGE=1` before starting Lemon Studio and choose `[Ƥ�
 that can be translated is then drawn accented, a third longer and in brackets: `[Ŀàñğüàğé~~~]`. Plain English is text
 the program does not look up yet (see below); a bracket cut off means a label with no room for a longer language.
 
+Without starting it, `OS_LANGUAGE_SHOT=<folder> cargo test -p os-app language_shots` draws every window in every
+language into `<folder>` (`OS_LANGUAGE_SHOT_ONLY=es` for one language), and writes `qps-ploc-texts.txt`: every text the
+windows looked up, the `msgid`s a catalog needs.
+
 ### Adding a language
 
 1. Start from `es.po`'s English (`msgid`s), with an empty `msgstr` for each, and your own header.
@@ -109,7 +113,14 @@ Where the program already translates for you:
 - hints and the status line, when drawn (a hint with values in it is made with `tr!`);
 - dialogs: captions, message text (not the highlighted names), buttons, form labels;
 - the widget kit (`os_ui::kit`): labels, knob captions, list boxes, text buttons, pills, panel and window titles,
-  menus.
+  menus;
+- the windows: the browser, channel rack, playlist, piano roll, mixer, channel window and tool windows, and the
+  plugin editors' captions. Default names (`Track 3`, `Pattern 1`) are kept in English in the project and translated
+  where drawn (`playlist::track_shown`, `mixer::shown_name`).
+
+For a label in a window laid out for English, `views::fit_label` translates it and condenses the font until it fits its
+room; `views::template_parts` splits a translated one-value template where its value goes, for a value drawn in a
+colour of its own.
 
 Measure the text you draw: translate first, then measure and draw the same `&str`, so centring, right alignment and
 widths hold in every language. Most languages are longer than English; give a label room, or clip it (`text_clip`).

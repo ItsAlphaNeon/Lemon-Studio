@@ -181,28 +181,100 @@ mod tests {
         assert_eq!(os_lang::t("Language"), "Language");
     }
 
-    /// The window in every language, for looking at it: `OS_LANGUAGE_SHOT=<folder>` writes `<tag>-file-menu.png` (FILE
-    /// open), `<tag>-general.png` (Settings ▸ General) and `<tag>-about.png` there.
+    /// The window in every language, for looking at it: `OS_LANGUAGE_SHOT=<folder>` writes `<tag>-<view>.png` there,
+    /// one per view below (FILE open, Settings ▸ General and About, the main window, each tool window, the plugin
+    /// editors). `OS_LANGUAGE_SHOT_ONLY=<tag>` limits it to one language, `OS_LANGUAGE_SHOT_VIEWS=a,b` to some views.
     #[test]
     fn language_shots() {
-        use crate::app::App;
+        use crate::app::{Action, App, Win};
         use crate::views::settings;
         let Some(dir) = std::env::var_os("OS_LANGUAGE_SHOT").map(PathBuf::from) else { return };
         std::fs::create_dir_all(&dir).unwrap();
+        let only = std::env::var("OS_LANGUAGE_SHOT_ONLY").ok();
+        let views = std::env::var("OS_LANGUAGE_SHOT_VIEWS").ok();
+        let wanted = |name: &str| views.as_deref().is_none_or(|v| v.split(',').any(|w| w == name));
+        let notes = |app: &mut App| {
+            let pat = &mut app.state.session.project.get_mut().patterns[0];
+            pat.notes = (0..16).map(|i| os_model::Note { length: 24, key: 60 + (i % 5) as u16 * 2, ..os_model::Note::step(0, i * 48) }).collect();
+        };
+        type Setup = Box<dyn Fn(&mut App)>;
+        // (name, opened over the piano roll, what opens it).
+        let mut shots: Vec<(&str, bool, Setup)> = vec![
+            ("file-menu", false, Box::new(|app| app.state.menu_open = Some(0))),
+            ("general", false, Box::new(|app| app.open_settings(settings::GENERAL))),
+            ("about", false, Box::new(|app| app.open_settings(settings::ABOUT))),
+            ("main", false, Box::new(|_| {})),
+            ("browser-all", false, Box::new(|app| app.state.browser_tab = 0)),
+            ("mixer", false, Box::new(|app| app.state.z = vec![Win::Mixer])),
+            ("piano", true, Box::new(|_| {})),
+            (
+                "channel",
+                false,
+                Box::new(|app| {
+                    app.state.plugin_channel = 0;
+                    app.state.raise(Win::Plugin);
+                }),
+            ),
+            ("tapper", false, Box::new(|app| app.act(Action::ToggleWin(Win::Tapper)))),
+            ("touch", false, Box::new(|app| app.act(Action::ToggleWin(Win::Touch)))),
+            ("perf", false, Box::new(|app| app.act(Action::ToggleWin(Win::Perf)))),
+            ("strum", true, Box::new(App::open_strum)),
+            ("arp", true, Box::new(App::open_arp)),
+            ("note-props", true, Box::new(|app| app.open_note_props(0))),
+        ];
+        use crate::piano_dlg::Tool;
+        for tool in [Tool::Flam, Tool::Flip, Tool::Levels, Tool::Limit, Tool::Claw, Tool::Lfo, Tool::Quantize, Tool::Chop, Tool::Randomize] {
+            let name: &'static str = Box::leak(format!("piano-{tool:?}").to_lowercase().into_boxed_str());
+            shots.push((name, true, Box::new(move |app| app.open_piano_tool(tool))));
+        }
         for language in os_lang::languages() {
+            if only.as_deref().is_some_and(|o| o != language.tag()) {
+                continue;
+            }
             choose(language);
-            let shot = |name: &str, setup: &dyn Fn(&mut App)| {
-                let Ok(mut c) = os_ui::Canvas::new(1600, 900, 1.0) else { return };
+            for (name, on_piano, setup) in &shots {
+                if !wanted(name) {
+                    continue;
+                }
+                let Ok(mut c) = os_ui::Canvas::new(1920, 1080, 1.0) else { return };
                 let mut app = App::new(None);
+                if *on_piano {
+                    notes(&mut app);
+                    app.state.z = vec![Win::PianoRoll];
+                }
+                app.paint(&mut c, None);
+                let before = c.pixmap.clone();
                 setup(&mut app);
                 app.invalidate();
                 app.paint(&mut c, None);
-                c.pixmap.save_png(dir.join(format!("{}-{name}.png", language.tag()))).unwrap();
-            };
-            shot("file-menu", &|app| app.state.menu_open = Some(0));
-            shot("general", &|app| app.open_settings(settings::GENERAL));
-            shot("about", &|app| app.open_settings(settings::ABOUT));
+                // A window opened over the main one is saved alone: what changed, with a margin.
+                let shot = changed(&before, &c.pixmap).and_then(|r| c.pixmap.clone_rect(r)).unwrap_or_else(|| c.pixmap.clone());
+                shot.save_png(dir.join(format!("{}-{name}.png", language.tag()))).unwrap();
+            }
+            // Every text the pseudo-language spelled: what these views look up.
+            if language.tag() == os_lang::pseudo::TAG {
+                std::fs::write(dir.join(format!("{}-texts.txt", language.tag())), os_lang::pseudo::spelled().join("\n")).unwrap();
+            }
         }
         choose(Language::ENGLISH);
+    }
+
+    /// The part of `after` that differs from `before`, 12 px around, when it is a window's worth (less than half the
+    /// frame); `None` for a change across the whole frame.
+    fn changed(before: &tiny_skia::Pixmap, after: &tiny_skia::Pixmap) -> Option<tiny_skia::IntRect> {
+        let w = after.width() as usize;
+        let (mut x0, mut y0, mut x1, mut y1) = (usize::MAX, usize::MAX, 0, 0);
+        for (i, (a, b)) in before.pixels().iter().zip(after.pixels()).enumerate() {
+            if a != b {
+                let (x, y) = (i % w, i / w);
+                (x0, y0, x1, y1) = (x0.min(x), y0.min(y), x1.max(x), y1.max(y));
+            }
+        }
+        if x0 > x1 || (x1 - x0) * (y1 - y0) * 2 > w * after.height() as usize {
+            return None;
+        }
+        let (x0, y0) = (x0.saturating_sub(12), y0.saturating_sub(12));
+        let (x1, y1) = ((x1 + 12).min(w - 1), (y1 + 12).min(after.height() as usize - 1));
+        tiny_skia::IntRect::from_xywh(x0 as i32, y0 as i32, (x1 - x0 + 1) as u32, (y1 - y0 + 1) as u32)
     }
 }

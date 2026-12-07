@@ -39,7 +39,7 @@ impl crate::app::App {
         }
         crate::piano::finish_edit(s);
         s.session.dirty = true;
-        s.message = Some(format!("Dumped {} notes to the piano roll", notes.len()));
+        s.message = Some(os_lang::tr!("Dumped {} notes to the piano roll", notes.len()));
         self.invalidate();
     }
 }

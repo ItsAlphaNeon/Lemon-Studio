@@ -43,7 +43,10 @@ fn button(ui: &mut Ui, r: Rect, a: Action, hint: &'static str, face: Result<&str
     kit::button(ui.c, t, r, kit::State::new(hov, down, on));
     let ink = if on && super::lemon(ui) { lk::ink_on_lit(t) } else if hov { t.tx(0xffffff) } else { t.text };
     match face {
-        Ok(text) => label(ui, Font::new(14), r.cx(), r.cy(), true, ink, text),
+        Ok(text) => {
+            let (f, text) = super::fit_label(ui, Font::new(14), text, r.w - 6.0);
+            label(ui, f, r.cx(), r.cy(), true, ink, text)
+        }
         Err(icon) => icons::draw(ui.c, icon, Rect::new(r.cx() - 7.0, r.cy() - 7.0, 14.0, 14.0), ink),
     }
 }
@@ -64,7 +67,8 @@ pub fn paint(ui: &mut Ui, s: &State, _f: &FrameInfo) {
     }
     ui.hit(win, Action::Swallow, "");
     ui.hit(at(1.0, 1.0, SIZE.0 - 2.0, 29.0), Action::WinDrag(Win::Touch), "");
-    label(ui, Font::new(17), x0 + 9.0, y0 + 15.0, false, t.text, "Touch controller");
+    let (tf, title) = super::fit_label(ui, Font::new(17), "Touch controller", 236.0);
+    label(ui, tf, x0 + 9.0, y0 + 15.0, false, t.text, title);
     button(ui, at(250.0, 5.0, 60.0, 21.0), Action::Touch(TouchAct::Mode(false)), "Keyboard", Ok("Keys"), !tc.pads);
     button(ui, at(314.0, 5.0, 60.0, 21.0), Action::Touch(TouchAct::Mode(true)), "Pads", Ok("Pads"), tc.pads);
     let close = at(400.0, 10.0, 10.0, 10.0);
@@ -89,7 +93,7 @@ pub fn paint(ui: &mut Ui, s: &State, _f: &FrameInfo) {
             for col in 0..PADS {
                 let k = pad_note(tc.pad_root, col, row);
                 let r = Rect::new(area.x + f32::from(col) * (w + GAP), area.bottom() - h - f32::from(row) * (h + GAP), w, h);
-                ui.hit(r, Action::Touch(TouchAct::Note(k)), format!("Touch controller: {}", name(k)));
+                ui.hit(r, Action::Touch(TouchAct::Note(k)), os_lang::tr!("Touch controller: {}", name(k)));
                 let on = held == Some(k);
                 // Violet at the bottom to cyan at the top, as FL's pads (Lemon: the brand colour when held).
                 let base = Color::rgb(0x55508f).mix(Color::rgb(0x3b8a99), f32::from(row) / (n - 1.0));
@@ -107,7 +111,7 @@ pub fn paint(ui: &mut Ui, s: &State, _f: &FrameInfo) {
         let w = area.w / whites.len() as f32;
         for (i, &k) in whites.iter().enumerate() {
             let r = Rect::new(area.x + i as f32 * w, area.y, w, area.h);
-            ui.hit(r, Action::Touch(TouchAct::Note(k)), format!("Touch controller: {}", name(k)));
+            ui.hit(r, Action::Touch(TouchAct::Note(k)), os_lang::tr!("Touch controller: {}", name(k)));
             let face = if held == Some(k) { lit } else if k % 12 == 0 { t.tx(0xb9bfc4) } else { t.tx(0xd3d8dc) };
             ui.c.fill_rect(r.inset(0.5), face);
             ui.c.fill_rect(Rect::new(r.right() - 1.0, r.y, 1.0, r.h), line);
@@ -120,7 +124,7 @@ pub fn paint(ui: &mut Ui, s: &State, _f: &FrameInfo) {
                 continue;
             }
             let r = Rect::new(area.x + (i + 1) as f32 * w - bw / 2.0, area.y, bw, bh);
-            ui.hit(r, Action::Touch(TouchAct::Note(b)), format!("Touch controller: {}", name(b)));
+            ui.hit(r, Action::Touch(TouchAct::Note(b)), os_lang::tr!("Touch controller: {}", name(b)));
             let face = if held == Some(b) { lit } else { t.s(0x1d2022) };
             ui.c.fill_rrect(r, 2.0, face);
         }

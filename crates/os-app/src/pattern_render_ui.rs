@@ -173,7 +173,7 @@ impl App {
         }
         let dir = folder(s);
         if let Err(e) = std::fs::create_dir_all(&dir) {
-            self.state.message = Some(format!("Render failed: {}: {e}", dir.display()));
+            self.state.message = Some(os_lang::tr!("Render failed: {}: {}", dir.display(), e));
             return self.invalidate();
         }
         let stem = file_stem(&dir, &crate::patterns::name_of(&s.session, pattern));
@@ -212,7 +212,7 @@ impl App {
     /// The render mode's Export (§1): the form's choices for the current pattern into its folder, then the channel.
     pub fn render_pattern_with(&mut self, f: &crate::export_form::ExportForm) {
         if let Err(e) = std::fs::create_dir_all(&f.folder) {
-            self.state.message = Some(format!("Render failed: {}: {e}", f.folder.display()));
+            self.state.message = Some(os_lang::tr!("Render failed: {}: {}", f.folder.display(), e));
             return self.invalidate();
         }
         let job = self.export_job(f);

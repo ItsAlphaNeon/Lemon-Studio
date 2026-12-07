@@ -30,6 +30,8 @@ thread_local! {
     /// The menus of the bar, by `MENUS` index, the bar's items that open them, and the object that fills them and takes
     /// their choices.
     static BAR: RefCell<Option<Bar>> = const { RefCell::new(None) };
+    /// The application menu's entries and their English, retitled in the interface's language with the bar's menus.
+    static APP_ITEMS: RefCell<Vec<(Retained<NSMenuItem>, &'static str)>> = const { RefCell::new(Vec::new()) };
 }
 
 type Bar = (Vec<Retained<NSMenu>>, Vec<Retained<NSMenuItem>>, Retained<Target>);
@@ -118,6 +120,11 @@ pub fn update(model: Vec<BarMenu>) {
                 }
             }
         });
+        APP_ITEMS.with(|a| {
+            for (item, english) in a.borrow().iter() {
+                item.setTitle(&NSString::from_str(os_ui::lang::t(english)));
+            }
+        });
     }
 }
 
@@ -140,10 +147,13 @@ fn app_menu(mtm: MainThreadMarker, target: &Target) -> Retained<NSMenu> {
     let app = NSApplication::sharedApplication(mtm);
     let menu = NSMenu::initWithTitle(NSMenu::alloc(mtm), ns_string!("Lemon Studio"));
     menu.setAutoenablesItems(false);
-    let add = |title: &NSString, action: Option<Sel>, key: &NSString, mods: NSEventModifierFlags| {
-        let item = unsafe { NSMenuItem::initWithTitle_action_keyEquivalent(NSMenuItem::alloc(mtm), title, action, key) };
+    // Each entry in the interface's language (`update` retitles them when it changes).
+    let add = |english: &'static str, action: Option<Sel>, key: &NSString, mods: NSEventModifierFlags| {
+        let title = NSString::from_str(os_ui::lang::t(english));
+        let item = unsafe { NSMenuItem::initWithTitle_action_keyEquivalent(NSMenuItem::alloc(mtm), &title, action, key) };
         item.setKeyEquivalentModifierMask(mods);
         menu.addItem(&item);
+        APP_ITEMS.with(|a| a.borrow_mut().push((item.clone(), english)));
         item
     };
     let cmd = NSEventModifierFlags::Command;
@@ -157,21 +167,21 @@ fn app_menu(mtm: MainThreadMarker, target: &Target) -> Retained<NSMenu> {
             None => item.setEnabled(false),
         }
     };
-    own(add(ns_string!("About Lemon Studio"), Some(sel!(pick:)), ns_string!(""), cmd), Some((menus::HELP_MENU, menus::HELP_ABOUT)));
+    own(add("About Lemon Studio", Some(sel!(pick:)), ns_string!(""), cmd), Some((menus::HELP_MENU, menus::HELP_ABOUT)));
     menu.addItem(&NSMenuItem::separatorItem(mtm));
     let settings = menus::MENUS[menus::OPTIONS_MENU].cols.iter().flat_map(|(_, items)| items.iter()).position(|it| it.label == "General settings");
-    own(add(ns_string!("Settings…"), Some(sel!(pick:)), ns_string!(","), cmd), settings.map(|i| (menus::OPTIONS_MENU, i)));
+    own(add("Settings…", Some(sel!(pick:)), ns_string!(","), cmd), settings.map(|i| (menus::OPTIONS_MENU, i)));
     menu.addItem(&NSMenuItem::separatorItem(mtm));
     let services = NSMenu::initWithTitle(NSMenu::alloc(mtm), ns_string!("Services"));
-    let item = add(ns_string!("Services"), None, ns_string!(""), cmd);
+    let item = add("Services", None, ns_string!(""), cmd);
     item.setSubmenu(Some(&services));
     app.setServicesMenu(Some(&services));
     menu.addItem(&NSMenuItem::separatorItem(mtm));
-    add(ns_string!("Hide Lemon Studio"), Some(sel!(hide:)), ns_string!("h"), cmd);
-    add(ns_string!("Hide Others"), Some(sel!(hideOtherApplications:)), ns_string!("h"), cmd | NSEventModifierFlags::Option);
-    add(ns_string!("Show All"), Some(sel!(unhideAllApplications:)), ns_string!(""), cmd);
+    add("Hide Lemon Studio", Some(sel!(hide:)), ns_string!("h"), cmd);
+    add("Hide Others", Some(sel!(hideOtherApplications:)), ns_string!("h"), cmd | NSEventModifierFlags::Option);
+    add("Show All", Some(sel!(unhideAllApplications:)), ns_string!(""), cmd);
     menu.addItem(&NSMenuItem::separatorItem(mtm));
-    add(ns_string!("Quit Lemon Studio"), Some(sel!(terminate:)), ns_string!("q"), cmd);
+    add("Quit Lemon Studio", Some(sel!(terminate:)), ns_string!("q"), cmd);
     menu
 }
 

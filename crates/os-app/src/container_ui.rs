@@ -344,7 +344,7 @@ impl App {
             CAct::Menu(i) if i < list.len() => member_ops(s, t, k, &list, i),
             CAct::Menu(_) => return,
             CAct::Add if list.len() >= MAX_MEMBERS => {
-                self.state.message = Some(format!("A container holds at most {MEMBER_IDS} effects"));
+                self.state.message = Some(os_lang::tr!("A container holds at most {} effects", MEMBER_IDS));
                 return;
             }
             // The plugin palette, its picks going to this container's track (spec: ui/plugin-menu.md §6).
@@ -413,7 +413,7 @@ impl App {
                     self.state.raise(crate::app::Win::Hosted(key));
                     None
                 }
-                Err(e) => Some(format!("Plugin: {e}")),
+                Err(e) => Some(os_lang::tr!("Plugin: {}", e)),
             }
         }
     }

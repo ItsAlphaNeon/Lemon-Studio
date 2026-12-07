@@ -161,7 +161,7 @@ fn trigger_slot(s: &mut State, track: u16, col: usize, now: Option<u32>, instant
     // Latch: the playing slot's press stops it.
     if set.press == 3 && s.session.perform.live.get(&track).is_some_and(|l| l.column == col && now.is_none_or(|t| t < l.until())) {
         stop(s, track, now, instant);
-        return Some(format!("{}: stopped", crate::playlist::track_name(&s.session, track)));
+        return Some(os_lang::tr!("{}: stopped", crate::playlist::track_shown(&s.session, track)));
     }
     let first = next_in_slot(s, &cols, track, col)?;
     let p = ppq(s);
@@ -193,7 +193,7 @@ fn trigger_slot(s: &mut State, track: u16, col: usize, now: Option<u32>, instant
     }
     s.session.dirty = true;
     let (bar, step, _) = crate::views::toolbar::bst_ticks(f64::from(at) * 96.0 / f64::from(p));
-    Some(format!("{}: {} at {bar}:{step:02}", crate::playlist::track_name(&s.session, track), PerfSettings::PRESSES[usize::from(set.press)]))
+    Some(os_lang::tr!("{}: {} at {}:{}", crate::playlist::track_shown(&s.session, track), os_lang::t(PerfSettings::PRESSES[usize::from(set.press)]), bar, format!("{:02}", step)))
 }
 
 /// The Trigger sync unit (§3, §4): the track's `sync` setting for a clip of `len` ticks, or with note 127 held the
@@ -247,7 +247,7 @@ pub fn scene_of(s: &State, i: usize) -> Option<(Vec<(u16, usize)>, String)> {
         return Some((column_tracks(s, col, |_| true).into_iter().map(|t| (t, col)).collect(), (col + 1).to_string()));
     };
     let tracks = column_tracks(s, col, |t| t == l || crate::playlist::group_track(&s.session, t) == Some(l));
-    Some((tracks.into_iter().map(|t| (t, col)).collect(), format!("{} ({})", col + 1, crate::playlist::track_name(&s.session, l))))
+    Some((tracks.into_iter().map(|t| (t, col)).collect(), format!("{} ({})", col + 1, crate::playlist::track_shown(&s.session, l))))
 }
 
 /// Ctrl+click on zone clip `i` (§3a): the scene `scene_of` names.
@@ -275,7 +275,12 @@ fn play_scene(s: &mut State, slots: Vec<(u16, usize)>, name: &str, now: Option<u
     }
     s.session.perform.held = held;
     let n = slots.len();
-    Some(format!("{} {name}: {n} track{}", if plus { "+Scene" } else { "Scene" }, if n == 1 { "" } else { "s" }))
+    Some(match (plus, n == 1) {
+        (false, true) => os_lang::tr!("Scene {}: 1 track", name),
+        (false, false) => os_lang::tr!("Scene {}: {} tracks", name, n),
+        (true, true) => os_lang::tr!("+Scene {}: 1 track", name),
+        (true, false) => os_lang::tr!("+Scene {}: {} tracks", name, n),
+    })
 }
 
 /// The track progress display (§3): each launched track's progress through its pass at `tick`, 0 to 1.
@@ -414,7 +419,7 @@ fn scroll(s: &mut State, key: u8) -> Option<String> {
     let (t, c) = (p.origin.0 + 1, p.origin.1 + 1);
     let paging = if p.paging { ", paging" } else { "" };
     s.session.dirty = true;
-    Some(format!("Performance MIDI grid: tracks {t}–{}, columns {c}–{}{paging}", t + GRID.0 - 1, c + GRID.1 - 1))
+    Some(os_lang::tr!("Performance MIDI grid: tracks {}–{}, columns {}–{}{}", t, t + GRID.0 - 1, c, c + GRID.1 - 1, paging))
 }
 
 /// The part of the zone the MIDI grid reaches, as (first track, track count, from tick, to tick), while the Performance

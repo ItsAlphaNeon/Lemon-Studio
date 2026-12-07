@@ -32,7 +32,7 @@ impl App {
                 self.state.session.plugins.load_sample(row, &crate::plugins::resolve_sample(&self.state.session.settings, path));
             }
         }
-        self.state.message = Some(format!("FL Studio factory content folder: {}", path_text(&self.state.session.settings)));
+        self.state.message = Some(os_lang::tr!("FL Studio factory content folder: {}", path_text(&self.state.session.settings)));
         self.invalidate();
     }
 }

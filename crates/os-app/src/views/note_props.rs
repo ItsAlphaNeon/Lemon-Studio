@@ -9,7 +9,7 @@
 
 use os_ui::{Color, Font, Rect};
 
-use super::strum::{label, led};
+use super::strum::{label, led, tlabel};
 use super::{FrameInfo, Look};
 use crate::app::{Action, State, Ui, Win};
 use crate::icons::{self, Icon};
@@ -60,7 +60,7 @@ fn section(ui: &mut Ui, win: Rect, y: f32, h: f32, name: &str) {
     let t = ui.t;
     ui.c.fill_rect(Rect::new(win.x + 4.0, win.y + y, win.w - 8.0, h), t.s(0x3a3f42));
     ui.c.fill_rect(Rect::new(win.x + 4.0, win.y + y, win.w - 8.0, 17.0), t.s(0x464c50));
-    label(ui, Font::new(13), win.x + 10.0, win.y + y + 8.5, -1, t.text, name);
+    tlabel(ui, Font::new(13), win.x + 10.0, win.y + y + 8.5, -1, t.text, name, win.w - 20.0);
 }
 
 pub fn paint(ui: &mut Ui, s: &State, _f: &FrameInfo) {
@@ -83,19 +83,22 @@ pub fn paint(ui: &mut Ui, s: &State, _f: &FrameInfo) {
     // Title: "Note properties - C5" (the name orange), "slide to C5" for a slide note; "Step properties -" (§1).
     let tf = Font::new(17);
     if many {
-        label(ui, tf, x0 + 7.0, y0 + 15.0, -1, t.text, "Step properties -");
+        tlabel(ui, tf, x0 + 7.0, y0 + 15.0, -1, t.text, "Step properties -", win.w - 34.0);
     } else {
         let name = super::piano::key_name(i32::from(n.key));
-        let head = if n.slide() {
-            "slide to "
+        // The key's name where the language puts it.
+        let (before, after) = super::template_parts(if n.slide() {
+            "slide to {}"
         } else if n.porta() {
-            "porta to "
+            "porta to {}"
         } else {
-            "Note properties - "
-        };
-        let w = ui.c.text_width(tf, head);
-        label(ui, tf, x0 + 7.0, y0 + 15.0, -1, t.text, head);
-        label(ui, tf, x0 + 7.0 + w, y0 + 15.0, -1, t.h(0xfb9531), &name);
+            "Note properties - {}"
+        });
+        let mut x = x0 + 7.0;
+        for (text, col) in [(before, t.text), (name.as_str(), t.h(0xfb9531)), (after, t.text)] {
+            label(ui, tf, x, y0 + 15.0, -1, col, text);
+            x += ui.c.text_width(tf, text);
+        }
     }
     let close = at(win.w - 20.0, 10.0, 10.0, 10.0);
     let hov = ui.hit(close.outset(4.0), Action::CloseWin(Win::NoteProps), "Close");
@@ -110,7 +113,7 @@ pub fn paint(ui: &mut Ui, s: &State, _f: &FrameInfo) {
         let bipolar = LEVELS[k].center().is_some() || many;
         ui.hit(Rect::new(cx - 15.0, cy - 15.0, 30.0, 30.0), Action::Knob(id), s.knob_text(id));
         super::knob(ui, cx, cy, 13.0, s.knob_at(id, cx, cy, 14.0), bipolar, t.text, t.text_dim);
-        label(ui, small, cx, y0 + 95.0, 0, t.text_dim, NAMES[k]);
+        tlabel(ui, small, cx, y0 + 95.0, 0, t.text_dim, NAMES[k], 34.0);
     }
 
     if !many {
@@ -134,7 +137,7 @@ pub fn paint(ui: &mut Ui, s: &State, _f: &FrameInfo) {
             }
         }
         // Colour tab (§2, §3).
-        label(ui, Font::new(15), x0 + 246.0, y0 + 124.0, 1, t.text, "Color");
+        tlabel(ui, Font::new(15), x0 + 246.0, y0 + 124.0, 1, t.text, "Color", 120.0);
         let tab = tab_rect(win);
         let c = n.colour();
         let hov = ui.hit(tab, Action::NoteProps(Act::ColourGrid), "Color group / MIDI channel");
@@ -148,7 +151,7 @@ pub fn paint(ui: &mut Ui, s: &State, _f: &FrameInfo) {
         section(ui, win, 150.0, 102.0, "Time");
         let ppq = f64::from(s.session.project.ppq.max(4));
         for (y, name, ticks, dur) in [(178.0, "Start time", n.position, false), (212.0, "Duration", n.length, true)] {
-            label(ui, Font::new(15), x0 + 14.0, y0 + y + 12.0, -1, t.text, name);
+            tlabel(ui, Font::new(15), x0 + 14.0, y0 + y + 12.0, -1, t.text, name, 58.0);
             let r = at(75.0, y, 103.0, 24.0);
             ui.c.fill_rect(r, t.s(0x8a2a2c));
             ui.c.fill_rect(r.inset(1.0), t.s(0x4a1517));
@@ -168,7 +171,7 @@ pub fn paint(ui: &mut Ui, s: &State, _f: &FrameInfo) {
     ] {
         let hov = ui.hit(r, Action::NoteProps(act), hint);
         super::button_face(ui, r, if hov { Look::Hover } else { Look::Off });
-        label(ui, Font::new(15), r.cx(), r.cy(), 0, if hov { t.tx(0xffffff) } else { t.text }, name);
+        tlabel(ui, Font::new(15), r.cx(), r.cy(), 0, if hov { t.tx(0xffffff) } else { t.text }, name, r.w - 6.0);
     }
 
     if s.note_props.grid() {
@@ -186,7 +189,7 @@ fn paint_grid(ui: &mut Ui, s: &State, win: Rect) {
     for c in 0..16u8 {
         let (col, row) = (f32::from(c / 4), f32::from(c % 4));
         let r = Rect::new(g.x + 1.0 + col * 40.75, g.y + 1.0 + row * 40.75, 39.75, 39.75);
-        let hov = ui.hit(r, Action::NoteProps(Act::Colour(c)), format!("Color group / MIDI channel {}", c + 1));
+        let hov = ui.hit(r, Action::NoteProps(Act::Colour(c)), os_lang::tr!("Color group / MIDI channel {}", c + 1));
         ui.c.fill_rect(r, t.s(SWATCHES[usize::from(c)]));
         if c == cur || hov {
             ui.c.stroke_rrect(r.inset(1.0), 0.0, 2.0, Color::rgb(0xffffff));

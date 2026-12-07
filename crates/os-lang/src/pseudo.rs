@@ -36,6 +36,23 @@ pub fn spell(text: &str) -> &'static str {
     s
 }
 
+/// The English of every text spelled so far, sorted: what the interface looked up, for finding the labels a catalog
+/// lacks (`os-app`'s `language_shots` writes them beside its pictures).
+pub fn spelled() -> Vec<String> {
+    let spelled = SPELLED.lock().unwrap_or_else(|e| e.into_inner());
+    let mut texts: Vec<String> = spelled.as_ref().map(|m| m.keys().cloned().collect()).unwrap_or_default();
+    texts.sort();
+    texts
+}
+
+/// Whether `text` stays as it is: empty (no label, as a hint bar with nothing to say), or already in the
+/// pseudo-language, so it reads as one label: a template filled in with `tr!` and looked up again where it is drawn (a
+/// hint, a title), or a piece of one drawn apart (`"[Ƥîàñö ŕöŀŀ - "` before a name, `"~~~]"` after it).
+pub fn is_spelled(text: &str) -> bool {
+    const ACCENTED: &str = "àƀçḓéƒğĥîĵķŀñöŕšŧüŵýžÅÇÐÉĜĤÎĿÑÖŔŠŦÛÝŽ";
+    text.is_empty() || text.ends_with("~]") || text.starts_with('[') && text.chars().any(|c| ACCENTED.contains(c))
+}
+
 fn accent(text: &str) -> String {
     let mut out = String::with_capacity(text.len() * 2 + 4);
     out.push('[');
@@ -114,6 +131,15 @@ mod tests {
     fn spells_a_label_longer_and_bracketed() {
         assert_eq!(spell("Language"), "[Ŀàñğüàğé~~~]");
         assert!(std::ptr::eq(spell("Language"), spell("Language")), "spelled once");
+    }
+
+    #[test]
+    fn spelled_text_is_not_spelled_again() {
+        assert!(is_spelled(spell("Opened {}")));
+        assert!(!is_spelled("Opened") && !is_spelled("[untitled]"));
+        assert!(is_spelled(""), "nothing to draw");
+        let (before, after) = spell("Piano roll - {}").split_once("{}").unwrap();
+        assert!(is_spelled(before) && is_spelled(after), "a template's pieces");
     }
 
     #[test]

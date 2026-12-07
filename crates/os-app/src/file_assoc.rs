@@ -183,7 +183,7 @@ impl App {
     pub fn assoc_click(&mut self) {
         let label = crate::views::settings::ASSOCIATE_CHECK;
         let Some(program) = program() else {
-            self.state.message = Some(format!("{label}: the program's own path is not known"));
+            self.state.message = Some(os_lang::tr!("{}: the program's own path is not known", os_lang::t(label)));
             return;
         };
         let seen = look(reg::get);
