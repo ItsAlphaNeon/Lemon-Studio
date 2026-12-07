@@ -24,6 +24,8 @@ use crate::plugin_db::{self as db, Col, Prefer};
 pub enum SAct {
     /// The window body (swallows clicks, wheel scrolls the page).
     Body,
+    /// The title bar: a drag moves the window (issue #481).
+    Caption,
     Close,
     Tab(usize),
     /// A working check (radio LED) by its label (`LIVE`).
@@ -214,6 +216,8 @@ pub struct SettingsUi {
     /// General ▸ System: `.flp` files open with this program, as Windows said when the page last opened or was
     /// clicked (`crate::file_assoc`); always false on macOS and Linux, where the check is greyed.
     pub assoc: bool,
+    /// Where the window's top-left was dragged to by its title bar (`None`: centred), kept while the program runs.
+    pub at: Option<(f32, f32)>,
 }
 
 /// Tabs: label, page title, group (0 system / 1 project / 2 info) (spec §2). Plugins takes the place of FL's Account
@@ -447,12 +451,23 @@ const TABS_B: f32 = 64.0;
 const GX: f32 = 30.0;
 const GW: f32 = 608.0;
 
-/// The window rect: 668 x 900 at (626, 70) on a 1920x1080 screen, centred and shrunk to fit smaller screens.
+/// The title bar's height: the band above the tabs, which drags the window.
+pub const CAPTION_H: f32 = 34.0;
+/// How much of the title bar stays on the screen when the window is dragged aside.
+const KEEP_ON_SCREEN: f32 = 120.0;
+
+/// The window rect: 668 x 900 at (626, 70) on a 1920x1080 screen, centred and shrunk to fit smaller screens. Dragged by
+/// its title bar (`SettingsUi::at`), it may go part way off the left, right and bottom edges, to show what is behind
+/// it (a theme's look, issue #481), but keeps its title bar's top on the screen and a piece of it to take hold of.
 pub fn rect(s: &State) -> Rect {
     let (sw, sh) = s.screen;
     let h = 900.0_f32.min(sh - 20.0).max(200.0);
     let y = 70.0_f32.min(sh - h - 10.0).max(0.0);
-    Rect::new(((sw - W) / 2.0).max(0.0).round(), y, W, h)
+    let (x, y) = match s.settings.at {
+        Some((x, y)) => (x.min(sw - KEEP_ON_SCREEN).max(KEEP_ON_SCREEN - W).round(), y.min(sh - CAPTION_H).max(0.0).round()),
+        None => (((sw - W) / 2.0).max(0.0).round(), y),
+    };
+    Rect::new(x, y, W, h)
 }
 
 /// One control row. Labels double as keys (unique per page).
@@ -1075,6 +1090,8 @@ pub fn paint(ui: &mut Ui, s: &State) {
         ui.c.fill_rect(r.inset(1.0), t.s(0x2b2d30));
         ui.c.fill_rect(Rect::new(r.x + 1.0, r.y + 1.0, r.w - 2.0, TABS_B - 1.0), t.s(0x25272a));
     }
+    // The title bar drags the window; the close button and the tabs take their clicks above it.
+    ui.hit(Rect::new(r.x, r.y, r.w, CAPTION_H), Action::Settings(SAct::Caption), "Drag to move the window");
     ui.c.icon(&os_ui::tabler::SETTINGS, Rect::new(r.x + 7.0, r.y + 7.0, 16.0, 16.0), t.text_dim);
     let (_, title, _) = TABS[st.tab.min(TABS.len() - 1)];
     ui.c.text_mid(Font::new(13), r.x + 28.0, r.y + 15.0, t.text, &format!("Settings - {title}"));

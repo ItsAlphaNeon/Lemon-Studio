@@ -153,14 +153,14 @@ impl App {
         }
     }
 
-    /// The wheel over the slider: down = later, 3 / 64 of the range per notch (§3).
-    pub fn song_pos_wheel(&mut self, dy: f32) {
+    /// The wheel over the slider, `up` whole notches up (`App::notches`): down = later, 3 / 64 of the range per notch
+    /// (§3).
+    pub fn song_pos_wheel(&mut self, up: i32) {
         let Some(range) = range(&self.state) else { return };
-        if dy == 0.0 {
+        if up == 0 {
             return;
         }
-        let notches = (-dy).round() as i64;
-        let notches = if notches == 0 { -(dy.signum() as i64) } else { notches };
+        let notches = -i64::from(up);
         let now = i64::from(self.song_pos_now());
         let t = (now + notches * i64::from(wheel_step(range))).max(0);
         self.set_song_pos(t as u32, true);

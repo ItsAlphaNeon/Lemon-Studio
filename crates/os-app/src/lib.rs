@@ -239,6 +239,7 @@ pub mod recent;
 pub mod theme_adjust;
 pub mod theme_library;
 pub mod templates;
+pub mod text_clipboard;
 pub mod timesig;
 pub use os_session::transport;
 pub use os_session::typein;
