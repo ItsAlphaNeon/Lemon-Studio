@@ -557,7 +557,7 @@ impl App {
     /// Wheel over the browser list.
     pub fn browser_wheel(&mut self, dy: f32) {
         let s = &mut self.state;
-        s.browser_scroll = (s.browser_scroll - dy * 3.0 * view::ROW_H).clamp(0.0, view::max_scroll(s));
+        s.browser_scroll = (s.browser_scroll - dy * 3.0 * view::ROW_H).clamp(0.0, view::wheel_max(s));
         self.invalidate();
     }
 

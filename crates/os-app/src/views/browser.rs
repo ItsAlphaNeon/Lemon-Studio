@@ -901,7 +901,16 @@ const SEARCH_ROW: f32 = 27.0;
 
 /// Largest useful scroll offset.
 pub fn max_scroll(s: &State) -> f32 {
-    (rows(s).len() as f32 * ROW_H - list_h(s)).max(0.0)
+    let rows = rows(s);
+    (rows.len() as f32 * ROW_H - (s.screen.1 - list_top(s) - FOOTER_H - info_h(&rows, s)).max(0.0)).max(0.0)
+}
+
+/// The largest scroll offset for the wheel and its ease: as the list was last painted, else worked out. Listing the
+/// rows takes long when a search finds thousands of files, and the wheel asked for it on every notch and every eased
+/// frame, so scrolling got slower the more there was to scroll (Discord 2026-12-09). The paint clamps the offset
+/// again should the rows have changed since.
+pub fn wheel_max(s: &State) -> f32 {
+    s.browser_max.get().unwrap_or_else(|| max_scroll(s))
 }
 
 /// A hovered row whose label does not fit scrolls it slowly to its end and back (spec §9): the row, when the hover
@@ -1008,7 +1017,9 @@ pub fn paint(ui: &mut Ui, s: &State, r: Rect) {
     ui.hit(Rect::new(0.0, top, bw, list.h), Action::BrowserList, "");
     ui.c.push_clip(Rect::new(0.0, top, bw, list.h));
     let cats: [Color; 2] = [t.cat_project, t.cat_plugin_db];
-    let scroll = s.browser_scroll.min((rows.len() as f32 * ROW_H - list.h).max(0.0)).max(0.0);
+    let max = (rows.len() as f32 * ROW_H - list.h).max(0.0);
+    s.browser_max.set(Some(max));
+    let scroll = s.browser_scroll.min(max).max(0.0);
     let sel = s.browser_sel.as_deref();
     let mut marquee = None;
     for (i, row) in rows.iter().enumerate() {

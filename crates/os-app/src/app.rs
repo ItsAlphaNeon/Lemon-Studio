@@ -1226,6 +1226,9 @@ pub struct State {
     /// §7b), and the panel's place as last painted.
     pub browser_play: Option<crate::browser::Play>,
     pub browser_wave_rect: std::cell::Cell<Option<Rect>>,
+    /// The list's largest scroll offset as last painted: the wheel and its ease clamp to it (`views::browser::wheel_max`)
+    /// rather than listing every row again on each notch and each eased frame.
+    pub browser_max: std::cell::Cell<Option<f32>>,
     /// The WAV facts of the sample the waveform panel last showed (its path, read once).
     pub browser_facts: std::cell::RefCell<Option<(String, std::rc::Rc<crate::wav_facts::WavFacts>)>>,
     /// Favorite files (spec: ui/browser.md §10) and the index of the browser's disk folders (§11).
@@ -1686,6 +1689,7 @@ impl App {
                 browser_marquee: Default::default(),
                 browser_play: None,
                 browser_wave_rect: Default::default(),
+                browser_max: Default::default(),
                 browser_facts: Default::default(),
                 browser_favs: crate::browser::load_favs(),
                 browser_index: Default::default(),
@@ -3455,6 +3459,24 @@ impl App {
         self.state.hide(Win::Perf);
         self.state.perf.reset();
         self.state.perf.finding = false;
+        self.invalidate();
+    }
+
+    /// Esc with nothing else to cancel: the focused window closes as its × closes it (FL's manual, window navigation).
+    /// The focused window is the detached one that has the keyboard, else the one in front, unless the empty workspace
+    /// took the last click. The playlist (the workspace's main window) and the browser panel stay; the channel rack
+    /// takes its own Esc (`crate::rack::key`).
+    fn esc_close(&mut self) {
+        let front = if self.state.no_focus { None } else { self.state.z.last().copied() };
+        let Some(w) = self.state.surface.or(front) else { return };
+        match w {
+            Win::Hosted(row) => {
+                self.state.editor_host.close_if_open(&mut self.state.session.plugins, row);
+                self.state.hide(w);
+            }
+            Win::PianoRoll | Win::Mixer | Win::Plugin | Win::Container | Win::Events => self.act(Action::CloseWin(w)),
+            _ => return,
+        }
         self.invalidate();
     }
 
@@ -6553,15 +6575,17 @@ impl App {
             self.state.lane_menu = false;
             return;
         }
-        // Any click outside an open menu closes it. VIEW's window entries are window toggles: one clicked in the menu
-        // closes the menu and toggles its window. Its open submenu takes its own clicks.
+        // Any click outside an open menu closes it. VIEW's window entries are window toggles: one pressed in the menu
+        // keeps the menu open until the release toggles its window, as the other entries act. Closed at the press, a
+        // frame drawn before the release (as Linux draws one) took the entry from under the mouse and the release did
+        // nothing (Discord 2026-11-20, 2026-12-04). Its open submenu takes its own clicks.
+        let view_entry = matches!(action, Some(Action::ToggleWin(_))) && self.overlays.iter().any(|r| r.contains(x, y));
         if self.state.menu_open.is_some()
+            && !view_entry
             && !matches!(action, Some(Action::MenuItem(..) | Action::MenuSub(..) | Action::Menu(_) | Action::PlPopup(_) | Action::PlPopupSub(_) | Action::Scrollbar(Scroll::Popup | Scroll::PopupSub)))
         {
             self.state.menu_open = None;
-            if !(matches!(action, Some(Action::ToggleWin(_))) && self.overlays.iter().any(|r| r.contains(x, y))) {
-                return;
-            }
+            return;
         }
         // A button that acts on its release brings its window to the front then too: raised at the press, the window
         // showed in front of what the button was about to change for as long as the button was held (the channel
@@ -7101,6 +7125,11 @@ impl App {
         if let Some(a) = self.armed.take() {
             let (x, y) = self.mouse;
             if self.top_hit(x, y).is_some_and(|h| h.action == a) {
+                // A VIEW window entry closes its menu as it acts (`mouse_down`).
+                if matches!(a, Action::ToggleWin(_)) && self.state.menu_open.is_some() {
+                    self.state.menu_open = None;
+                    self.state.menu_sub = None;
+                }
                 self.act(a);
                 self.rack_pending();
                 self.invalidate();
@@ -8217,10 +8246,16 @@ impl App {
             Key::Named(NamedKey::Escape) if self.state.settings.open && self.state.settings.picker.is_some() => self.picker_close(),
             Key::Named(NamedKey::Escape) if self.state.settings.open => self.state.settings.open = false,
             Key::Named(NamedKey::Escape) => {
+                let cancelled = self.state.menu_open.is_some() || self.state.playlist.popup.is_some();
                 self.state.menu_open = None;
                 self.state.menu_sub = None;
                 self.state.playlist.popup = None;
                 self.state.piano.clear_selection();
+                // With nothing else to cancel, Esc closes the focused window, as its × does (FL's manual, window
+                // navigation: "Esc: close window").
+                if !cancelled {
+                    self.esc_close();
+                }
             }
             // Piano roll editing keys (spec: ui/piano-roll.md §8).
             // Ctrl+A also makes the whole pattern the time selection, as FL does (spec: ui/piano-keys.md §4 rule 4).
@@ -25463,6 +25498,85 @@ mod tests {
         assert!(!app.typing_key(KeyCode::KeyZ, false, false, false));
         app.release_keys_up(|_| false);
         assert!(app.typing_held.is_empty());
+    }
+
+    /// Esc closes the focused window as its × does (FL's manual, window navigation; Discord 2026-12-04): first an open
+    /// menu goes, then the piano roll, the mixer and the channel window in front close one by one; the playlist stays.
+    /// Discord 2026-12-09: a search that finds thousands of files scrolled slower the further down it went. The wheel
+    /// listed every row again on each notch (and each eased frame) to find its limit; it now takes the limit the last
+    /// paint found, and the paint clamps the offset again should the rows have changed since.
+    #[test]
+    fn browser_wheel_clamps_to_the_painted_limit() {
+        let mut app = App::new(None);
+        app.state.browser_max.set(Some(40.0));
+        app.state.browser_scroll = 0.0;
+        app.browser_wheel(-100.0);
+        assert_eq!(app.state.browser_scroll, 40.0, "the wheel stops at the painted limit");
+        app.browser_wheel(100.0);
+        assert_eq!(app.state.browser_scroll, 0.0);
+        app.state.browser_max.set(None);
+        app.browser_wheel(-100.0);
+        assert_eq!(app.state.browser_scroll, crate::views::browser::max_scroll(&app.state), "unpainted: worked out");
+    }
+
+    #[test]
+    fn esc_closes_the_focused_window() {
+        use crate::keys::{Key, NamedKey};
+        let mut app = App::new(None);
+        app.state.session.project = crate::locked::Locked::new(test_project());
+        app.state.z = vec![Win::Playlist, Win::Mixer, Win::PianoRoll];
+        let esc = |app: &mut App| app.key(&Key::Named(NamedKey::Escape), false, false);
+        app.state.menu_open = Some(0);
+        esc(&mut app);
+        assert!(app.state.menu_open.is_none());
+        assert_eq!(app.state.z, [Win::Playlist, Win::Mixer, Win::PianoRoll], "the menu took that Esc");
+        esc(&mut app);
+        assert_eq!(app.state.z, [Win::Playlist, Win::Mixer]);
+        esc(&mut app);
+        assert_eq!(app.state.z, [Win::Playlist]);
+        esc(&mut app);
+        assert_eq!(app.state.z, [Win::Playlist], "the playlist stays");
+        app.state.raise(Win::Plugin);
+        esc(&mut app);
+        assert!(!app.state.shown(Win::Plugin));
+        // A click on the empty workspace leaves no window focused: Esc closes nothing.
+        app.state.raise(Win::PianoRoll);
+        app.state.no_focus = true;
+        esc(&mut app);
+        assert!(app.state.shown(Win::PianoRoll));
+    }
+    /// VIEW's window entries work when a frame is drawn between the press and the release, as Linux draws one (Discord
+    /// 2026-11-20: "the View menu's entries do nothing"; the Browser would not hide from the menu): the menu stays open
+    /// until the release, which toggles the window and closes the menu.
+    #[test]
+    fn view_menu_entries_act_with_a_frame_between_press_and_release() {
+        use views::menus::VIEW;
+        let Ok(mut c) = Canvas::new(1920, 1080, 1.0) else { return };
+        let mut app = App::new(None);
+        frame(&mut app, &mut c, None);
+        let pick = |app: &mut App, c: &mut Canvas, a: Action| {
+            let view = hit_rect(app, &Action::Menu(VIEW));
+            app.mouse_move(view.cx(), view.cy());
+            app.mouse_down();
+            app.mouse_up();
+            frame(app, c, None);
+            assert_eq!(app.state.menu_open, Some(VIEW));
+            let item = app.hits.iter().rev().find(|h| h.action == a && app.overlays.iter().any(|o| o.contains(h.rect.cx(), h.rect.cy()))).map(|h| h.rect).expect("the entry in the menu");
+            app.mouse_move(item.cx(), item.cy());
+            app.mouse_down();
+            frame(app, c, None);
+            app.mouse_up();
+            frame(app, c, None);
+            assert!(app.state.menu_open.is_none(), "the menu closes");
+        };
+        let browser = app.state.show_browser;
+        pick(&mut app, &mut c, Action::ToggleWin(Win::Browser));
+        assert_ne!(app.state.show_browser, browser, "VIEW > Browser toggles the browser");
+        pick(&mut app, &mut c, Action::ToggleWin(Win::Browser));
+        assert_eq!(app.state.show_browser, browser);
+        let mixer = app.state.shown(Win::Mixer);
+        pick(&mut app, &mut c, Action::ToggleWin(Win::Mixer));
+        assert_ne!(app.state.shown(Win::Mixer), mixer, "VIEW > Mixer");
     }
 }
 
