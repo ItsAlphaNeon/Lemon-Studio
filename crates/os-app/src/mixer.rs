@@ -154,7 +154,10 @@ pub enum MCmd {
     Trim { non_empty: bool },
     MoveLeft(u16),
     MoveRight(u16),
+    /// Delete (Del): asks, then deletes the track, or every selected track when it is selected (`DeleteNow`).
     Delete(u16),
+    /// These tracks go and the mixer gets shorter, the later tracks closing up (one undo step).
+    DeleteNow(Vec<u16>),
     InsertOne(u16),
     /// Insert multiple...: a box for how many tracks to insert in front of this one (`insert_many`).
     InsertMultiple(u16),
@@ -1212,14 +1215,51 @@ pub fn wheel_move(app: &mut App, n: u16, notches: i32) {
     app.state.mixer.move_grab = Some((app.state.selected_mixer, at));
 }
 
-/// Deletes track `n`: later tracks move one left, a default track is added at the end (§6.1 Delete).
-pub fn delete_track(s: &mut State, n: u16) -> Option<String> {
-    if n == 0 || n > inserts(&s.session) {
+/// The inserts among `tracks`, in order, once each: the Master and the hidden last track are never deleted.
+fn deletable(s: &State, tracks: &[u16]) -> Vec<u16> {
+    let last = inserts(&s.session);
+    let mut v: Vec<u16> = tracks.iter().copied().filter(|&t| (1..=last).contains(&t)).collect();
+    v.sort_unstable();
+    v.dedup();
+    v
+}
+
+/// The question Delete asks (FL's, with N the tracks it deletes; spec: ui/mixer.md header).
+pub fn delete_question(n: usize) -> String {
+    format!("This will delete {n} selected mixer track(s). Are you sure?")
+}
+
+/// Delete (Del, §6.1): asks, for track `n` or, when `n` is selected, every selected track; Yes deletes them
+/// (`delete_tracks`). Deleting a track used to append a fresh one, so the mixer looked unchanged (#488).
+pub fn ask_delete(app: &mut App, n: u16) -> Option<String> {
+    use crate::dialog::{spans, Answer, Kind, Msg, Then};
+    let gone = deletable(&app.state, &targets(&app.state, n));
+    if gone.is_empty() {
         return Some("The master track can't be deleted".into());
     }
+    let text = delete_question(gone.len());
+    app.show_msg(Msg::new(Kind::Question, "Confirmation", spans(&[text.as_str()]), &[Answer::Yes, Answer::No], Then::DeleteMixerTracks(gone)));
+    None
+}
+
+/// Deletes the inserts among `tracks`: the later tracks close up in order with their channels, sends and effects, and
+/// the mixer gets shorter, as Trim unused tracks does (ui/mixer-track-commands.md §4). One insert always stays (OS).
+pub fn delete_tracks(s: &mut State, tracks: &[u16]) -> Option<String> {
+    let gone = deletable(s, tracks);
+    match gone.len() {
+        0 => return Some("The master track can't be deleted".into()),
+        k if k >= usize::from(inserts(&s.session)) => return Some("At least one insert track stays".into()),
+        _ => {}
+    }
+    let label = if let [n] = gone[..] { name(&s.session, n) } else { format!("{} mixer tracks", gone.len()) };
     track_ids(s);
-    let label = name(&s.session, n);
-    apply(s, "Delete mixer track", vec![Command::DeleteTrack { track: id_of(s, n)? }]).or_else(|| Some(format!("Deleted {label}")))
+    let tracks = gone.iter().filter_map(|&t| id_of(s, t)).collect();
+    apply(s, "Delete mixer track", vec![Command::RemoveTracks { tracks }]).or_else(|| Some(format!("Deleted {label}")))
+}
+
+/// Deletes track `n` (`delete_tracks`).
+pub fn delete_track(s: &mut State, n: u16) -> Option<String> {
+    delete_tracks(s, &[n])
 }
 
 // ---------------------------------------------------------------------------------------------------------
@@ -1872,7 +1912,8 @@ fn run_now(app: &mut App, c: MCmd) -> Option<String> {
         }
         MCmd::MoveLeft(n) => move_track(s, n, -1),
         MCmd::MoveRight(n) => move_track(s, n, 1),
-        MCmd::Delete(n) => delete_track(s, n),
+        MCmd::Delete(n) => return ask_delete(app, n),
+        MCmd::DeleteNow(gone) => delete_tracks(s, &gone),
         MCmd::InsertOne(n) => Some(insert_tracks(s, Some(n.max(1)), 1).map_or_else(|e| e, |n| format!("Inserted {}", name(&s.session, n)))),
         MCmd::InsertMultiple(n) => {
             crate::playlist::start_edit(s, EditTarget::MixerInsert(n.max(1)), at);
@@ -2826,7 +2867,7 @@ mod tests {
         let red = Rgb { r: 200, g: 0, b: 0 };
         crate::edit::mixer::set_slot_color(&mut a.state.session, 3, 0, Some(red));
         crate::edit::playlist::put_icon(&mut a.state.session, IconOwner::Track(3), Some(crate::icons::Icon::Star));
-        run(&mut a, MCmd::Delete(2));
+        run(&mut a, MCmd::DeleteNow(vec![2]));
         assert_eq!(crate::mixer::slot_colors_of(&a.state.session.project).get(&(2, 0)), Some(&red), "the colour follows its track left");
         crate::history_ui::undo(&mut a.state);
         assert_eq!(crate::mixer::slot_colors_of(&a.state.session.project).get(&(3, 0)), Some(&red));
@@ -2847,13 +2888,56 @@ mod tests {
         run(&mut a, MCmd::MoveRight(2));
         assert_eq!(name(&a.state.session, 3), "Two");
         assert_eq!(a.state.session.project.channels[0].mixer_track, 3, "channels follow their track");
-        run(&mut a, MCmd::Delete(1));
+        run(&mut a, MCmd::DeleteNow(vec![1]));
         assert_eq!(name(&a.state.session, 2), "Two", "later tracks move left");
         assert_eq!(a.state.session.project.channels[0].mixer_track, 2);
-        assert_eq!(a.state.session.project.mixer.len(), len + 1, "a fresh track fills the end");
+        assert_eq!(a.state.session.project.mixer.len(), len, "the mixer gets shorter (#488)");
         run(&mut a, MCmd::InsertOne(2));
         assert_eq!(name(&a.state.session, 3), "Two");
         assert!(a.state.session.project.mixer.iter().enumerate().all(|(i, m)| usize::from(m.index) == i), "indices stay in order");
+    }
+
+    /// Delete (Del or the track menu) asks "This will delete N selected mixer track(s)", counting the selection; Yes
+    /// deletes them and the mixer gets shorter, No keeps them. It used to append a fresh track for each one deleted,
+    /// so a mixer of default tracks looked the same afterwards (#488).
+    #[test]
+    fn delete_asks_and_removes_the_selected_tracks() {
+        use crate::keys::{Key, NamedKey};
+        let question = |a: &App| match &a.state.dialogs.last()?.body {
+            crate::dialog::Body::Msg(m) => Some(m.plain()),
+            _ => None,
+        };
+        let mut a = app();
+        let len = a.state.session.project.mixer.len();
+        for (t, n) in [(2, "Two"), (3, "Three"), (4, "Four"), (5, "Five")] {
+            track_mut(&mut a.state.session, t).unwrap().name = Some(n.into());
+        }
+        select(&mut a.state, 2, false);
+        assert!(key(&mut a, &Key::Named(NamedKey::Delete), false, false));
+        assert_eq!(question(&a), Some(delete_question(1)));
+        a.dialog_click(crate::dialog::DHit::Button(1));
+        assert_eq!((a.state.session.project.mixer.len(), name(&a.state.session, 2)), (len, "Two".into()), "No keeps it");
+        key(&mut a, &Key::Named(NamedKey::Delete), false, false);
+        a.dialog_click(crate::dialog::DHit::Button(0));
+        assert_eq!(a.state.session.project.mixer.len(), len - 1, "Yes deletes it and the mixer gets shorter");
+        assert_eq!(name(&a.state.session, 2), "Three");
+        // The track menu's Delete on a selected track deletes the whole selection.
+        select(&mut a.state, 2, false);
+        a.state.mixer.sel = vec![2, 4];
+        let del = track_menu(&a.state, 4, 0.0, 0.0).items.into_iter().find(|i| i.label == "Delete").unwrap().cmd;
+        crate::playlist::run(&mut a, del);
+        assert_eq!(question(&a), Some(delete_question(2)));
+        a.dialog_click(crate::dialog::DHit::Button(0));
+        assert_eq!(a.state.session.project.mixer.len(), len - 3);
+        assert_eq!(name(&a.state.session, 2), "Four");
+        assert!(a.state.session.project.mixer.iter().all(|m| m.name.as_deref() != Some("Five")), "Five went too");
+        assert!(a.state.session.project.mixer.iter().enumerate().all(|(i, m)| usize::from(m.index) == i), "indices stay in order");
+        crate::history_ui::undo(&mut a.state);
+        assert_eq!((a.state.session.project.mixer.len(), name(&a.state.session, 4)), (len - 1, "Five".into()), "one undo step");
+        // The master is never deleted, and one insert always stays.
+        assert_eq!(run(&mut a, MCmd::Delete(0)).as_deref(), Some("The master track can't be deleted"));
+        let all: Vec<u16> = (1..=inserts(&a.state.session)).collect();
+        assert_eq!(run(&mut a, MCmd::DeleteNow(all)).as_deref(), Some("At least one insert track stays"));
     }
 
     #[test]
@@ -2947,13 +3031,13 @@ mod tests {
         assert_eq!(places(&a), start, "one step puts back three moves");
 
         // Delete track 2: the later ones move one left.
-        run(&mut a, MCmd::Delete(2));
+        run(&mut a, MCmd::DeleteNow(vec![2]));
         assert_eq!(places(&a), at(2, 3, 4, 0, 1));
         crate::history_ui::undo(&mut a.state);
         assert_eq!(places(&a), start);
 
         // Delete track 4: its targets go; the clip stays with track 3's.
-        run(&mut a, MCmd::Delete(4));
+        run(&mut a, MCmd::DeleteNow(vec![4]));
         let (clip, events, init, ctl, links) = places(&a);
         assert_eq!(clip, [target::slot_param(3, 0, 5)]);
         assert_eq!((events, init, ctl), (vec![], vec![target::slot(3, 0, SLOT_MIX)], vec![]));
@@ -3217,7 +3301,7 @@ mod tests {
         saved(&mut a);
         assert_eq!(records(), vec![(2, 0, 3), (3, 0, 2), (4, 1, 4)], "2 and 3 swap places with their effects");
         // Saved over again (the file holds the tracks in their new order now): deleting 2 moves the later ones left.
-        run(&mut a, MCmd::Delete(2));
+        run(&mut a, MCmd::DeleteNow(vec![2]));
         saved(&mut a);
         assert_eq!(records(), vec![(2, 0, 2), (3, 1, 4)]);
         let mut opened = App::new(None);
@@ -3494,7 +3578,7 @@ mod tests {
         run(&mut a, MCmd::MoveRight(2));
         assert_eq!((icon(&a, TRACK_ICON_KEY + 2), icon(&a, TRACK_ICON_KEY + 3)), (None, Some(Icon::Star)), "and with its track");
         assert_eq!(icon(&a, crate::plugins::fx_key(3, 1)), Some(Icon::PianoRoll));
-        run(&mut a, MCmd::Delete(3));
+        run(&mut a, MCmd::DeleteNow(vec![3]));
         assert!(crate::playlist::icons(&a.state.session.project).is_empty(), "a deleted track takes its icons");
     }
 

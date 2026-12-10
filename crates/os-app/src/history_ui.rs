@@ -378,7 +378,7 @@ mod tests {
         knob(&mut app.state.session, id, true);
         app.state.set_knob(id, 0.25);
         let steps = app.state.session.history.len();
-        crate::mixer::run(&mut app, crate::mixer::MCmd::Delete(2));
+        crate::mixer::run(&mut app, crate::mixer::MCmd::DeleteNow(vec![2]));
         assert_eq!(app.state.session.history.len(), steps + 1, "the wheel's step stays");
         while undo(&mut app.state).is_some() {}
         assert_eq!(app.state.session.project.mixer, start.mixer);

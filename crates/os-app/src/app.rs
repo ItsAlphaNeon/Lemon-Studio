@@ -2293,6 +2293,11 @@ impl App {
                     crate::mixer::external_only(&mut self.state, t);
                 }
             }
+            Then::DeleteMixerTracks(tracks) => {
+                if reply == Reply::Button(Answer::Yes) {
+                    self.state.message = crate::mixer::run(self, crate::mixer::MCmd::DeleteNow(tracks));
+                }
+            }
             Then::MergeAutomation(idx) => {
                 if let Some(m) = crate::playlist_merge::links_chosen(&mut self.state, &idx, &reply) {
                     self.state.message = Some(m);
