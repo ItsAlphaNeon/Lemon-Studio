@@ -17704,10 +17704,11 @@ mod tests {
         let (bx, by) = (bar.cx(), bar.cy());
         step(&mut app, &mut a, &|ap| { ap.mouse_move(bx, by); });
         step(&mut app, &mut a, &|ap| ap.mouse_down());
-        step(&mut app, &mut a, &|ap| { ap.mouse_move(bx - 100.0, by - 50.0); });
+        // Right, so that its edges stay clear of the docked browser, which is above the windows (#479).
+        step(&mut app, &mut a, &|ap| { ap.mouse_move(bx + 100.0, by - 50.0); });
         step(&mut app, &mut a, &|ap| ap.mouse_up());
         let r1 = app.state.win_rect(Win::Mixer);
-        assert_eq!((r1.x, r1.y, r1.w, r1.h), (r0.x - 100.0, r0.y - 50.0, r0.w, r0.h));
+        assert_eq!((r1.x, r1.y, r1.w, r1.h), (r0.x + 100.0, r0.y - 50.0, r0.w, r0.h));
 
         // Double-click the title bar: maximize, then double-click again: back to r1.
         for want_max in [true, false] {
