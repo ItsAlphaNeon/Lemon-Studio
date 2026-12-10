@@ -1421,7 +1421,10 @@ impl Feeder {
         }
         let mut frames = 0u64;
         let mut peak = 0.0f32;
-        while queued(&self.queue) < want && self.queue.has_room() {
+        // At most the queue's worth per call: rendering slower than the device plays (an overloaded engine), the queue
+        // never fills, and the loop would hold the slot for good, so that Stop and closing the app waited on it
+        // forever (issue #507). Returning lets them in; the next wake renders on.
+        while queued(&self.queue) < want && frames * w < want && self.queue.has_room() {
             match e.next_tick() {
                 None => {
                     self.queue.ended.store(true, Ordering::Release);
@@ -3467,6 +3470,37 @@ mod tests {
         r.render(&mut block);
         assert!(block.iter().all(|v| *v == 0.0));
         assert_eq!(shared.underruns.load(Ordering::Relaxed), 1);
+    }
+
+    /// Issue #507: an engine that renders slower than the device plays never fills the queue; one fill still returns
+    /// after the queue's worth, letting go of the slot (Stop and closing the app wait on it), instead of rendering on
+    /// for as long as the device drains the queue.
+    #[test]
+    fn an_overloaded_fill_returns() {
+        // Stands in for the device: every block the instrument renders, all that is queued is played at once.
+        struct Drain(Arc<Queue>, Arc<AtomicU64>);
+        impl os_engine::Instrument for Drain {
+            fn note_on(&mut self, _offset: u32, _key: u8, _velocity: f32) {}
+            fn note_off(&mut self, _offset: u32, _key: u8) {}
+            fn process(&mut self, _rate: u32, _l: &mut [f32], _r: &mut [f32]) {
+                // A bound, so the test ends without the fix as well.
+                if self.1.fetch_add(1, Ordering::Relaxed) < 20_000 {
+                    self.0.read.store(self.0.written.load(Ordering::Acquire), Ordering::Release);
+                }
+            }
+        }
+        let (mut e, _) = looping_engine();
+        let ctl = Arc::new(Ctl { report: AtomicBool::new(true), ..Ctl::default() });
+        let shared = Arc::new(Shared::default());
+        let queue = Arc::new(Queue::new(2));
+        let calls = Arc::new(AtomicU64::new(0));
+        e.set_instrument(0, Arc::new(std::sync::Mutex::new(Drain(queue.clone(), calls.clone()))));
+        let slot = Arc::new(Mutex::new(Slot { engine: Some(e), epoch: 0, fade_in: false, reset: 0 }));
+        let mut f = Feeder::new(slot, queue.clone(), shared, ctl, 48000, Instruments::default());
+        f.fill(256);
+        let want = 256 + margin(256, 48000);
+        let frames = queue.written.load(Ordering::Relaxed) / 2;
+        assert!(frames < want + 4096, "one fill rendered {frames} frames for {want} wanted ({} blocks)", calls.load(Ordering::Relaxed));
     }
 
     /// A block the queue could not fill counts as a dropout every time; as one heard only when sound was playing: the
