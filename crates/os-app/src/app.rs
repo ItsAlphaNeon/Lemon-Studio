@@ -3453,6 +3453,24 @@ impl App {
         self.invalidate();
     }
 
+    /// Esc with nothing else to cancel: the focused window closes as its × closes it (FL's manual, window navigation).
+    /// The focused window is the detached one that has the keyboard, else the one in front, unless the empty workspace
+    /// took the last click. The playlist (the workspace's main window) and the browser panel stay; the channel rack
+    /// takes its own Esc (`crate::rack::key`).
+    fn esc_close(&mut self) {
+        let front = if self.state.no_focus { None } else { self.state.z.last().copied() };
+        let Some(w) = self.state.surface.or(front) else { return };
+        match w {
+            Win::Hosted(row) => {
+                self.state.editor_host.close_if_open(&mut self.state.session.plugins, row);
+                self.state.hide(w);
+            }
+            Win::PianoRoll | Win::Mixer | Win::Plugin | Win::Container | Win::Events => self.act(Action::CloseWin(w)),
+            _ => return,
+        }
+        self.invalidate();
+    }
+
     /// VIEW > Close all windows (F12), Close all unfocused windows (Ctrl+F12), Close all plugin windows (Alt+F12)
     /// (spec: ui/close-windows.md). The browser is a panel and stays.
     pub fn close_windows(&mut self, what: CloseAll) {
@@ -8219,10 +8237,16 @@ impl App {
             Key::Named(NamedKey::Escape) if self.state.settings.open && self.state.settings.picker.is_some() => self.picker_close(),
             Key::Named(NamedKey::Escape) if self.state.settings.open => self.state.settings.open = false,
             Key::Named(NamedKey::Escape) => {
+                let cancelled = self.state.menu_open.is_some() || self.state.playlist.popup.is_some();
                 self.state.menu_open = None;
                 self.state.menu_sub = None;
                 self.state.playlist.popup = None;
                 self.state.piano.clear_selection();
+                // With nothing else to cancel, Esc closes the focused window, as its × does (FL's manual, window
+                // navigation: "Esc: close window").
+                if !cancelled {
+                    self.esc_close();
+                }
             }
             // Piano roll editing keys (spec: ui/piano-roll.md §8).
             // Ctrl+A also makes the whole pattern the time selection, as FL does (spec: ui/piano-keys.md §4 rule 4).
@@ -25443,6 +25467,34 @@ mod tests {
         assert!(app.typing_held.is_empty());
     }
 
+    /// Esc closes the focused window as its × does (FL's manual, window navigation; Discord 2026-12-04): first an open
+    /// menu goes, then the piano roll, the mixer and the channel window in front close one by one; the playlist stays.
+    #[test]
+    fn esc_closes_the_focused_window() {
+        use crate::keys::{Key, NamedKey};
+        let mut app = App::new(None);
+        app.state.session.project = crate::locked::Locked::new(test_project());
+        app.state.z = vec![Win::Playlist, Win::Mixer, Win::PianoRoll];
+        let esc = |app: &mut App| app.key(&Key::Named(NamedKey::Escape), false, false);
+        app.state.menu_open = Some(0);
+        esc(&mut app);
+        assert!(app.state.menu_open.is_none());
+        assert_eq!(app.state.z, [Win::Playlist, Win::Mixer, Win::PianoRoll], "the menu took that Esc");
+        esc(&mut app);
+        assert_eq!(app.state.z, [Win::Playlist, Win::Mixer]);
+        esc(&mut app);
+        assert_eq!(app.state.z, [Win::Playlist]);
+        esc(&mut app);
+        assert_eq!(app.state.z, [Win::Playlist], "the playlist stays");
+        app.state.raise(Win::Plugin);
+        esc(&mut app);
+        assert!(!app.state.shown(Win::Plugin));
+        // A click on the empty workspace leaves no window focused: Esc closes nothing.
+        app.state.raise(Win::PianoRoll);
+        app.state.no_focus = true;
+        esc(&mut app);
+        assert!(app.state.shown(Win::PianoRoll));
+    }
     /// VIEW's window entries work when a frame is drawn between the press and the release, as Linux draws one (Discord
     /// 2026-11-20: "the View menu's entries do nothing"; the Browser would not hide from the menu): the menu stays open
     /// until the release, which toggles the window and closes the menu.
