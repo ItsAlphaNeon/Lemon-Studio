@@ -195,12 +195,13 @@ fn pixel(c: Color) -> u32 {
 impl FrameWindow {
     /// A hidden frame for an editor of `editor` logical px; `raise` shows it. Docked (a child of `owner`, the main
     /// window, at screen position `pos`) unless `detached` or the main window is not an X11 one (`owner` 0); a detached
-    /// frame is placed by the window manager, transient for `owner`. The scale is the X server's (`Xft.dpi`), not
-    /// `_scale`: under Wayland the main window's scale does not apply to X11 windows.
+    /// frame is placed by the window manager, transient for `owner`. The scale is the X server's (`Xft.dpi`) under
+    /// Main GUI scaling, as the main window's is (#496; spec: ui/ui-scaling.md §1), not `_scale`: under Wayland the
+    /// main window's scale does not apply to X11 windows.
     pub fn new(owner: isize, info: ChannelInfo, editor: (f32, f32), _scale: f32, pos: (i32, i32), detached: bool) -> Result<FrameWindow, String> {
         let conn = conn()?;
         let fail = |e: &dyn std::fmt::Display| format!("could not create the plugin window: {e}");
-        let k = conn.scale;
+        let k = os_app::gui_scale(f64::from(conn.scale)) as f32;
         let owner = owner as xproto::Window;
         set_owner(&conn, owner);
         let docked = owner != 0 && !detached;
@@ -445,7 +446,7 @@ impl FrameWindow {
         }
     }
 
-    /// The scale the frame is drawn at (the X server's).
+    /// The scale the frame is drawn at (the X server's under Main GUI scaling).
     pub fn scale(&self) -> f32 {
         self.f.scale
     }

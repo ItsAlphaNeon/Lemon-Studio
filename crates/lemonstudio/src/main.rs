@@ -152,7 +152,11 @@ fn paced(frame: Duration, animating: bool) -> Duration {
 /// every WM_TIMER, so a main window that always has a frame pending starves the plugin windows (docked children and
 /// detached ones alike) and the timers their editors animate with. The gap lets the loop go idle and serve them.
 /// (Counting `FRAME` from the end of a frame instead held everything to 16 ms plus the paint: 30-45 fps.)
+/// Elsewhere there is no such starvation, and 4 ms after a 6.5 ms frame cannot keep pace with a 120 Hz screen (#496).
+#[cfg(windows)]
 const IDLE: Duration = Duration::from_millis(4);
+#[cfg(not(windows))]
+const IDLE: Duration = Duration::from_millis(1);
 
 /// The app's Ctrl: the Control key, and on macOS the Command key (Command + S saves there).
 fn ctrl(m: ModifiersState) -> bool {
@@ -1983,6 +1987,14 @@ mod tests {
         assert_eq!(frame_interval(Some(1_000_000)), IDLE);
         assert_eq!(frame_interval(None), FRAME);
         assert_eq!(frame_interval(Some(0)), FRAME);
+    }
+
+    /// The idle gap after a frame is long only on Windows (where it lets plugin windows and timers in): elsewhere a
+    /// 6.5 ms frame plus the gap still fits one refresh of a 120 Hz screen (#496).
+    #[test]
+    fn idle_gap_is_windows_only() {
+        let fits_120hz = Duration::from_micros(6_500) + IDLE <= frame_interval(Some(120_000));
+        assert_eq!(fits_120hz, !cfg!(windows), "IDLE {IDLE:?}");
     }
 
     /// Animation refresh rate: while something animates, frames come no closer than the display's refresh
