@@ -195,10 +195,6 @@ pub fn paint(ui: &mut Ui, s: &State, f: &FrameInfo) -> usize {
     // fills the workspace, so windows below it are covered and not painted.
     let docked_at = s.z.iter().rposition(|&w| s.is_max(w));
     // Each part is skipped by a repaint that misses it (`Ui::part`).
-    if s.browser_shown() {
-        let r = Rect::new(0.0, top, browser_w(s), h - top);
-        ui.part(Seg::Browser, r, |ui| browser::paint(ui, s, r));
-    }
     let _ = work;
     for (i, &win) in s.z.iter().enumerate() {
         // A detached window paints in its own native window (`paint_detached`).
@@ -248,6 +244,12 @@ pub fn paint(ui: &mut Ui, s: &State, f: &FrameInfo) -> usize {
         }
         ui.c.pop_clip();
         ui.win = None;
+    }
+    // The docked browser goes over the windows: they live in the workspace right of it, as in FL, where docked plugin
+    // windows are clipped to it too (spec: ui/plugin-window.md "Docking"; #479). Painted after them, its hits come first.
+    if s.browser_shown() {
+        let r = Rect::new(0.0, top, browser_w(s), h - top);
+        ui.part(Seg::Browser, r, |ui| browser::paint(ui, s, r));
     }
     if !s.toolbar.hidden {
         // At Toolbars scaling (spec: ui/ui-scaling.md §1): the band works in its own px, `k` of the window's each, so

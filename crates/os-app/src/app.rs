@@ -23612,6 +23612,29 @@ mod tests {
         assert!(damage.iter().any(|r| r.contains(panel.x, panel.y) && r.contains(panel.right() - 1.0, panel.bottom() - 1.0)), "{damage:?}");
     }
 
+    /// The docked browser stays over the windows, as FL's does (its windows live in the workspace right of it, where
+    /// docked plugin windows are clipped too): a Playlist dragged over it is covered there and takes no clicks (#479).
+    #[test]
+    fn browser_stays_over_windows() {
+        let Ok(mut c) = Canvas::new(1920, 1080, 1.0) else { return };
+        let mut app = App::new(None);
+        app.state.session.project = crate::locked::Locked::new(test_project());
+        assert!(app.state.browser_shown());
+        let bw = views::browser_w(&app.state);
+        app.state.wins[0].maxed = false;
+        app.state.wins[0].rect = Rect::new(900.0, 300.0, 900.0, 500.0);
+        app.state.raise(Win::Playlist);
+        frame(&mut app, &mut c, None);
+        let row = |c: &Canvas| (0..bw as u32 - 4).map(|x| c.pixmap.pixel(x, 500).unwrap()).collect::<Vec<_>>();
+        let alone = row(&c);
+        app.state.wins[0].rect = Rect::new(40.0, 300.0, 900.0, 500.0);
+        frame(&mut app, &mut c, None);
+        assert_eq!(app.state.win_rect(Win::Playlist).x, 40.0, "the playlist reaches under the browser");
+        assert!(row(&c) == alone, "the browser is painted over the playlist");
+        assert_ne!(app.top_hit(100.0, 500.0).and_then(|h| h.win), Some(Win::Playlist), "the browser takes the click");
+        assert_eq!(app.top_hit(bw + 100.0, 500.0).and_then(|h| h.win), Some(Win::Playlist));
+    }
+
     /// The toolbar editor (spec: ui/toolbar-menu.md §8): Toolbars ▸ Edit puts grips and the palette up; a panel dragged
     /// onto the palette comes off the toolbar, its tile dragged back puts it on again, a row's grip swaps the rows, the
     /// palette's rows switch makes one row of two (the workspace and its windows move up with the band), Done ends it.
