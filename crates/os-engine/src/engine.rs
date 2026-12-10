@@ -3351,12 +3351,18 @@ impl Engine {
         // at its loop points' start on reaching their end; voices and effects carry on. Recording with Loop record
         // off, or past a Start recording marker, it runs on.
         let run_on = self.run_on.as_ref().is_some_and(|f| f.load(std::sync::atomic::Ordering::Relaxed)) || self.punched;
+        // A pass of the loop that is over ends its steps, as the song's end does (`release_steps`).
+        let mut pass_over = false;
         if self.looping && !run_on {
-            match self.loop_range.filter(|_| !self.live_only) {
-                Some((a, b)) if self.tick == b => self.jump_to(a, false),
-                Some((a, b)) if self.end_tick > 0 && self.tick >= self.end_tick && self.tick > b => self.jump_to(a, false),
-                None if self.end_tick > 0 && self.tick >= self.end_tick => self.jump_to(self.marks.end_target(self.end_tick), false),
-                _ => {}
+            let to = match self.loop_range.filter(|_| !self.live_only) {
+                Some((a, b)) if self.tick == b => Some(a),
+                Some((a, b)) if self.end_tick > 0 && self.tick >= self.end_tick && self.tick > b => Some(a),
+                None if self.end_tick > 0 && self.tick >= self.end_tick => Some(self.marks.end_target(self.end_tick)),
+                _ => None,
+            };
+            if let Some(to) = to {
+                self.jump_to(to, false);
+                pass_over = true;
             }
         }
         let tick = self.tick;
@@ -3382,6 +3388,9 @@ impl Engine {
         // One tick before the song's end every note still sounding is released (spec: audio/timing.md).
         let song_end = !self.looping && !self.live_only && self.end_tick > 0 && tick + 1 == self.end_tick;
         self.release_notes(tick, song_end);
+        if pass_over {
+            self.release_steps();
+        }
         self.start_notes(tick);
         // The sampler voices play into their tracks and the instruments render (on several cores while the generator
         // switch is on; spec: audio/multicore.md); the instruments' outputs join the tracks after the clicks.
@@ -3611,6 +3620,17 @@ impl Engine {
             }
         }
         self.sounding.retain(|&(_, _, end)| end == u64::MAX || (end > tick && !song_end));
+    }
+
+    /// A looping playback's pass is over: the steps (notes of length 0, which have no end of their own) that hosted
+    /// instruments still hold get their note offs, before the next pass starts its notes. A looping pattern never
+    /// reaches the song's end, so without this every step would sound on, and pile up voices, for as long as it
+    /// plays (issue #507; spec: audio/song-structure.md "A note": a step is released when the song is).
+    fn release_steps(&mut self) {
+        for (c, v) in self.note_voices.iter().enumerate() {
+            let mono = self.channels.get(c).is_some_and(|ch| ch.rules.mono);
+            self.inst_events.extend(v.step_keys(mono).into_iter().map(|key| notes::Event::off(c, 0, key)));
+        }
     }
 
     /// Triggers the notes that start on `tick`.
@@ -5907,6 +5927,47 @@ mod tests {
         let offs: Vec<(u64, u8)> = probe.lock().unwrap().log.iter().filter(|l| !l.1).map(|l| (l.0, l.2)).collect();
         // The long note ends at its end; the step only on the song's last tick, not after a sixteenth.
         assert_eq!(offs, vec![(at(144), 60), (at(end - 1), 60)], "song end at tick {end}");
+    }
+
+    /// Issue #507: a looping pattern of steps (`-*-*-*-*`) on a hosted instrument never reaches the song's end; each
+    /// pass of the loop ends the steps it held, so the notes held never pile up. Notes with a length keep their own
+    /// ends.
+    #[test]
+    fn a_looping_pattern_ends_its_steps_every_pass() {
+        let mut notes: Vec<Note> = (0..4).map(|k| Note::step(0, 24 + 48 * k)).collect();
+        notes.push(Note { key: 64, ..long_note(0, 48, 0) });
+        let mut p = project(notes, vec![]);
+        p.channels[0].kind = ChannelKind::Plugin;
+        let mut lib = SampleLibrary::default();
+        let mut e = Engine::new(&p, &mut lib, 48000, PlayMode::Pattern(1));
+        e.set_looping(true);
+        let probe = Arc::new(std::sync::Mutex::new(Probe { log: vec![], held: vec![], at: 0 }));
+        e.set_instrument(0, probe.clone());
+        let pass = e.end_tick();
+        assert_eq!(pass, 384, "one bar");
+        let mut most = 0usize;
+        let mut ticks = 0;
+        while ticks < pass * 10 {
+            let t = e.next_tick().expect("looping playback goes on").1 as u64;
+            let log = &probe.lock().unwrap().log;
+            let held = |k: u8| log.iter().filter(|l| l.2 == k && l.1).count() as i64 - log.iter().filter(|l| l.2 == k && !l.1).count() as i64;
+            // What is held of key 60 is at most the four steps of one pass.
+            most = most.max(held(60) as usize);
+            if t == 200 {
+                assert_eq!(held(64), 0, "the long note ended at its own end");
+            }
+            ticks += 1;
+        }
+        drop(e);
+        let log = &probe.lock().unwrap().log;
+        let ons = log.iter().filter(|l| l.2 == 60 && l.1).count();
+        let offs = log.iter().filter(|l| l.2 == 60 && !l.1).count();
+        assert!(ons >= 36, "ten passes of four steps: {ons}");
+        assert!(most <= 4, "held steps never pile up past one pass: {most}");
+        assert!(ons - offs <= 4, "{ons} ons, {offs} offs");
+        // The steps' offs come at the loop point, before that tick's note on.
+        let i = log.iter().position(|l| l.2 == 60 && !l.1).expect("an off");
+        assert!(log[i + 1..].iter().any(|l| l.2 == 60 && l.1 && l.0 >= log[i].0));
     }
 
     /// Truncate swing notes: a swung note with a length keeps its end; without it the whole note moves (spec:

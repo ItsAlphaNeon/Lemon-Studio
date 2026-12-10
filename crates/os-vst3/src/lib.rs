@@ -628,7 +628,7 @@ impl Plugin {
                 bus_in: Vec::new(),
                 bus_out: Vec::new(),
                 queue: Vec::with_capacity(256),
-                note_ids: NoteIds { ids: [-1; 128], next: 0, chs: [0; 128] },
+                note_ids: NoteIds::new(),
                 fx_in: (Vec::new(), Vec::new()),
                 from_processor: Vec::with_capacity(256),
                 pending_since: None,
@@ -1328,18 +1328,36 @@ impl Plugin {
     }
 }
 
-/// Note id of each key's latest note on (-1 = none), and the next id to give; the MIDI channel each key's latest note
-/// on went on (its note off goes on the same one).
+/// Most notes of one key the host remembers as held for their note offs; past it the oldest is forgotten (its note off
+/// then goes out with id -1, which ends the pitch).
+const HELD_PER_KEY: usize = 16;
+
+/// Note ids (spec §5): the next id to give; per key, the id of its latest note on (-1 = none, for tunings) and the MIDI
+/// channel it went on, and the notes on that have not had their note off yet, oldest first, each with its id and MIDI
+/// channel (fixed storage: no allocation on the audio thread).
 struct NoteIds {
     ids: [i32; 128],
     next: i32,
     chs: [u8; 128],
+    held: [[(i32, u8); HELD_PER_KEY]; 128],
+    count: [u8; 128],
 }
 
 impl NoteIds {
-    /// The VST 3 event of a queued note (spec §5). A note on gets a note id (so its tuning can address it); a note off
-    /// names only its key (id -1), so it ends that key's note as before; a tuning goes to the key's latest note and is
-    /// dropped when the key has none.
+    fn new() -> NoteIds {
+        NoteIds { ids: [-1; 128], next: 0, chs: [0; 128], held: [[(-1, 0); HELD_PER_KEY]; 128], count: [0; 128] }
+    }
+
+    /// Notes on of `key` still waiting for their note offs.
+    fn held(&self, key: u8) -> usize {
+        usize::from(self.count[usize::from(key.min(127))])
+    }
+
+    /// The VST 3 event of a queued note (spec §5). A note on gets a note id; its note off carries the same id and MIDI
+    /// channel, so the plug-in can tell which voice ends (Steinberg's documentation of NoteOffEvent: the note id of
+    /// its note on, -1 when there is none): with several notes of one key held, a note off ends the oldest. A note off
+    /// with nothing held of its key has id -1 (the pitch) on the key's latest channel. A tuning goes to the key's
+    /// latest note, also in its release, and is dropped when the key has none.
     fn event(&mut self, n: Note) -> Option<Event> {
         let key = usize::from(n.key.min(127));
         let (type_, event) = match n.kind {
@@ -1348,11 +1366,27 @@ impl NoteIds {
                 self.next = (id + 1) & 0x7fff_ffff;
                 self.ids[key] = id;
                 self.chs[key] = n.ch & 15;
+                let c = usize::from(self.count[key]);
+                if c == HELD_PER_KEY {
+                    self.held[key].copy_within(1.., 0);
+                    self.held[key][HELD_PER_KEY - 1] = (id, n.ch & 15);
+                } else {
+                    self.held[key][c] = (id, n.ch & 15);
+                    self.count[key] += 1;
+                }
                 let on = NoteOnEvent { channel: i16::from(n.ch & 15), pitch: i16::from(n.key), tuning: 0.0, velocity: n.velocity, length: 0, note_id: id };
                 (NOTE_ON_EVENT, EventData { note_on: on })
             }
             NoteKind::Off => {
-                (NOTE_OFF_EVENT, EventData { note_off: NoteOffEvent { channel: i16::from(self.chs[key]), pitch: i16::from(n.key), velocity: 0.0, note_id: -1, tuning: 0.0 } })
+                let (id, ch) = if self.count[key] > 0 {
+                    let first = self.held[key][0];
+                    self.held[key].copy_within(1.., 0);
+                    self.count[key] -= 1;
+                    first
+                } else {
+                    (-1, self.chs[key])
+                };
+                (NOTE_OFF_EVENT, EventData { note_off: NoteOffEvent { channel: i16::from(ch), pitch: i16::from(n.key), velocity: 0.0, note_id: id, tuning: 0.0 } })
             }
             NoteKind::Tune => {
                 let id = self.ids[key];
@@ -1561,15 +1595,19 @@ impl os_engine::Instrument for Plugin {
     fn reset(&mut self) {
         self.queue.retain(|n| matches!(n.kind, NoteKind::Off));
         self.sounding = false;
-        let mut sent = [false; 128];
+        let mut sent = [0usize; 128];
         for n in &mut self.queue {
             n.time = 0;
-            sent[usize::from(n.key.min(127))] = true;
+            sent[usize::from(n.key.min(127))] += 1;
         }
+        // One note off per note the plug-in holds: each carries its own note id, and ends only that voice.
         let held: Vec<u8> = self.ledger.held().collect();
         for key in held {
-            if !std::mem::replace(&mut sent[usize::from(key.min(127))], true) {
+            let k = usize::from(key.min(127));
+            let want = self.note_ids.held(key).max(1);
+            while sent[k] < want {
                 self.queue.push(Note { time: 0, kind: NoteKind::Off, key, velocity: 0.0, ch: 0 });
+                sent[k] += 1;
             }
         }
         self.ledger.clear();
