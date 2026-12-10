@@ -6548,15 +6548,17 @@ impl App {
             self.state.lane_menu = false;
             return;
         }
-        // Any click outside an open menu closes it. VIEW's window entries are window toggles: one clicked in the menu
-        // closes the menu and toggles its window. Its open submenu takes its own clicks.
+        // Any click outside an open menu closes it. VIEW's window entries are window toggles: one pressed in the menu
+        // keeps the menu open until the release toggles its window, as the other entries act. Closed at the press, a
+        // frame drawn before the release (as Linux draws one) took the entry from under the mouse and the release did
+        // nothing (Discord 2026-11-20, 2026-12-04). Its open submenu takes its own clicks.
+        let view_entry = matches!(action, Some(Action::ToggleWin(_))) && self.overlays.iter().any(|r| r.contains(x, y));
         if self.state.menu_open.is_some()
+            && !view_entry
             && !matches!(action, Some(Action::MenuItem(..) | Action::MenuSub(..) | Action::Menu(_) | Action::PlPopup(_) | Action::PlPopupSub(_) | Action::Scrollbar(Scroll::Popup | Scroll::PopupSub)))
         {
             self.state.menu_open = None;
-            if !(matches!(action, Some(Action::ToggleWin(_))) && self.overlays.iter().any(|r| r.contains(x, y))) {
-                return;
-            }
+            return;
         }
         // A button that acts on its release brings its window to the front then too: raised at the press, the window
         // showed in front of what the button was about to change for as long as the button was held (the channel
@@ -7096,6 +7098,11 @@ impl App {
         if let Some(a) = self.armed.take() {
             let (x, y) = self.mouse;
             if self.top_hit(x, y).is_some_and(|h| h.action == a) {
+                // A VIEW window entry closes its menu as it acts (`mouse_down`).
+                if matches!(a, Action::ToggleWin(_)) && self.state.menu_open.is_some() {
+                    self.state.menu_open = None;
+                    self.state.menu_sub = None;
+                }
                 self.act(a);
                 self.rack_pending();
                 self.invalidate();
@@ -25434,6 +25441,40 @@ mod tests {
         assert!(!app.typing_key(KeyCode::KeyZ, false, false, false));
         app.release_keys_up(|_| false);
         assert!(app.typing_held.is_empty());
+    }
+
+    /// VIEW's window entries work when a frame is drawn between the press and the release, as Linux draws one (Discord
+    /// 2026-11-20: "the View menu's entries do nothing"; the Browser would not hide from the menu): the menu stays open
+    /// until the release, which toggles the window and closes the menu.
+    #[test]
+    fn view_menu_entries_act_with_a_frame_between_press_and_release() {
+        use views::menus::VIEW;
+        let Ok(mut c) = Canvas::new(1920, 1080, 1.0) else { return };
+        let mut app = App::new(None);
+        frame(&mut app, &mut c, None);
+        let pick = |app: &mut App, c: &mut Canvas, a: Action| {
+            let view = hit_rect(app, &Action::Menu(VIEW));
+            app.mouse_move(view.cx(), view.cy());
+            app.mouse_down();
+            app.mouse_up();
+            frame(app, c, None);
+            assert_eq!(app.state.menu_open, Some(VIEW));
+            let item = app.hits.iter().rev().find(|h| h.action == a && app.overlays.iter().any(|o| o.contains(h.rect.cx(), h.rect.cy()))).map(|h| h.rect).expect("the entry in the menu");
+            app.mouse_move(item.cx(), item.cy());
+            app.mouse_down();
+            frame(app, c, None);
+            app.mouse_up();
+            frame(app, c, None);
+            assert!(app.state.menu_open.is_none(), "the menu closes");
+        };
+        let browser = app.state.show_browser;
+        pick(&mut app, &mut c, Action::ToggleWin(Win::Browser));
+        assert_ne!(app.state.show_browser, browser, "VIEW > Browser toggles the browser");
+        pick(&mut app, &mut c, Action::ToggleWin(Win::Browser));
+        assert_eq!(app.state.show_browser, browser);
+        let mixer = app.state.shown(Win::Mixer);
+        pick(&mut app, &mut c, Action::ToggleWin(Win::Mixer));
+        assert_ne!(app.state.shown(Win::Mixer), mixer, "VIEW > Mixer");
     }
 }
 
