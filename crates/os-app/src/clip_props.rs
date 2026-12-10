@@ -557,4 +557,34 @@ mod tests {
         assert_eq!(clips(&a.state.session).len(), 5, "cloned");
         save(&mut a, "clone");
     }
+
+    /// A channel whose sampler reverses its sample (Lemon Sampler's Reverse) draws its audio clips and its rack
+    /// waveform mirrored (issue #502): the switch as the editor last reported it, else the channel's stored setting.
+    #[test]
+    fn a_reversed_sample_draws_mirrored() {
+        let mut a = App::new(None);
+        a.state.session.plugins = crate::plugins::Plugins::default();
+        a.state.session.plugins.available = crate::plugins::builtin();
+        a.state.session.plugins.set_rate(48000);
+        let wav = std::env::temp_dir().join(format!("os-app-rev-draw-{}.wav", std::process::id()));
+        os_engine::wav::write_f32_stereo(&mut std::fs::File::create(&wav).unwrap(), 48000, &[0.5; 4800]).unwrap();
+        crate::playlist::add_audio_clip(&mut a.state, &wav.to_string_lossy(), 0, 0).expect("audio clip added");
+        let row = a.state.session.project.channels.len() - 1;
+        let ch = a.state.session.project.channels[row].index;
+        a.plugin_tick();
+        a.params_tick();
+        let reversed = |a: &App| crate::playlist::sample_reversed(&a.state.session, ch);
+        assert!(!reversed(&a));
+        // The editor reports Reverse on.
+        let l = a.state.session.params.lists.get_mut(&row).expect("Lemon Sampler's parameters read");
+        let id = l.params.iter().find(|e| e.name == lemon_sampler::params::REVERSE).expect("its Reverse").id;
+        l.values.insert(id, 1.0);
+        assert!(reversed(&a));
+        // Without the instance's values, the channel's own setting.
+        a.state.session.params.lists.clear();
+        assert!(!reversed(&a));
+        a.state.session.project.get_mut().channels[row].sound.fx.flags |= os_model::SampleFx::REVERSE;
+        assert!(reversed(&a));
+        let _ = std::fs::remove_file(&wav);
+    }
 }

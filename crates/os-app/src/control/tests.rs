@@ -814,7 +814,7 @@ fn the_mixer_s_edits_are_undoable() {
         run(a, MCmd::MoveRight(1));
     });
     ui_round_trip(&mut a, "Delete mixer track", |a| {
-        run(a, MCmd::Delete(2));
+        run(a, MCmd::DeleteNow(vec![2]));
     });
     ui_round_trip(&mut a, "Insert mixer track", |a| {
         run(a, MCmd::InsertOne(2));
@@ -1041,7 +1041,7 @@ fn a_dry_run_leaves_the_instruments_and_the_selections() {
 fn slot_names_come_back_with_their_track() {
     let mut a = app();
     crate::edit::mixer::set_slot_label(&mut a.state.session, 3, 1, Some("Crunch".into()));
-    crate::mixer::run(&mut a, crate::mixer::MCmd::Delete(2));
+    crate::mixer::run(&mut a, crate::mixer::MCmd::DeleteNow(vec![2]));
     assert_eq!(crate::mixer::slot_names_of(&a.state.session.project).get(&(2, 1)).map(String::as_str), Some("Crunch"), "moved left with its track");
     crate::history_ui::undo(&mut a.state);
     assert_eq!(crate::mixer::slot_names_of(&a.state.session.project).get(&(3, 1)).map(String::as_str), Some("Crunch"));

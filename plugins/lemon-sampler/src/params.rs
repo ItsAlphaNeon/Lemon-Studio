@@ -162,6 +162,8 @@ pub const CLIP_REVERSE_POLY: u32 = 4;
 /// The names a host finds these two by.
 pub const CLIP_REVERSE: &str = "Clip reverse";
 pub const REVERSED_COPY: &str = "Keep a reversed copy";
+/// The precomputed Reverse switch's name (a host draws the channel's audio clips mirrored while it is on).
+pub const REVERSE: &str = "Reverse";
 
 /// A 0..1 knob shown in percent.
 pub fn knob(name: &str, default: f32) -> FloatParam {
@@ -576,7 +578,7 @@ impl Default for SamplerParams {
             ts_mode: choice("Stretching method", 0, STRETCH),
             fx_dc: BoolParam::new("Remove DC offset", false),
             fx_normalize: BoolParam::new("Normalize", false),
-            fx_reverse: BoolParam::new("Reverse", false),
+            fx_reverse: BoolParam::new(REVERSE, false),
             fx_polarity: BoolParam::new("Reverse polarity", false),
             fx_fade_stereo: BoolParam::new("Fade stereo", false),
             fx_swap: BoolParam::new("Swap stereo", false),

@@ -141,6 +141,8 @@ pub enum Then {
     /// The External input question for this mixer track: Yes switches it to External input only (spec:
     /// audio/track-io.md §1.4).
     ExtInput(u16),
+    /// The mixer's Delete question for these tracks: Yes deletes them (spec: ui/mixer.md §6.1).
+    DeleteMixerTracks(Vec<u16>),
     /// Prepare for performance mode's question: Ok opens Marker settings (spec: ui/performance-mode.md §1).
     PerfConfirm,
     /// Set up for MIDI export's question: Ok turns the channels into MIDI Out channels (spec: plugins/midi-out.md §6.6).

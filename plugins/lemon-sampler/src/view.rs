@@ -776,39 +776,9 @@ enum Side {
 /// ui/settings-choices.md "Display: Colorful waveforms (2026-10-16)").
 #[allow(clippy::too_many_arguments)]
 fn wave_line(c: &mut Canvas, fr: &Frames, side: Side, n: usize, area: Rect, (v0, vl): (f64, f64), amp: f32, col: Color, width: f32, tones: Option<(&Tones, &Waves)>) {
-    if n == 0 || vl <= 0.0 || fr.left.is_empty() {
+    let pts = wave_points(fr, side, n, area, (v0, vl), amp);
+    if pts.is_empty() {
         return;
-    }
-    let cy = area.y + (area.h / 2.0).floor() + 0.5;
-    let at = |j: usize| {
-        fr.at(j).map(|(a, b)| match side {
-            Side::Left => a,
-            Side::Right => b,
-            Side::Mid => 0.5 * (a + b),
-        })
-    };
-    let cols = (area.w.max(1.0) * 2.0) as usize;
-    let per = vl / cols as f64;
-    let mut pts = Vec::with_capacity(cols + 2);
-    if per >= 1.0 {
-        for i in 0..=cols {
-            let j = (v0 + i as f64 * per) as usize;
-            if j >= n {
-                break;
-            }
-            if let Some(y) = at(j) {
-                pts.push((area.x + i as f32 * 0.5, cy - y * amp));
-            }
-        }
-    } else {
-        let j0 = v0.floor().max(0.0) as usize;
-        let j1 = ((v0 + vl).ceil() as usize + 1).min(n);
-        for j in j0..j1 {
-            if let Some(y) = at(j) {
-                let x = area.x + ((j as f64 - v0) / vl) as f32 * area.w;
-                pts.push((x, cy - y * amp));
-            }
-        }
     }
     c.push_clip(area);
     match tones {
@@ -823,6 +793,60 @@ fn wave_line(c: &mut Canvas, fr: &Frames, side: Side, n: usize, area: Rect, (v0,
         None => c.polyline(&pts, width, col),
     }
     c.pop_clip();
+}
+
+/// Frames read at most per column of a zoomed-out line (evenly spread over the column's frames).
+const COLUMN_READS: usize = 256;
+
+/// The points of [`wave_line`]. Zoomed out (more than a frame per half pixel), each half-pixel column goes from the
+/// highest to the lowest of its frames, so the line covers every peak instead of one frame picked per column (which
+/// aliases: a long sample looked ragged, a fast tone could draw flat; issue #502).
+fn wave_points(fr: &Frames, side: Side, n: usize, area: Rect, (v0, vl): (f64, f64), amp: f32) -> Vec<(f32, f32)> {
+    if n == 0 || vl <= 0.0 || fr.left.is_empty() {
+        return Vec::new();
+    }
+    let cy = area.y + (area.h / 2.0).floor() + 0.5;
+    let at = |j: usize| {
+        fr.at(j).map(|(a, b)| match side {
+            Side::Left => a,
+            Side::Right => b,
+            Side::Mid => 0.5 * (a + b),
+        })
+    };
+    let cols = (area.w.max(1.0) * 2.0) as usize;
+    let per = vl / cols as f64;
+    let mut pts = Vec::with_capacity(2 * cols + 2);
+    if per >= 1.0 {
+        for i in 0..=cols {
+            let ja = (v0 + i as f64 * per) as usize;
+            if ja >= n {
+                break;
+            }
+            let jb = ((v0 + (i + 1) as f64 * per) as usize).clamp(ja + 1, n);
+            // The frames kept (a summary keeps every `step`-th), no more than COLUMN_READS of them.
+            let stride = fr.step.max(1).max((jb - ja).div_ceil(COLUMN_READS));
+            let ys = (ja..jb).step_by(stride).filter_map(at);
+            let (lo, hi) = ys.fold((f32::MAX, f32::MIN), |(lo, hi), y| (lo.min(y), hi.max(y)));
+            if lo > hi {
+                continue;
+            }
+            let x = area.x + i as f32 * 0.5;
+            pts.push((x, cy - hi * amp));
+            if lo < hi {
+                pts.push((x, cy - lo * amp));
+            }
+        }
+    } else {
+        let j0 = v0.floor().max(0.0) as usize;
+        let j1 = ((v0 + vl).ceil() as usize + 1).min(n);
+        for j in j0..j1 {
+            if let Some(y) = at(j) {
+                let x = area.x + ((j as f64 - v0) / vl) as f32 * area.w;
+                pts.push((x, cy - y * amp));
+            }
+        }
+    }
+    pts
 }
 
 /// Frames in each column of [`spectrogram`].
@@ -1674,5 +1698,35 @@ mod lfo_graph_tests {
     fn the_graph_shows_fewer_cycles_as_the_period_grows() {
         assert_eq!((lfo_cycles(0.0), lfo_cycles(1.0)), (16.0, 1.0));
         assert!(lfo_cycles(0.25) > lfo_cycles(0.5) && lfo_cycles(0.5) > lfo_cycles(0.75));
+    }
+}
+
+#[cfg(test)]
+mod wave_line_tests {
+    use super::*;
+
+    /// Zoomed out, every column reaches its frames' highest and lowest values: a tone at the Nyquist rate (+1, -1, ...)
+    /// whose frames per column are even used to draw as a flat line at +1 (issue #502).
+    #[test]
+    fn zoomed_out_columns_cover_their_peaks() {
+        let area = Rect::new(0.0, 0.0, 100.0, 40.0);
+        let n = 800; // 200 half-pixel columns, 4 frames each
+        let left: Vec<f32> = (0..n).map(|j| if j % 2 == 0 { 1.0 } else { -1.0 }).collect();
+        let fr = Frames { left: &left, right: &left, first: 0, step: 1 };
+        let pts = wave_points(&fr, Side::Mid, n, area, (0.0, n as f64), 10.0);
+        let cy = area.y + 20.0 + 0.5;
+        for x in (0..200).map(|i| i as f32 * 0.5) {
+            let ys: Vec<f32> = pts.iter().filter(|p| p.0 == x).map(|p| p.1).collect();
+            assert!(ys.contains(&(cy - 10.0)) && ys.contains(&(cy + 10.0)), "column at {x}: {ys:?}");
+        }
+        // A summary (every 4th frame kept) reads only the kept frames.
+        let kept: Vec<f32> = (0..n / 4).map(|i| if i % 2 == 0 { 0.5 } else { -0.5 }).collect();
+        let fr = Frames { left: &kept, right: &kept, first: 0, step: 4 };
+        let pts = wave_points(&fr, Side::Left, n, area, (0.0, n as f64), 10.0);
+        assert!(pts.iter().all(|p| p.1 == cy - 5.0 || p.1 == cy + 5.0));
+        // Zoomed in, the frames themselves.
+        let fr = Frames { left: &left, right: &left, first: 0, step: 1 };
+        let pts = wave_points(&fr, Side::Left, n, area, (0.0, 10.0), 10.0);
+        assert_eq!(pts.len(), 11);
     }
 }
