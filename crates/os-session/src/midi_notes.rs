@@ -31,7 +31,14 @@ pub struct Held {
     pub play: u16,
     /// Released while the foot pedal holds it: its release velocity.
     pub up: Option<u8>,
+    /// When its note-on arrived.
+    pub at: Instant,
 }
+
+/// A second note-on for a key still held that comes sooner than this after the first is the same press again (a
+/// device listed twice, a keyboard that sends its note-ons twice): it neither sounds again nor reaches recording, which
+/// would otherwise write a note of no length over the played one.
+pub const SAME_PRESS: std::time::Duration = std::time::Duration::from_millis(20);
 
 /// The notes the devices hold, the pedal, the bent row and the muting keys held.
 #[derive(Debug, Default)]
@@ -139,7 +146,9 @@ pub fn events_in(s: &mut Session, evs: Vec<Ev>, to: To) -> Vec<Then> {
     }
     for ev in evs {
         match ev.msg {
-            Msg::Start | Msg::Continue | Msg::Stop | Msg::Spp(_) => then.push(Then::Transport { dev: ev.dev, msg: ev.msg }),
+            Msg::Start | Msg::Continue | Msg::Stop | Msg::Spp(_) => {
+                then.push(Then::Transport { dev: ev.dev, msg: ev.msg })
+            }
             Msg::On { ch, key, vel } => note_on(s, ch, key, vel, to, ev.at, &mut then),
             Msg::Off { ch, key, vel } => note_off(s, ch, key, vel, ev.at, &mut then),
             Msg::Cc { n: 64, v, .. } if s.settings.check(&prefs::FOOT_PEDAL) => pedal(s, v >= 64, ev.at, &mut then),
@@ -265,14 +274,32 @@ fn note_on(s: &mut Session, ch: u8, key: u8, vel: u8, to: To, at: Instant, then:
 /// Starts a note, on MIDI channel `midi` for a hosted plugin; a key the pedal still holds ends its earlier note first
 /// (spec §3).
 #[allow(clippy::too_many_arguments)]
-fn start(s: &mut Session, src: Src, key: u8, row: usize, play: u16, vel: u8, extra: Extra, midi: u8, at: Instant, then: &mut Vec<Then>) {
+fn start(
+    s: &mut Session,
+    src: Src,
+    key: u8,
+    row: usize,
+    play: u16,
+    vel: u8,
+    extra: Extra,
+    midi: u8,
+    at: Instant,
+    then: &mut Vec<Then>,
+) {
+    if s.midi_play
+        .held
+        .iter()
+        .any(|h| h.src == src && h.up.is_none() && at.saturating_duration_since(h.at) < SAME_PRESS)
+    {
+        return;
+    }
     while let Some(i) = s.midi_play.held.iter().position(|h| h.src == src) {
         let h = s.midi_play.held.remove(i);
         end(s, h, h.up.unwrap_or(64), at, then);
     }
     s.sync_live();
     s.live(Live::NoteOn { row, key: play, velocity: vel, midi });
-    s.midi_play.held.push(Held { key, src, row, play, up: None });
+    s.midi_play.held.push(Held { key, src, row, play, up: None, at });
     then.push(Then::Down { src, key: play, velocity: vel, extra });
 }
 
@@ -310,7 +337,8 @@ fn pedal(s: &mut Session, down: bool, at: Instant, then: &mut Vec<Then>) {
     if down {
         return;
     }
-    let (ended, kept): (Vec<Held>, Vec<Held>) = std::mem::take(&mut s.midi_play.held).into_iter().partition(|h| h.up.is_some());
+    let (ended, kept): (Vec<Held>, Vec<Held>) =
+        std::mem::take(&mut s.midi_play.held).into_iter().partition(|h| h.up.is_some());
     s.midi_play.held = kept;
     for h in ended {
         end(s, h, h.up.unwrap_or(64), at, then);
@@ -338,5 +366,53 @@ mod tests {
         assert_eq!(linked(&st, 20).0, 100);
         st.set_choice(&prefs::RELEASE_LINK, 0);
         assert_eq!(release_of(&st, 10), 64);
+    }
+    /// A keyboard whose note-ons arrive twice (a device listed twice, Discord 2026-12-07): the key sounds once and the
+    /// take gets one note as long as the key was held, not a note of no length over it.
+    #[test]
+    #[allow(deprecated)]
+    fn a_note_on_twice_records_one_note() {
+        let st = SettingsStore::memory();
+        let mut s = Session::new(crate::projects::default_project(&st), crate::transport::Transport::new(None), st);
+        s.set_pattern(1);
+        s.project.get_mut().patterns.iter_mut().for_each(|p| p.notes.clear());
+        s.rec.armed = true;
+        s.rec.unit = None;
+        let to = To { row: 0, through: false };
+        let t0 = Instant::now();
+        let ev = |msg, at| Ev { dev: Arc::from("SMK-25 MINI"), msg, at };
+        s.transport.pretend_at(96.0, false);
+        let on = Msg::On { ch: 0, key: 60, vel: 100 };
+        let downs = events_in(&mut s, vec![ev(on, t0), ev(on, t0 + std::time::Duration::from_millis(1))], to);
+        let n = |t: &[Then]| {
+            (
+                t.iter().filter(|t| matches!(t, Then::Down { .. })).count(),
+                t.iter().filter(|t| matches!(t, Then::Up { .. })).count(),
+            )
+        };
+        assert_eq!(n(&downs), (1, 0), "the second note-on is the same press");
+        for t in downs {
+            if let Then::Down { src, key, velocity, extra } = t {
+                crate::record::down_in(&mut s, src, key, velocity, 0, Extra { at: None, ..extra });
+            }
+        }
+        s.transport.pretend_at(192.0, false);
+        let ups = events_in(
+            &mut s,
+            vec![ev(Msg::Off { ch: 0, key: 60, vel: 64 }, t0 + std::time::Duration::from_millis(500))],
+            to,
+        );
+        assert_eq!(n(&ups), (0, 1));
+        for t in ups {
+            if let Then::Up { src, release, .. } = t {
+                crate::record::up_in(&mut s, src, Some(release), None);
+            }
+        }
+        let notes: Vec<(u32, u32)> =
+            s.project.pattern(1).map(|p| p.notes.iter().map(|n| (n.position, n.length)).collect()).unwrap_or_default();
+        assert_eq!(notes, [(96, 96)]);
+        // A key pressed again later, still held (no note-off between), sounds and is recorded again as before.
+        let later = events_in(&mut s, vec![ev(on, t0), ev(on, t0 + SAME_PRESS * 2)], to);
+        assert_eq!(n(&later), (2, 1));
     }
 }
