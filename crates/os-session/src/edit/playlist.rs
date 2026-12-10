@@ -336,6 +336,21 @@ pub fn clip_pitch_speed(s: &crate::session::Session, c: &Clip) -> f64 {
     }
 }
 
+/// Whether the channel with index `ch` plays its sample reversed for every note and clip (Lemon Sampler's Reverse, or
+/// the channel's own Reverse while it has no instance), so its audio clips draw the sample mirrored (issue #502). A
+/// hosted Lemon Sampler's switch is read from the values its editor last reported (`crate::params`), so an edit shows
+/// at once; without them the channel's stored setting counts.
+pub fn sample_reversed(s: &crate::session::Session, ch: u16) -> bool {
+    let Some(row) = s.project.channels.iter().position(|x| x.index == ch) else { return false };
+    let hosted = s.plugins.hosted.get(&row).filter(|h| h.name == crate::plugins::LEMON_SAMPLER);
+    let live = hosted.and_then(|_| {
+        let l = s.params.lists.get(&row)?;
+        let e = l.params.iter().find(|e| e.name == lemon_sampler::params::REVERSE)?;
+        l.values.get(&e.id).map(|&v| v >= 0.5)
+    });
+    live.unwrap_or_else(|| s.project.channels[row].sound.fx.flags & os_model::SampleFx::REVERSE != 0)
+}
+
 /// Works every audio clip's length out again from its trims and its channel's stretch, pitch and the tempo, as FL
 /// does (the stored length is not used for an audio clip): each trim point becomes ticks on its own, rounded; an
 /// untrimmed clip spans the whole sample (ui/playlist.md §9c, audio/audio-clips.md). Clips whose sample is not

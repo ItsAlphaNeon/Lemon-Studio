@@ -1193,9 +1193,15 @@ fn waveform(ui: &mut Ui, s: &State, g: &PGeom, c: &Clip, ch: u16, body: Body, co
     let Some(area) = ui.c.paint_bounds() else { return };
     // A reversed clip is drawn from its window's end backwards, and a pitch that changes the speed runs through the
     // sample that much faster, stopping at the window's end: the drawing shows what plays (spec:
-    // ui/audio-clip-pitch-reverse.md "What the owner sees").
+    // ui/audio-clip-pitch-reverse.md "What the owner sees"). The window counts the sample the channel plays: one its
+    // sampler reverses (Reverse) is the file mirrored, so the peaks of the file are read from its end (issue #502).
     let (w0, w1) = pl::window(&s.session, c);
     let rev = c.reversed();
+    let file_ms = {
+        let mirrored = pl::sample_reversed(&s.session, ch);
+        let len = w.secs() * 1000.0;
+        move |ms: f64| if mirrored { len - ms } else { ms }
+    };
     let ppt = f64::from(g.ppt);
     let ms_per_tick = pl::to_src(&s.session, c.source, 1.0) * pl::clip_pitch_speed(&s.session, c);
     // The sample's millisecond `d` px into the body, or `None` past the window.
@@ -1238,8 +1244,8 @@ fn waveform(ui: &mut Ui, s: &State, g: &PGeom, c: &Clip, ch: u16, body: Body, co
     };
     // Peaks from `da` to `db` px into the body.
     let range = |da: f64, db: f64| -> Option<(f32, f32)> {
-        let ms_a = at(da)?;
-        let ms_b = at(db).unwrap_or(if rev { w0 } else { w1 });
+        let ms_a = file_ms(at(da)?);
+        let ms_b = file_ms(at(db).unwrap_or(if rev { w0 } else { w1 }));
         let (ms_a, ms_b) = (ms_a.min(ms_b), ms_a.max(ms_b));
         let fa = (ms_a * frames_per_ms).max(0.0) as usize / w.per;
         let fb = ((ms_b * frames_per_ms).max(0.0) as usize / w.per).max(fa + 1);
@@ -1288,7 +1294,7 @@ fn waveform(ui: &mut Ui, s: &State, g: &PGeom, c: &Clip, ch: u16, body: Body, co
     let tones = colours.filter(|(w, _)| w.on()).and_then(|_| s.session.samples.tones(&s.session.settings, &path));
     match (colours, tones) {
         (Some((waves, dim)), Some(tones)) => {
-            let frames = |d: f64| at(d).unwrap_or(if rev { w0 } else { w1 }) * frames_per_ms;
+            let frames = |d: f64| file_ms(at(d).unwrap_or(if rev { w0 } else { w1 })) * frames_per_ms;
             ui.c.fill_polygon_columns(&outline, &mut |x| {
                 let d = ((f64::from(x) - body.x) / px).floor() * px;
                 let (fa, fb) = (frames(d), frames(d + px));
