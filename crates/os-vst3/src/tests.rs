@@ -743,6 +743,26 @@ mod separate {
         assert!(p.queue.iter().all(|n| n.time == 0));
     }
 
+    /// Issue #494: Stop ends every note the plug-in holds, each by its own note id: two notes of one key held get a
+    /// note off each (one off by id would leave the other voice sounding), and a second reset adds none.
+    #[test]
+    fn stop_ends_each_held_note_by_its_id() {
+        let probe = Arc::new(Probe::default());
+        let (_m, mut p) = instance(&probe);
+        assert!(p.activate(48000));
+        // As when blocks delivered two notes on 60 (the mock takes no notes).
+        let on = |key| Note { time: 0, kind: NoteKind::On, key, velocity: 1.0, ch: 0 };
+        let ids: Vec<i32> = (0..2).map(|_| unsafe { p.note_ids.event(on(60)).unwrap().event.note_on.note_id }).collect();
+        p.ledger.start(60, -1);
+        p.ledger.start(60, -1);
+        Instrument::reset(&mut p);
+        Instrument::reset(&mut p);
+        assert_eq!(p.queue.iter().filter(|n| n.kind == NoteKind::Off && n.key == 60).count(), 2);
+        let queue = std::mem::take(&mut p.queue);
+        let sent: Vec<i32> = queue.into_iter().map(|n| unsafe { p.note_ids.event(n).unwrap().event.note_off.note_id }).collect();
+        assert_eq!(sent, ids);
+    }
+
     /// Context menus (spec §9): the plug-in's side of `IComponentHandler3` and `IContextMenu`, as the test plug-in's
     /// editor would call them.
     mod menus {
@@ -1178,7 +1198,7 @@ mod window {
 /// the same one.
 #[test]
 fn notes_go_on_their_midi_channel() {
-    let mut ids = NoteIds { ids: [-1; 128], next: 0, chs: [0; 128] };
+    let mut ids = NoteIds::new();
     let on = ids.event(Note { time: 0, kind: NoteKind::On, key: 60, velocity: 1.0, ch: 3 }).expect("on");
     let off = ids.event(Note { time: 0, kind: NoteKind::Off, key: 60, velocity: 0.0, ch: 0 }).expect("off");
     let plain = ids.event(Note { time: 0, kind: NoteKind::On, key: 62, velocity: 1.0, ch: 0 }).expect("on");
@@ -1208,4 +1228,44 @@ fn notes_among_output_events() {
     let got: Vec<_> = notes_of(&list.get().take()).map(|n| (n.offset, n.key, n.channel, n.on, n.velocity)).collect();
     assert_eq!(got, [(2, 60, 3, true, 0.5), (6, 64, 3, false, 0.0), (9, 60, 3, false, 0.0)]);
     assert!(list.get().take().is_empty());
+}
+
+/// Issue #494: a note off carries the note id of its note on, so the plug-in ends that voice (Kontakt matches releases
+/// by id). Two notes of one key end oldest first; a note off with nothing held of its key ends the pitch (id -1); a
+/// tuning reaches the key's latest note, also after its note off.
+#[test]
+fn note_offs_carry_their_note_ons_id() {
+    let mut ids = NoteIds::new();
+    let mut ev = |kind, key, ch| ids.event(Note { time: 0, kind, key, velocity: if kind == NoteKind::Tune { 2.0 } else { 1.0 }, ch }).expect("event");
+    let on_id = |e: Event| unsafe { e.event.note_on.note_id };
+    let off = |e: Event| unsafe { (e.event.note_off.note_id, e.event.note_off.channel) };
+    let a = on_id(ev(NoteKind::On, 60, 2));
+    let b = on_id(ev(NoteKind::On, 60, 5));
+    let c = on_id(ev(NoteKind::On, 64, 0));
+    assert!(a != b && b != c && a >= 0);
+    assert_eq!(off(ev(NoteKind::Off, 64, 0)), (c, 0));
+    assert_eq!(off(ev(NoteKind::Off, 60, 0)), (a, 2), "the oldest of the key, on its own channel");
+    let t = ev(NoteKind::Tune, 60, 0);
+    assert_eq!(unsafe { t.event.note_expression_value.note_id }, b);
+    assert_eq!(off(ev(NoteKind::Off, 60, 0)), (b, 5));
+    assert_eq!(off(ev(NoteKind::Off, 60, 0)), (-1, 5), "nothing held: the pitch");
+    let t = ev(NoteKind::Tune, 60, 0);
+    assert_eq!(unsafe { t.event.note_expression_value.note_id }, b, "the latest note in its release");
+}
+
+/// Past the notes kept per key the oldest is forgotten: its note off ends the pitch, the others keep their ids.
+#[test]
+fn note_ids_past_the_per_key_store() {
+    let mut ids = NoteIds::new();
+    let mut ons = Vec::new();
+    for _ in 0..HELD_PER_KEY + 1 {
+        let e = ids.event(Note { time: 0, kind: NoteKind::On, key: 50, velocity: 1.0, ch: 0 }).unwrap();
+        ons.push(unsafe { e.event.note_on.note_id });
+    }
+    assert_eq!(ids.held(50), HELD_PER_KEY);
+    let mut offs: Vec<i32> = (0..HELD_PER_KEY + 1)
+        .map(|_| unsafe { ids.event(Note { time: 0, kind: NoteKind::Off, key: 50, velocity: 0.0, ch: 0 }).unwrap().event.note_off.note_id })
+        .collect();
+    assert_eq!(offs.pop(), Some(-1));
+    assert_eq!(offs, ons[1..]);
 }
