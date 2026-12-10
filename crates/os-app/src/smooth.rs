@@ -217,7 +217,7 @@ impl App {
             Axis::Bar(t) => self.scroll_set(t, v),
             Axis::Browser => {
                 let s = &mut self.state;
-                s.browser_scroll = v.clamp(0.0, crate::views::browser::max_scroll(s));
+                s.browser_scroll = v.clamp(0.0, crate::views::browser::wheel_max(s));
             }
         }
     }

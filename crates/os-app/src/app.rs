@@ -1226,6 +1226,9 @@ pub struct State {
     /// §7b), and the panel's place as last painted.
     pub browser_play: Option<crate::browser::Play>,
     pub browser_wave_rect: std::cell::Cell<Option<Rect>>,
+    /// The list's largest scroll offset as last painted: the wheel and its ease clamp to it (`views::browser::wheel_max`)
+    /// rather than listing every row again on each notch and each eased frame.
+    pub browser_max: std::cell::Cell<Option<f32>>,
     /// The WAV facts of the sample the waveform panel last showed (its path, read once).
     pub browser_facts: std::cell::RefCell<Option<(String, std::rc::Rc<crate::wav_facts::WavFacts>)>>,
     /// Favorite files (spec: ui/browser.md §10) and the index of the browser's disk folders (§11).
@@ -1686,6 +1689,7 @@ impl App {
                 browser_marquee: Default::default(),
                 browser_play: None,
                 browser_wave_rect: Default::default(),
+                browser_max: Default::default(),
                 browser_facts: Default::default(),
                 browser_favs: crate::browser::load_favs(),
                 browser_index: Default::default(),
@@ -25469,6 +25473,23 @@ mod tests {
 
     /// Esc closes the focused window as its × does (FL's manual, window navigation; Discord 2026-12-04): first an open
     /// menu goes, then the piano roll, the mixer and the channel window in front close one by one; the playlist stays.
+    /// Discord 2026-12-09: a search that finds thousands of files scrolled slower the further down it went. The wheel
+    /// listed every row again on each notch (and each eased frame) to find its limit; it now takes the limit the last
+    /// paint found, and the paint clamps the offset again should the rows have changed since.
+    #[test]
+    fn browser_wheel_clamps_to_the_painted_limit() {
+        let mut app = App::new(None);
+        app.state.browser_max.set(Some(40.0));
+        app.state.browser_scroll = 0.0;
+        app.browser_wheel(-100.0);
+        assert_eq!(app.state.browser_scroll, 40.0, "the wheel stops at the painted limit");
+        app.browser_wheel(100.0);
+        assert_eq!(app.state.browser_scroll, 0.0);
+        app.state.browser_max.set(None);
+        app.browser_wheel(-100.0);
+        assert_eq!(app.state.browser_scroll, crate::views::browser::max_scroll(&app.state), "unpainted: worked out");
+    }
+
     #[test]
     fn esc_closes_the_focused_window() {
         use crate::keys::{Key, NamedKey};
