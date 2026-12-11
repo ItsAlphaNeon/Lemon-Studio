@@ -68,7 +68,7 @@ pub fn automate_clip(s: &mut State, i: usize, pan: bool) -> Option<String> {
     let below = (c.track + 1).min(crate::edit::playlist::TRACKS - 1);
     crate::playlist::create_automation_over(s, tgt, &name, v, Some((c.position, c.end(), below)));
     s.raise(Win::Playlist);
-    Some(format!("Created automation clip \"{name}\""))
+    Some(os_lang::tr!("Created automation clip \"{}\"", name))
 }
 
 /// Clip `ch`'s targets, in order.
@@ -85,7 +85,7 @@ fn set_targets(s: &mut State, ch: u16, targets: Vec<u32>) -> Option<String> {
 pub fn link(s: &mut State, ch: u16, tgt: u32) -> Option<String> {
     let mut t = targets(s, ch);
     if t.contains(&tgt) {
-        return Some(format!("{} is already a target of this clip", crate::init_ui::name(s, tgt)));
+        return Some(os_lang::tr!("{} is already a target of this clip", crate::init_ui::name(s, tgt)));
     }
     t.push(tgt);
     set_targets(s, ch, t)
@@ -249,7 +249,7 @@ fn locate(app: &mut App, t: u32) -> Option<String> {
         _ => None,
     };
     let Some(row) = channel.and_then(|c| s.session.project.channels.iter().position(|k| k.index == c)) else {
-        return Some(format!("{} has no window", crate::init_ui::name(s, t)));
+        return Some(os_lang::tr!("{} has no window", crate::init_ui::name(s, t)));
     };
     s.rack.select_only(row);
     app.focus_channel(row);
@@ -262,7 +262,7 @@ pub fn paint_links(ui: &mut Ui, s: &State, ch: u16, r: Rect) {
     let t = ui.t;
     ui.c.fill_rect(Rect::new(r.x, r.y, r.w, 1.0), t.rack_inset_border);
     let f = Font::new(15);
-    ui.c.text(f, r.x + 4.0, r.y + 8.0, t.text_dim, "Target links");
+    ui.c.text(f, r.x + 4.0, r.y + 8.0, t.text_dim, os_lang::t("Target links"));
     let adding = s.auto_links.adding == Some(ch);
     let mut bx = r.right() - 4.0;
     for (label, h, hint, on) in [

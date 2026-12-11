@@ -279,6 +279,7 @@ fn knob(ui: &mut Ui, k: usize, cx: f32, cy: f32, label: &str, cap_y: f32) {
 
 /// A switch at (cx, cy): the kit's rounded-square toggle, its label to the right.
 fn lamp(ui: &mut Ui, t: Target, on: bool, cx: f32, cy: f32, label: &str) {
+    let label = os_ui::lang::t(label);
     let w = ui.c.text_width(SMALL, label);
     let hr = Rect::new(cx - 7.0, cy - 7.0, w + 18.0, 14.0);
     let st = ui.state(hr, &t);
@@ -313,6 +314,7 @@ fn axis_label(ui: &mut Ui, x: f32, y: f32, s: &str) {
 
 /// A tab: the chosen one a dark rounded pill with its name in lemon (Pith's sets of choices).
 fn tab(ui: &mut Ui, r: Rect, t: Target, label: &str, sel: bool, ink: Option<Color>) {
+    let label = os_ui::lang::t(label);
     let hot = ui.hot(r, &t);
     let pill = r.inset(0.5);
     if sel {
@@ -327,6 +329,7 @@ fn tab(ui: &mut Ui, r: Rect, t: Target, label: &str, sel: bool, ink: Option<Colo
 
 /// A small push button of a tool bar (24 x 18), lit when on.
 fn tool_button(ui: &mut Ui, cx: f32, cy: f32, w: f32, t: Target, on: bool, label: &str) {
+    let label = os_ui::lang::t(label);
     let r = Rect::new(cx - w / 2.0, cy - 9.0, w, 18.0);
     let mut st = ui.state(r, &t);
     st.on = on;
@@ -733,7 +736,7 @@ fn info(ui: &mut Ui) {
     let mid = emblem(ui, w / 2.0, h / 2.0 - 45.0, true, Font::condensed(32, 0).bold(), 9.0);
     let v = format!("Version {}", ui.m.version);
     ui.c.text_center(LABEL, Rect::new(0.0, mid.bottom() + 8.0, w, 16.0), DIM, &v);
-    ui.c.text_center(LABEL, Rect::new(0.0, mid.bottom() + 26.0, w, 16.0), DIM, "Lemon Studio's multiband maximiser");
-    ui.c.text_center(SMALL, Rect::new(0.0, h - 30.0, w, 16.0), FAINT, "Click to return");
+    ui.c.text_center(LABEL, Rect::new(0.0, mid.bottom() + 26.0, w, 16.0), DIM, os_ui::lang::t("Lemon Studio's multiband maximiser"));
+    ui.c.text_center(SMALL, Rect::new(0.0, h - 30.0, w, 16.0), FAINT, os_ui::lang::t("Click to return"));
     ui.hit(Rect::new(0.0, 0.0, w, h), Target::Cover);
 }

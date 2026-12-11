@@ -376,6 +376,7 @@ fn lamp(ui: &mut Ui, f: Field, cx: f32, cy: f32, label: &str, on_left: bool, w: 
 
 #[allow(clippy::too_many_arguments)]
 fn lamp_in(ui: &mut Ui, font: Font, f: Field, cx: f32, cy: f32, label: &str, on_left: bool, w: f32) {
+    let label = os_ui::lang::t(label);
     let on = ctl::get(ui.m.st, f) != 0;
     let t = Target::Switch(f);
     let reach = if label.is_empty() { 0.0 } else { w + 2.0 };
@@ -420,6 +421,7 @@ fn value_box(ui: &mut Ui, r: Rect, hit: Rect, f: Field, right: bool) {
 
 /// One cell of the filter's grid.
 fn cell(ui: &mut Ui, f: Field, v: i32, cx: f32, cy: f32, label: &str) {
+    let label = os_ui::lang::t(label);
     let r = Rect::new(cx - 11.0, cy - 9.5, 22.0, 19.0);
     let t = Target::Choice(f, v);
     let mut st = ui.state(r, &t);
@@ -1121,7 +1123,7 @@ fn info(ui: &mut Ui) {
     let mid = emblem(ui, w / 2.0, h / 2.0 - 45.0, 0.5, Font::condensed(32, 0).bold(), 9.0);
     let v = format!("Version {}", ui.m.version);
     ui.c.text_center(LABEL, Rect::new(0.0, mid.bottom() + 8.0, w, 16.0), DIM, &v);
-    ui.c.text_center(LABEL, Rect::new(0.0, mid.bottom() + 26.0, w, 16.0), DIM, "Lemon Studio's additive synthesizer");
-    ui.c.text_center(SMALL, Rect::new(0.0, h - 30.0, w, 16.0), FAINT, "Click to return");
+    ui.c.text_center(LABEL, Rect::new(0.0, mid.bottom() + 26.0, w, 16.0), DIM, os_ui::lang::t("Lemon Studio's additive synthesizer"));
+    ui.c.text_center(SMALL, Rect::new(0.0, h - 30.0, w, 16.0), FAINT, os_ui::lang::t("Click to return"));
     ui.hit(Rect::new(0.0, 0.0, w, h), Target::Cover);
 }

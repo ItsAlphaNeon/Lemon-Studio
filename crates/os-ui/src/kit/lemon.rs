@@ -136,6 +136,7 @@ pub fn combo(c: &mut Canvas, t: &Palette, r: Rect, text: &str, font: Font, st: S
     let base = t.sunken;
     outlined(c, r, r_btn(t).min(r.h / 2.0), base.shade(-0.2), face(base, st));
     let lh = c.line_height(font);
+    let font = super::fit_translated(c, font, text, r.w - 22.0);
     c.text_clip(font, r.x + 6.0, (r.cy() - lh / 2.0).round(), r.w - 22.0, if st.hover { t.tx(0xffffff) } else { t.text }, text);
     chevron(c, r.right() - 10.0, r.cy(), 3.5, Dir::Down, if st.hover { t.brand_lit(brand::MAIN) } else { t.text_dim });
 }
@@ -152,6 +153,7 @@ pub fn value_box(c: &mut Canvas, t: &Palette, r: Rect, text: &str, font: Font, s
 /// Segmented choice (PAT / SONG, tabs): a rounded square, lemon when chosen.
 pub fn pill(c: &mut Canvas, t: &Palette, r: Rect, label: &str, font: Font, st: State) {
     let rad = r_btn(t).min(r.h / 2.0);
+    let label = crate::lang::t(label);
     if st.on {
         lit_in(c, t, r, rad, st.hover);
         c.text_center(font, r, t.pill_text, label);

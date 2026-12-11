@@ -67,6 +67,13 @@ fn label(ui: &mut Ui, f: Font, x: f32, cy: f32, center: bool, col: Color, s: &st
     ui.c.text(f, x, y, col, s);
 }
 
+/// `label` for text written in the code: in the interface's language, condensed to fit `room` px.
+#[allow(clippy::too_many_arguments)]
+fn tlabel(ui: &mut Ui, f: Font, x: f32, cy: f32, center: bool, col: Color, s: &str, room: f32) {
+    let (f, s) = super::fit_label(ui, f, s, room);
+    label(ui, f, x, cy, center, col, s);
+}
+
 pub fn paint(ui: &mut Ui, s: &State, _f: &FrameInfo) {
     let t = ui.t;
     let win = rect(s);
@@ -86,7 +93,7 @@ pub fn paint(ui: &mut Ui, s: &State, _f: &FrameInfo) {
     ui.hit(win, Action::Swallow, "");
     // Title: the bar moves the window; neither has a hint (§1).
     ui.hit(at(1.0, 1.0, SIZE.0 - 2.0, 29.0), Action::WinDrag(Win::Tapper), "");
-    label(ui, Font::new(17), x0 + 9.0, y0 + 13.0, false, t.text, "Tap tempo");
+    tlabel(ui, Font::new(17), x0 + 9.0, y0 + 13.0, false, t.text, "Tap tempo", SIZE.0 - 34.0);
     let close = at(137.0, 8.0, 10.0, 10.0);
     let hov = super::close_button(ui, close.outset(3.0), close.outset(3.0), Action::CloseWin(Win::Tapper), "Close");
     icons::draw(ui.c, Icon::Close, close.outset(1.0), if hov { t.tx(0xffffff) } else { t.glyph });
@@ -121,7 +128,7 @@ pub fn paint(ui: &mut Ui, s: &State, _f: &FrameInfo) {
         // §1: before a tempo is known, "TAP" low in the pad; then the tempo in large digits in the middle.
         None => {
             let col = if lemon { t.text_dim } else { t.tx(0xb6bbbe) };
-            label(ui, Font::new(24), cx, y0 + 137.0, true, col.mix(ink, k * 0.8), "TAP");
+            tlabel(ui, Font::new(24), cx, y0 + 137.0, true, col.mix(ink, k * 0.8), "TAP", SIZE.0 - 30.0);
         }
         Some(bpm) => {
             let col = if lemon { t.pill } else { t.tx(0xe2e6e8) };
@@ -151,18 +158,18 @@ pub fn paint(ui: &mut Ui, s: &State, _f: &FrameInfo) {
         ui.c.fill_rect(Rect::new(left.right(), top, 1.0, bot - top), line);
     }
     let nf = Font::new(15);
-    label(ui, nf, left.cx() + 2.0, left.cy(), true, text(hov_l, held < 0), "- nudge");
-    label(ui, nf, right.cx() - 2.0, right.cy(), true, text(hov_r, held > 0), "nudge +");
+    tlabel(ui, nf, left.cx() + 2.0, left.cy(), true, text(hov_l, held < 0), "- nudge", left.w - 10.0);
+    tlabel(ui, nf, right.cx() - 2.0, right.cy(), true, text(hov_r, held > 0), "nudge +", right.w - 10.0);
 
     // Sync, Mute (switches) and now (a button): not available yet (§6, §8); with Apply tempo off FL greys them too.
     let lf = Font::new(14);
     let cy = y0 + 231.0;
     ui.off(at(5.0, 222.0, 43.0, 18.0), "Resynchronize to taps");
     led(ui, x0 + 14.0, cy, set.sync, false, true);
-    label(ui, lf, x0 + 26.0, cy, false, dim, "Sync");
+    tlabel(ui, lf, x0 + 26.0, cy, false, dim, "Sync", 30.0);
     ui.off(at(59.0, 222.0, 48.0, 18.0), "Mute all audio during first taps (during playback)");
     led(ui, x0 + 68.0, cy, set.mute, false, true);
-    label(ui, lf, x0 + 79.0, cy, false, dim, "Mute");
+    tlabel(ui, lf, x0 + 79.0, cy, false, dim, "Mute", 29.0);
     let now = at(109.0, 219.0, 42.0, 25.0);
     ui.off(now, "Mute now, for a few bars (during playback)");
     if lemon {
@@ -170,7 +177,7 @@ pub fn paint(ui: &mut Ui, s: &State, _f: &FrameInfo) {
     } else {
         ui.c.fill_polygon(&[(now.x, now.y), (now.right(), now.y), (now.right(), now.bottom()), (now.x + 6.0, now.bottom())], t.s(0x1e2122));
     }
-    label(ui, lf, now.cx() + 2.0, now.cy(), true, dim, "now");
+    tlabel(ui, lf, now.cx() + 2.0, now.cy(), true, dim, "now", now.w - 10.0);
     if !lemon {
         // Classic greys out by veiling the faces with the background.
         for r in [Rect::new(left.x, left.y, right.right() - left.x, left.h), at(5.0, 222.0, 102.0, 18.0), now] {
@@ -182,7 +189,7 @@ pub fn paint(ui: &mut Ui, s: &State, _f: &FrameInfo) {
     let ay = y0 + 261.0;
     let hov = ui.hit(at(30.0, 252.0, 88.0, 18.0), Action::Tapper(TapAct::Apply), "Apply tempo: tapped tempos set the project tempo");
     led(ui, x0 + 40.0, ay, set.apply, hov, false);
-    label(ui, lf, x0 + 50.0, ay, false, if hov { t.tx(0xffffff) } else { t.text }, "Apply tempo");
+    tlabel(ui, lf, x0 + 50.0, ay, false, if hov { t.tx(0xffffff) } else { t.text }, "Apply tempo", SIZE.0 - 56.0);
 
     // The beat bar (§3): the taps of the count, accented on the first of each four.
     let track = at(BAR_X0, BAR_Y, BAR_X1 - BAR_X0, BAR_H);

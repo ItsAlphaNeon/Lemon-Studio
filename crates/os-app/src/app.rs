@@ -914,7 +914,7 @@ pub const OFF_VEIL: u8 = 155;
 
 /// Hint and message of a control or menu entry that is not implemented yet.
 pub fn off_text(name: &str) -> String {
-    format!("{name}: not available yet")
+    os_lang::tr!("{}: not available yet", os_lang::t(name))
 }
 
 /// What is not available where plugin windows are not (`cfg(plugin_windows)`: Windows, Linux and macOS so far).
@@ -1610,6 +1610,8 @@ pub fn play_in(ses: &mut crate::session::Session, sel: Option<(u32, u32)>, bars:
 
 impl App {
     pub fn new(path: Option<PathBuf>) -> App {
+        // General ▸ Language: drawn in the language kept from the last run, the user folder's languages read.
+        crate::language::start();
         // Each test's app looks for missing samples only in its own project's folders, never another test's.
         #[cfg(test)]
         os_engine::sample::set_thread_search_folders(Vec::new());
@@ -1848,7 +1850,7 @@ impl App {
         });
         match name {
             Some(n) => format!("[{n}]"),
-            None => "[untitled]".into(),
+            None => os_lang::owned("[untitled]"),
         }
     }
 
@@ -1885,7 +1887,7 @@ impl App {
                 self.forget_project_ui();
                 let s = &mut self.state;
                 crate::project_info_ui::opened(s);
-                s.message = Some(format!("Opened {}", path.display()));
+                s.message = Some(os_lang::tr!("Opened {}", path.display()));
                 crate::templates::remember(&path);
                 crate::recent::add(&path);
                 crate::playlist::load_view(s);
@@ -1897,7 +1899,7 @@ impl App {
                     // Saved by a version that has features this one does not: those parts do not play.
                     let unknown = crate::lemon_state::unknown_features(&f);
                     if !unknown.is_empty() {
-                        self.state.message = Some(format!("{}. This version doesn't play: {}", self.state.message.take().unwrap_or_default(), unknown.join(", ")));
+                        self.state.message = Some(os_lang::tr!("{}. This version doesn't play: {}", self.state.message.take().unwrap_or_default(), unknown.join(", ")));
                     }
                     self.state.session.file = Some(f);
                 }
@@ -1911,7 +1913,7 @@ impl App {
                 crate::project_io::start_loading(&mut self.state.session);
                 self.invalidate();
             }
-            Err(e) => self.state.message = Some(format!("Could not open {}: {e}", path.display())),
+            Err(e) => self.state.message = Some(os_lang::tr!("Could not open {}: {}", path.display(), e)),
         }
     }
 
@@ -2637,7 +2639,7 @@ impl App {
                         self.select_window_track(row);
                     }
                     Err(e) => {
-                        self.state.message = Some(format!("Plugin: {e}"));
+                        self.state.message = Some(os_lang::tr!("Plugin: {}", e));
                         self.invalidate();
                     }
                 }
@@ -4190,7 +4192,7 @@ impl App {
             }
         }
         if let Some(e) = self.state.session.transport.take_error() {
-            self.state.message = Some(format!("Audio: {e}"));
+            self.state.message = Some(os_lang::tr!("Audio: {}", e));
             self.invalidate();
         }
         self.follow_device();
@@ -4835,7 +4837,7 @@ impl App {
         s.selected_channel = row;
         s.rack.select_only(row);
         s.session.dirty = true;
-        s.message = Some(format!("{} loaded in Lemon Sampler", stem.unwrap_or_default()));
+        s.message = Some(os_lang::tr!("{} loaded in Lemon Sampler", stem.unwrap_or_default()));
         self.invalidate();
     }
 
@@ -4864,14 +4866,14 @@ impl App {
                 crate::rack::autosize(s);
                 s.session.dirty = true;
             });
-            self.state.message = Some(format!("{stem} loaded in {} ({n} slices)", crate::slicer::LEMON_SLICER));
+            self.state.message = Some(os_lang::tr!("{} loaded in {} ({} slices)", stem, crate::slicer::LEMON_SLICER, n));
             self.sync_slicer();
             self.invalidate();
         }
         #[cfg(not(feature = "stock-slicer"))]
         {
             let _ = path;
-            self.state.message = Some(format!("{} is not in this build", crate::slicer::LEMON_SLICER));
+            self.state.message = Some(os_lang::tr!("{} is not in this build", crate::slicer::LEMON_SLICER));
             self.invalidate()
         }
     }
@@ -4967,7 +4969,7 @@ impl App {
                     Err(e) => self.state.message = Some(e),
                 }
             }
-            self.state.message = Some(format!("{} loaded in the plugin", name.unwrap_or_default()));
+            self.state.message = Some(os_lang::tr!("{} loaded in the plugin", name.unwrap_or_default()));
         } else {
             self.state.message = Some("This plugin does not take dropped files".into());
         }
@@ -5074,7 +5076,7 @@ impl App {
                 self.sync_preset();
                 self.state.message = Some(if to_citrus { format!("Theme: {name} (Citrus skin)") } else { format!("Theme: {name}") });
             }
-            Err(e) => self.state.message = Some(format!("Could not load theme {name}: {e}")),
+            Err(e) => self.state.message = Some(os_lang::tr!("Could not load theme {}: {}", name, e)),
         }
         self.invalidate();
     }
@@ -5096,7 +5098,7 @@ impl App {
             save_design(d);
         }
         self.sync_preset();
-        self.state.message = Some(format!("Skin: {}", d.name()));
+        self.state.message = Some(os_lang::tr!("Skin: {}", d.name()));
         self.invalidate();
     }
 
@@ -5363,6 +5365,11 @@ impl App {
                 let now = crate::anim::level();
                 crate::anim::Level::MENU.into_iter().map(|l| PItem::new(l.name(), Cmd::Mixer(crate::mixer::MCmd::Animations(l))).mark(Mark::Radio(l == now))).collect()
             }
+            // General ▸ Language: every language, each by its own name (`crate::language`).
+            crate::language::COMBO => {
+                let now = os_lang::current();
+                os_lang::languages().into_iter().map(|l| PItem::new(l.label(), Cmd::Language(l)).mark(Mark::Radio(l == now))).collect()
+            }
             _ => return,
         };
         self.state.playlist.popup = Some(Popup { x, y: y + 1.0, items, sub: None, scroll: [0; 2] });
@@ -5379,7 +5386,7 @@ impl App {
         if input {
             // The output plays on; the mixer's input stream moves to the new device (`OutputDevice::sync_inputs`).
             self.audio_page();
-            self.state.message = Some(format!("Audio input: {}", self.state.settings.input));
+            self.state.message = Some(os_lang::tr!("Audio input: {}", self.state.settings.input));
             return self.invalidate();
         }
         if let Some(rate) = Transport::device_rate() {
@@ -5388,7 +5395,7 @@ impl App {
         self.state.session.transport.reopen();
         self.audio_page();
         let st = &self.state.settings;
-        self.state.message = Some(format!("Audio: {}, {} Hz", st.device, st.rate.unwrap_or(0)));
+        self.state.message = Some(os_lang::tr!("Audio: {}, {} Hz", st.device, st.rate.unwrap_or(0)));
         self.invalidate();
     }
 
@@ -5495,7 +5502,7 @@ impl App {
             retime(&mut self.state, from, to);
         }
         self.invalidate();
-        Some(format!("Timebase: {to} PPQ"))
+        Some(os_lang::tr!("Timebase: {} PPQ", to))
     }
 
     /// Settings > Project ▸ Advanced ▸ Panning law (event 23: 0 Circular, 2 Triangular; spec: audio/gain-laws.md
@@ -5515,7 +5522,7 @@ impl App {
         };
         let _ = crate::control_ui::command(&mut self.state, "Panning law", None, vec![c]);
         self.invalidate();
-        Some(format!("Panning law: {}", views::settings::panning_text(Some(law))))
+        Some(os_lang::tr!("Panning law: {}", views::settings::panning_text(Some(law))))
     }
 
     /// Settings > Project ▸ Advanced ▸ Play truncated notes in clips (spec: audio/song-structure.md "Play truncated
@@ -5524,7 +5531,7 @@ impl App {
         let on = !self.state.session.project.play_truncated;
         let c = crate::control::command::Command::SetProject { beats: None, steps: None, signature: None, panning_law: None, play_truncated: Some(on), pdc: None , performance: None, data_folder_use: None, data_folder: None };
         let _ = crate::control_ui::command(&mut self.state, "Play truncated notes in clips", None, vec![c]);
-        self.state.message = Some(format!("Play truncated notes in clips: {}", if on { "on" } else { "off" }));
+        self.state.message = Some(os_lang::tr!("Play truncated notes in clips: {}", os_lang::t(if on { "on" } else { "off" })));
     }
 
     /// Settings > Project ▸ Playlist ▸ Automatic crossfades: switched for the project (event 44), which counts as
@@ -5537,7 +5544,7 @@ impl App {
         if let Err(e) = crate::control_ui::command(&mut self.state, "Automatic crossfades", None, vec![crate::control::command::Command::SetAutoCrossfades { on }]) {
             self.state.message = Some(e);
         }
-        self.state.message = Some(format!("Automatic crossfades: {}", if on { "on" } else { "off" }));
+        self.state.message = Some(os_lang::tr!("Automatic crossfades: {}", os_lang::t(if on { "on" } else { "off" })));
     }
 
     pub fn settings_act(&mut self, a: views::settings::SAct) {
@@ -5653,7 +5660,7 @@ impl App {
             #[cfg(windows)]
             SAct::Check(k) if k == views::settings::ASSOCIATE_CHECK => self.assoc_click(),
             // A time division's value box: the mouse wheel changes it (`wheel_act`).
-            SAct::Number(label) => self.state.message = Some(format!("{label}: the mouse wheel changes it")),
+            SAct::Number(label) => self.state.message = Some(os_lang::tr!("{}: the mouse wheel changes it", os_lang::t(label))),
             // Checks and buttons outside `settings::LIVE` are drawn greyed out with an `Action::Placeholder` hit instead.
             SAct::Check(k) => self.state.message = Some(off_text(k)),
             SAct::Group(k) => {
@@ -5666,7 +5673,7 @@ impl App {
             SAct::Skin(i) => {
                 if let Some(d) = Design::ALL.get(i).copied() {
                     self.set_design(d, true);
-                    self.state.message = Some(format!("Skin: {}", d.name()));
+                    self.state.message = Some(os_lang::tr!("Skin: {}", d.name()));
                 }
             }
             SAct::Button("Reset") => {
@@ -5679,7 +5686,7 @@ impl App {
                 self.state.fl_text = None;
                 self.state.theme_base = None;
                 self.sync_preset();
-                self.state.message = Some(format!("Theme: {} (the skin's own colours)", self.design().name()));
+                self.state.message = Some(os_lang::tr!("Theme: {} (the skin's own colours)", self.design().name()));
             }
             SAct::Preset(i) => {
                 if let Some((name, text)) = st.themes.get(i).cloned() {
@@ -5694,7 +5701,7 @@ impl App {
                         let _ = std::fs::write(d.join("current.flstheme"), &text);
                     }
                     self.sync_preset();
-                    self.state.message = Some(format!("Theme: {name}"));
+                    self.state.message = Some(os_lang::tr!("Theme: {}", name));
                 }
             }
             SAct::Button("Load theme...") => self.theme_dialog(),
@@ -5703,6 +5710,10 @@ impl App {
             SAct::Button(views::settings::WEBSITE) => self.open_web(crate::help_links::WEBSITE_URL),
             SAct::Button(views::settings::WIKI) => self.open_web(crate::help_links::HELP_INDEX_URL),
             SAct::Button(views::settings::SOURCE_CODE) => self.open_web(crate::help_links::SOURCE_CODE_URL),
+            SAct::Button(crate::language::UPDATE) => {
+                self.state.message = Some(crate::language::update());
+                self.language_changed();
+            }
             SAct::Button("Manage plugins") => self.open_settings(views::settings::PLUGINS),
             SAct::Button("Manage messages") => return self.messages_menu(),
             SAct::Button("Scan for new plugins") => self.start_scan(crate::plugin_db::Mode::Changed),
@@ -6034,7 +6045,7 @@ impl App {
                         self.channel_control(ch, ChannelControl::Track, |c| c.mixer_track = v);
                         self.state.session.dirty = true;
                     }
-                    self.hint = Cow::Owned(format!("Target mixer track: {}", views::rack::insert_name(v)));
+                    self.hint = Cow::Owned(os_lang::tr!("Target mixer track: {}", views::rack::insert_name(v)));
                     let r = self.hits.iter().rev().find(|h| h.action == Action::RackMixer(ch)).map(|h| h.rect);
                     match r {
                         Some(r) => self.damage_rect(r.outset(2.0)),
@@ -6066,7 +6077,7 @@ impl App {
                     let w = p0 as f32 / 100.0 * crate::rack::NAME_W + (x - x0);
                     let pct = (w / crate::rack::NAME_W * 100.0).round().clamp(crate::rack::NAME_PCT_MIN as f32, crate::rack::NAME_PCT_MAX as f32) as u32;
                     crate::rack::relayout(&mut self.state, |s| s.rack.name_pct = pct);
-                    self.hint = Cow::Owned(format!("Channel button width: {pct}%"));
+                    self.hint = Cow::Owned(os_lang::tr!("Channel button width: {}%", pct));
                     self.invalidate();
                 }
                 Drag::RackLen { y0, v0 } => {
@@ -6222,7 +6233,7 @@ impl App {
                     // Rounded to the box's thousandths, so repeated steps don't drift.
                     let t = self.set_tempo(((t0 + f64::from(y0 - y).round() * step) * 1000.0).round() / 1000.0);
                     self.record_control(&Action::Tempo);
-                    self.hint = Cow::Owned(format!("Tempo {t:.3} BPM"));
+                    self.hint = Cow::Owned(os_lang::tr!("Tempo {} BPM", format!("{:.3}", t)));
                     self.damage_band(TEMPO_RECT);
                     self.damage_band(HINT_RECT);
                 }
@@ -7959,7 +7970,7 @@ impl App {
                 if let Some(now) = self.state.session.project.channels.get(i).map(|c| c.mixer_track) {
                     let v = (i32::from(now) + d).clamp(0, i32::from(max)) as u16;
                     self.channel_control(i, ChannelControl::Track, |c| c.mixer_track = v);
-                    self.hint = Cow::Owned(format!("Target mixer track: {}", views::rack::insert_name(v)));
+                    self.hint = Cow::Owned(os_lang::tr!("Target mixer track: {}", views::rack::insert_name(v)));
                     self.state.session.dirty = true;
                 }
                 return None;
@@ -8407,7 +8418,7 @@ impl App {
         if matches!(code, KeyCode::NumpadAdd | KeyCode::NumpadSubtract) {
             let d = if code == KeyCode::NumpadAdd { 1 } else { -1 };
             self.typing_octave = (self.typing_octave + d).clamp(-4, 5);
-            self.state.message = Some(format!("Computer keyboard octave {:+}", self.typing_octave));
+            self.state.message = Some(os_lang::tr!("Computer keyboard octave {}", format!("{:+}", self.typing_octave)));
             self.invalidate();
             return true;
         }
@@ -8455,7 +8466,7 @@ impl App {
         }
         let Some(c) = self.state.session.project.channels.get(row) else { return };
         let name = c.name.clone().unwrap_or_else(|| format!("Channel {}", c.index + 1));
-        self.state.message = Some(format!("{name} (locked to {})", src.label().to_lowercase()));
+        self.state.message = Some(os_lang::tr!("{} (locked to {})", name, os_lang::t(src.label()).to_lowercase()));
         self.invalidate();
     }
 
@@ -9890,7 +9901,7 @@ impl App {
             MenuCmd::Jump(j) if j.available() => self.browser_jump(j),
             // VIEW's window entries are window toggles (`Action::ToggleWin`); ▸ entries open their submenu.
             MenuCmd::Jump(_) | MenuCmd::Window(_) | MenuCmd::Sub(_) | MenuCmd::None => {
-                self.state.message = Some(format!("{}: not available yet", entry.label));
+                self.state.message = Some(os_lang::tr!("{}: not available yet", os_lang::t(entry.label)));
             }
         }
     }
@@ -10020,7 +10031,7 @@ impl App {
         match l {
             Some(l) => {
                 self.set_toolbar_layout(l);
-                self.state.message = Some(format!("Toolbar preset: {}", self.state.bar.name()));
+                self.state.message = Some(os_lang::tr!("Toolbar preset: {}", self.state.bar.shown_name()));
             }
             None => self.state.message = Some("The toolbar preset could not be read".into()),
         }

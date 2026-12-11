@@ -362,7 +362,7 @@ fn apply_automation(s: &mut State, group: &[usize], links: Links) -> Option<Stri
         return Some(e);
     }
     s.playlist.sel.clear();
-    Some(format!("Merged {} automation clips", group.len()))
+    Some(os_lang::tr!("Merged {} automation clips", group.len()))
 }
 
 /// Edit ▸ Merge automation clips (Ctrl+Alt+G, §2): the selected automation clips become one clip, from the left-most

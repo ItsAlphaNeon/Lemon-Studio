@@ -303,6 +303,7 @@ pub const LIVE: &[&str] = &[
     WEBSITE,
     WIKI,
     SOURCE_CODE,
+    crate::language::UPDATE,
 ];
 
 /// About: checks the build's channel for a newer build (`App::check_updates_now`, as HELP ▸ Check for updates).
@@ -334,7 +335,7 @@ fn live(key: &str) -> bool {
 }
 
 /// The combos that work (they open a menu of choices, `App::audio_menu`).
-pub const LIVE_COMBOS: [&str; 6] = [OUTPUT_DEVICE, INPUT_DEVICE, MODE, SAMPLE_RATE, BUFFER_LENGTH, ANIMATIONS];
+pub const LIVE_COMBOS: [&str; 7] = [OUTPUT_DEVICE, INPUT_DEVICE, MODE, SAMPLE_RATE, BUFFER_LENGTH, ANIMATIONS, crate::language::COMBO];
 /// General ▸ Display: the level of every animation (`crate::anim`): Playful, Polished, Subtle or Off.
 pub const ANIMATIONS: &str = "Animations";
 pub const OUTPUT_DEVICE: &str = "Output device";
@@ -761,12 +762,13 @@ pub fn page(tab: usize, s: &State) -> Vec<Group> {
                 Check("High visibility", false),
                 combo("Off", 146.0, "Colorful waveforms"),
             ]),
-            gf("Language", false, vec![
-                combo("English (US) (en)", 176.0, "Language"),
-                combo("English", 176.0, "Note names"),
-                combo("Sharps - #", 96.0, "Black notes"),
-                Buttons(vec![("Update languages", 138.0)]),
-            ]),
+            // The interface's language (`crate::language`), its translators credited under it.
+            gf("Language", false, {
+                let mut rows = vec![combo(&crate::language::shown(), 176.0, crate::language::COMBO)];
+                rows.extend(crate::language::credit().map(|c| Text(c, true)));
+                rows.extend([combo("English", 176.0, "Note names"), combo("Sharps - #", 96.0, "Black notes"), Buttons(vec![(crate::language::UPDATE, 138.0)])]);
+                rows
+            }),
             gf("Input", false, vec![
                 combo("Multi-button mouse", 136.0, "Optimize for"),
                 Buttons(vec![(MANAGE_SHORTCUTS, 212.0)]),
@@ -1000,6 +1002,8 @@ pub fn page(tab: usize, s: &State) -> Vec<Group> {
                     vec![txt("Licence: GNU General Public License, version 3 or later.")]
                 },
                 vec![txt("Fonts: Cuprum (SIL Open Font License). Icons: Tabler Icons (MIT).")],
+                // The translators of each language (`crate::language::credits`).
+                crate::language::credits().into_iter().map(txt).collect(),
                 if cfg!(windows) {
                     vec![txt("ASIO® output: the ASIO SDK by Steinberg Media Technologies GmbH (GPL version 3)."), Row::AsioLogo]
                 } else {
@@ -1094,7 +1098,7 @@ pub fn paint(ui: &mut Ui, s: &State) {
     ui.hit(Rect::new(r.x, r.y, r.w, CAPTION_H), Action::Settings(SAct::Caption), "Drag to move the window");
     ui.c.icon(&os_ui::tabler::SETTINGS, Rect::new(r.x + 7.0, r.y + 7.0, 16.0, 16.0), t.text_dim);
     let (_, title, _) = TABS[st.tab.min(TABS.len() - 1)];
-    ui.c.text_mid(Font::new(13), r.x + 28.0, r.y + 15.0, t.text, &format!("Settings - {title}"));
+    ui.c.text_mid(Font::new(13), r.x + 28.0, r.y + 15.0, t.text, &os_lang::tr!("Settings - {}", os_lang::t(title)));
     let x = Rect::new(r.right() - 26.0, r.y + 5.0, 20.0, 20.0);
     let hov = super::close_button(ui, x, x, Action::Settings(SAct::Close), "Close");
     ui.c.icon(&os_ui::tabler::X, x.inset(3.0), if hov { t.tx(0xffffff) } else { t.text });
@@ -1136,7 +1140,7 @@ pub fn paint(ui: &mut Ui, s: &State) {
         };
         let lh = ui.c.line_height(font);
         let ty = if lemon { tr.cy() - 2.0 } else { tr.cy() };
-        ui.c.text(font, tr.x + 10.0, (ty - lh / 2.0).round(), col, label);
+        ui.c.text(font, tr.x + 10.0, (ty - lh / 2.0).round(), col, os_lang::t(label));
     }
     ui.c.fill_rect(Rect::new(r.x + 1.0, r.y + TABS_B, r.w - 2.0, 1.0), t.s(0x1c1e21));
     // Page.
@@ -1200,7 +1204,7 @@ fn name_panel(ui: &mut Ui, s: &State, e: &crate::theme_library::NameEdit, win: R
         ui.c.text(f, x, y, t.text, text);
         ui.c.pop_clip();
     } else {
-        ui.c.text_clip(Font::new(13), field.x, field.y + 4.0, field.w, t.text_dim, "The file goes from your themes folder.");
+        ui.c.text_clip(Font::new(13), field.x, field.y + 4.0, field.w, t.text_dim, os_lang::t("The file goes from your themes folder."));
     }
     for (b, act, label, hint) in [
         (ok, SAct::NameOk, e.target.ok(), "Enter"),
@@ -1312,7 +1316,7 @@ fn picker(ui: &mut Ui, s: &State, p: &crate::theme_adjust::Picker, win: Rect) {
     } else {
         kit::bordered(ui.c, b, 2.0, t.s(0x161819), kit::face(t.s(0x212425), kit::State::hover(hov)));
     }
-    ui.c.text_center(Font::new(13), b, if hov { t.glyph } else { t.text }, "Revert");
+    ui.c.text_center(Font::new(13), b, if hov { t.glyph } else { t.text }, os_lang::t("Revert"));
 }
 
 /// Tab rects in window `r`: text width + 10 px each side, 11 px apart, 15 px more between groups. When that is wider
@@ -1320,7 +1324,7 @@ fn picker(ui: &mut Ui, s: &State, p: &crate::theme_adjust::Picker, win: Rect) {
 /// slanted edges need 7), so About stays inside.
 fn tab_rects(ui: &mut Ui, r: Rect) -> Vec<Rect> {
     let font = Font::new(13);
-    let texts: Vec<f32> = TABS.iter().map(|t| ui.c.text_width(font, t.0)).collect();
+    let texts: Vec<f32> = TABS.iter().map(|t| ui.c.text_width(font, os_lang::t(t.0))).collect();
     let n = TABS.len() as f32;
     let groups = TABS.windows(2).filter(|w| w[0].2 != w[1].2).count() as f32;
     // 3 px margins, and room for the last tab's slanted edge.
@@ -1356,7 +1360,9 @@ fn paint_group(ui: &mut Ui, s: &State, gr: &Group, r: Rect, open: bool, clip: Re
     let mut y = r.y + 8.0;
     if !gr.title.is_empty() {
         let f = Font::new(13).bold();
-        let tw = ui.c.text_width(f, gr.title);
+        // The title and its note in the interface's language; the group is still known by its English (`SAct::Group`).
+        let (title, note) = (os_lang::t(gr.title), os_lang::t(gr.note));
+        let tw = ui.c.text_width(f, title);
         let hdr = Rect::new(r.x + 1.0, r.y + 1.0, tw + 14.0, 24.0);
         if !lemon {
             ui.c.fill_rect(hdr, t.s(0x222427));
@@ -1365,9 +1371,9 @@ fn paint_group(ui: &mut Ui, s: &State, gr: &Group, r: Rect, open: bool, clip: Re
                 ui.c.fill_rect(Rect::new(hdr.right() + k, hdr.y, 1.0, hdr.h - k * 4.0), t.s(0x222427));
             }
         }
-        ui.c.text(f, r.x + if lemon { 8.0 } else { 4.0 }, r.y + 4.0, if lemon { t.accent } else { t.text }, gr.title);
-        if !gr.note.is_empty() {
-            ui.c.text(Font::new(13), r.x + if lemon { 8.0 } else { 4.0 } + tw, r.y + 4.0, t.text_dim, gr.note);
+        ui.c.text(f, r.x + if lemon { 8.0 } else { 4.0 }, r.y + 4.0, if lemon { t.accent } else { t.text }, title);
+        if !note.is_empty() {
+            ui.c.text(Font::new(13), r.x + if lemon { 8.0 } else { 4.0 } + tw, r.y + 4.0, t.text_dim, note);
         }
         if gr.fold {
             let bar = Rect::new(r.x, r.y, r.w, 26.0);
@@ -1395,7 +1401,8 @@ fn check(ui: &mut Ui, key: &'static str, on: bool, x: f32, cy: f32, enabled: boo
     // A check declared in `crate::prefs` shows its state (the row's is its default).
     let on = crate::prefs::find_check(key).map_or(on, crate::prefs::check);
     let t = ui.t;
-    let tw = ui.c.text_width(Font::new(13), key);
+    let label = os_lang::t(key);
+    let tw = ui.c.text_width(Font::new(13), label);
     let hr = Rect::new(x - 8.0, cy - 9.0, tw + 26.0, 18.0);
     let hov = enabled && ui.hit(hr, Action::Settings(SAct::Check(key)), "");
     if !enabled {
@@ -1404,7 +1411,7 @@ fn check(ui: &mut Ui, key: &'static str, on: bool, x: f32, cy: f32, enabled: boo
     led(ui, x, cy, on, hov);
     let col = if hov { t.glyph } else { t.text };
     let lh = ui.c.line_height(Font::new(13));
-    ui.c.text(Font::new(13), x + 11.0, (cy - lh / 2.0).round(), col, key);
+    ui.c.text(Font::new(13), x + 11.0, (cy - lh / 2.0).round(), col, label);
     if !enabled {
         grey(ui, hr);
     }
@@ -1415,12 +1422,13 @@ fn check(ui: &mut Ui, key: &'static str, on: bool, x: f32, cy: f32, enabled: boo
 fn check_greyed(ui: &mut Ui, key: &'static str, x: f32, cy: f32, hint: &'static str) {
     let on = crate::prefs::find_check(key).is_some_and(crate::prefs::check);
     let t = ui.t;
-    let tw = ui.c.text_width(Font::new(13), key);
+    let label = os_lang::t(key);
+    let tw = ui.c.text_width(Font::new(13), label);
     let hr = Rect::new(x - 8.0, cy - 9.0, tw + 26.0, 18.0);
     ui.hit(hr, Action::Settings(SAct::Body), hint);
     led(ui, x, cy, on, false);
     let lh = ui.c.line_height(Font::new(13));
-    ui.c.text(Font::new(13), x + 11.0, (cy - lh / 2.0).round(), t.text, key);
+    ui.c.text(Font::new(13), x + 11.0, (cy - lh / 2.0).round(), t.text, label);
     grey(ui, hr);
 }
 
@@ -1509,8 +1517,8 @@ fn paint_row_at(ui: &mut Ui, s: &State, group: &'static str, row: &Row, g: Rect,
         Row::Combo(v, w, label) if *label == MODE && s.settings.audio.asio_driver().is_some() => {
             let b = Rect::new(x0, y + 3.0, *w, 21.0);
             ui.hit(b, Action::Settings(SAct::Body), MODE_ASIO);
-            kit::combo(ui.c, t, b, v, f, kit::State::NORMAL);
-            let lw = ui.c.text(f, b.right() + 8.0, ty, t.text, label);
+            kit::combo(ui.c, t, b, os_lang::t(v), f, kit::State::NORMAL);
+            let lw = ui.c.text(f, b.right() + 8.0, ty, t.text, os_lang::t(label));
             grey(ui, Rect::new(b.x, b.y, b.w + 8.0 + lw, b.h));
         }
         Row::Combo(v, w, label) if live_combo(label) || crate::prefs::find_combo(label).is_some() => {
@@ -1521,18 +1529,20 @@ fn paint_row_at(ui: &mut Ui, s: &State, group: &'static str, row: &Row, g: Rect,
             };
             let b = Rect::new(x0, y + 3.0, *w, 21.0);
             let hov = ui.hit(b, Action::Settings(SAct::Combo(label, b.x, b.bottom())), "");
-            kit::combo(ui.c, t, b, v, f, kit::State::hover(hov));
+            // Its choice and label in the interface's language; a choice found at run time (a device) has no
+            // translation and stays as it is.
+            kit::combo(ui.c, t, b, os_lang::t(v), f, kit::State::hover(hov));
             // Project's "Set as" combo has no label beside it.
             if *label != SET_AS {
-                ui.c.text(f, b.right() + 8.0, ty, if hov { t.glyph } else { t.text }, label);
+                ui.c.text(f, b.right() + 8.0, ty, if hov { t.glyph } else { t.text }, os_lang::t(label));
             }
         }
         // Other combos and value boxes do not work yet. A combo keeps showing its value, greyed out.
         Row::Combo(v, w, label) => {
             let b = Rect::new(x0, y + 3.0, *w, 21.0);
             ui.off(b, name_of(label, group));
-            kit::combo(ui.c, t, b, v, f, kit::State::NORMAL);
-            let lw = ui.c.text(f, b.right() + 8.0, ty, t.text, label);
+            kit::combo(ui.c, t, b, os_lang::t(v), f, kit::State::NORMAL);
+            let lw = ui.c.text(f, b.right() + 8.0, ty, t.text, os_lang::t(label));
             grey(ui, Rect::new(b.x, b.y, b.w + 8.0 + lw, b.h));
         }
         // Project ▸ Time settings as a time division, General ▸ Undo history ▸ Maximum undo levels: the wheel changes
@@ -1541,27 +1551,27 @@ fn paint_row_at(ui: &mut Ui, s: &State, group: &'static str, row: &Row, g: Rect,
             let b = Rect::new(x0, y + 3.0, 38.0, 21.0);
             let hov = ui.hit(b, Action::Settings(SAct::Number(label)), "");
             value_red(ui, b, v);
-            ui.c.text(f, b.right() + 8.0, ty, if hov { t.glyph } else { t.text }, label);
+            ui.c.text(f, b.right() + 8.0, ty, if hov { t.glyph } else { t.text }, os_lang::t(label));
         }
         Row::Value(v, label) => {
             let b = Rect::new(x0, y + 3.0, 38.0, 21.0);
             ui.off(b, name_of(label, group));
             value_red(ui, b, v);
-            let lw = ui.c.text(f, b.right() + 8.0, ty, t.text, label);
+            let lw = ui.c.text(f, b.right() + 8.0, ty, t.text, os_lang::t(label));
             grey(ui, Rect::new(b.x, b.y, b.w + 8.0 + lw, b.h));
         }
         Row::ValueR(label, v) if number_range(label).is_some() => {
             let b = Rect::new(g.right() - 52.0, y + 3.0, 42.0, 21.0);
             let hov = ui.hit(b, Action::Settings(SAct::Number(label)), "");
             value_red(ui, b, v);
-            ui.c.text_right(f, b.x - 8.0, ty, if hov { t.glyph } else { t.text }, label);
+            ui.c.text_right(f, b.x - 8.0, ty, if hov { t.glyph } else { t.text }, os_lang::t(label));
         }
         Row::ValueR(label, v) => {
             let b = Rect::new(g.right() - 52.0, y + 3.0, 42.0, 21.0);
             ui.off(b, name_of(label, group));
             value_red(ui, b, v);
-            ui.c.text_right(f, b.x - 8.0, ty, t.text, label);
-            let lw = ui.c.text_width(f, label);
+            ui.c.text_right(f, b.x - 8.0, ty, t.text, os_lang::t(label));
+            let lw = ui.c.text_width(f, os_lang::t(label));
             grey(ui, Rect::span(b.x - 8.0 - lw, b.right(), b.y, b.bottom()));
         }
         Row::Buttons(bs) => {
@@ -1584,7 +1594,7 @@ fn paint_row_at(ui: &mut Ui, s: &State, group: &'static str, row: &Row, g: Rect,
                 } else {
                     kit::bordered(ui.c, b, 2.0, t.s(0x161819), kit::face(t.s(0x212425), kit::State::hover(hov)));
                 }
-                ui.c.text_center(Font::new(13), b, if hov { t.glyph } else { t.text }, label);
+                ui.c.text_center(Font::new(13), b, if hov { t.glyph } else { t.text }, os_lang::t(label));
                 if !on {
                     grey(ui, b);
                 }
@@ -1599,12 +1609,12 @@ fn paint_row_at(ui: &mut Ui, s: &State, group: &'static str, row: &Row, g: Rect,
             let tr = Rect::new(x0, cy - 2.0, 150.0, 4.0);
             let hov = ui.hit(Rect::span(tr.x - 9.0, tr.right() + 9.0, cy - 9.0, cy + 9.0), Action::Settings(SAct::Slider(label, tr.x, tr.w)), "");
             slider_track(ui, tr, cy, v);
-            ui.c.text(f, tr.right() + 12.0, ty, if hov { t.glyph } else { t.text }, label);
+            ui.c.text(f, tr.right() + 12.0, ty, if hov { t.glyph } else { t.text }, os_lang::t(label));
         }
         Row::Slider(label, v) => {
             let tr = Rect::new(x0, cy - 2.0, 150.0, 4.0);
             slider_track(ui, tr, cy, *v);
-            let lw = ui.c.text(f, tr.right() + 12.0, ty, t.text, label);
+            let lw = ui.c.text(f, tr.right() + 12.0, ty, t.text, os_lang::t(label));
             let r = Rect::span(tr.x - 9.0, tr.right() + 14.0 + lw, cy - 9.0, cy + 9.0);
             ui.off(r, name_of(label, group));
             grey(ui, r);
@@ -1620,7 +1630,7 @@ fn paint_row_at(ui: &mut Ui, s: &State, group: &'static str, row: &Row, g: Rect,
             let mut ry = b.y + 2.0;
             if cols.iter().any(|c| !c.0.is_empty()) {
                 for (c, cx) in cols {
-                    ui.c.text(Font::new(13), b.x + 6.0 + cx, ry, t.text_dim, c);
+                    ui.c.text(Font::new(13), b.x + 6.0 + cx, ry, t.text_dim, os_lang::t(c));
                 }
                 ry += 18.0;
             }
@@ -1635,13 +1645,13 @@ fn paint_row_at(ui: &mut Ui, s: &State, group: &'static str, row: &Row, g: Rect,
             }
         }
         Row::Text(v, dim) => {
-            ui.c.text(if *dim { Font::new(13) } else { f }, x0, ty, if *dim { t.text_dim } else { t.text }, v);
+            ui.c.text(if *dim { Font::new(13) } else { f }, x0, ty, if *dim { t.text_dim } else { t.text }, os_lang::t(v));
         }
         Row::Big(v) => {
             let b = Rect::new(x0 - 4.0, y + 2.0, g.w - 16.0, 24.0);
             ui.c.fill_rect(b, t.s(0x1d1f21));
             let lh = ui.c.line_height(Font::new(14));
-            ui.c.text_clip(Font::new(14), b.x + 6.0, (b.cy() - lh / 2.0).round(), b.w - 12.0, t.text, v);
+            ui.c.text_clip(Font::new(14), b.x + 6.0, (b.cy() - lh / 2.0).round(), b.w - 12.0, t.text, os_lang::t(v));
         }
         Row::Tiles(kind, names, sel) => {
             let previews = match kind {
@@ -1700,7 +1710,7 @@ fn paint_row_at(ui: &mut Ui, s: &State, group: &'static str, row: &Row, g: Rect,
             let (cx, cy) = (b.right() + 20.0, cy);
             ui.c.fill_circle(cx, cy, 8.0, warn);
             ui.c.text_center(Font::new(13).bold(), Rect::new(cx - 8.0, cy - 8.0, 16.0, 16.0), Color::rgb(0x1a1a1a), "!");
-            ui.c.text_clip(f, cx + 14.0, ty, g.right() - 12.0 - (cx + 14.0), t.text, "Text is hard to read on some surfaces with these colours.");
+            ui.c.text_clip(f, cx + 14.0, ty, g.right() - 12.0 - (cx + 14.0), t.text, os_lang::t("Text is hard to read on some surfaces with these colours."));
         }
         // The applied theme's values and colours, edited live (spec: ui/theme-presets.md §C, `crate::theme_adjust`).
         Row::ThemeKnobs => {
@@ -1712,7 +1722,7 @@ fn paint_row_at(ui: &mut Ui, s: &State, group: &'static str, row: &Row, g: Rect,
                 let v = adj::knob_value(&th, i);
                 let act = Action::Settings(SAct::ThemeKnob(i as u8));
                 let held = ui.held(&act);
-                let hint = format!("{} (drag or scroll; middle click: the theme's own value)", k.text(v));
+                let hint = os_lang::tr!("{} (drag or scroll; middle click: the theme's own value)", k.text(v));
                 let hov = ui.hit(Rect::new(cx - 28.0, y + 4.0, 56.0, 58.0), act, hint);
                 kit::knob(ui.c, t, cx, y + 24.0, 14.0, k.pos(v), true, kit::KnobLook::Ring, kit::State::hover(hov || held));
                 ui.c.text_center(Font::new(13), Rect::new(cx - 30.0, y + 42.0, 60.0, 18.0), t.text, k.label);
@@ -1722,10 +1732,10 @@ fn paint_row_at(ui: &mut Ui, s: &State, group: &'static str, row: &Row, g: Rect,
                 let (cx, cy) = (x0 + 28.0 + i as f32 * 61.0, y + 92.0);
                 let parts = adj::parts(&text, i);
                 let cr = Rect::new(cx - 16.0, cy - 16.0, 32.0, 32.0);
-                let hint = format!("{k} colour: click to pick");
+                let hint = os_lang::tr!("{} colour: click to pick", k);
                 let hov = if i == adj::STEPS {
-                    let l = ui.hit(Rect::new(cr.x, cr.y, 16.0, 32.0), Action::Settings(SAct::Swatch(i as u8, 0)), format!("{k} colour (even groups): click to pick"));
-                    let r = ui.hit(Rect::new(cx, cr.y, 16.0, 32.0), Action::Settings(SAct::Swatch(i as u8, 1)), format!("{k} colour (odd groups): click to pick"));
+                    let l = ui.hit(Rect::new(cr.x, cr.y, 16.0, 32.0), Action::Settings(SAct::Swatch(i as u8, 0)), os_lang::tr!("{} colour (even groups): click to pick", k));
+                    let r = ui.hit(Rect::new(cx, cr.y, 16.0, 32.0), Action::Settings(SAct::Swatch(i as u8, 1)), os_lang::tr!("{} colour (odd groups): click to pick", k));
                     l || r
                 } else {
                     ui.hit(cr, Action::Settings(SAct::Swatch(i as u8, 0)), hint)
@@ -1792,7 +1802,7 @@ fn paint_row_at(ui: &mut Ui, s: &State, group: &'static str, row: &Row, g: Rect,
             let small = Font::new(13);
             let lh = ui.c.line_height(small);
             let ty = (r.cy() - lh).round();
-            ui.c.text(small, r.right() + 8.0, ty, t.text_dim, "ASIO is a registered trademark of");
+            ui.c.text(small, r.right() + 8.0, ty, t.text_dim, os_lang::t("ASIO is a registered trademark of"));
             ui.c.text(small, r.right() + 8.0, ty + lh, t.text_dim, "Steinberg Media Technologies GmbH.");
         }
     }
@@ -2039,7 +2049,7 @@ fn folders(ui: &mut Ui, list: &[(String, &'static str, bool, bool)], b: Rect) {
 fn prefer(ui: &mut Ui, cur: Prefer, x0: f32, y: f32, ty: f32) {
     let t = ui.t;
     let f = LABEL;
-    let lw = ui.c.text(f, x0, ty, t.text, "Preferred format");
+    let lw = ui.c.text(f, x0, ty, t.text, os_lang::t("Preferred format"));
     let lemon = super::lemon(ui);
     let mut x = x0 + lw + 12.0;
     for p in [Prefer::Vst3, Prefer::Clap, Prefer::Vst2] {
@@ -2159,7 +2169,7 @@ fn table(ui: &mut Ui, s: &State, area: Rect) {
     let tx = fr.x + 23.0;
     let ty = (fr.cy() - lh / 2.0).round();
     if d.find.is_empty() && !d.finding {
-        ui.c.text(f, tx, ty, t.text_dim, "Find");
+        ui.c.text(f, tx, ty, t.text_dim, os_lang::t("Find"));
     } else {
         ui.c.text_clip(f, tx, ty, fr.w - 30.0, t.text, &d.find);
         if d.finding {

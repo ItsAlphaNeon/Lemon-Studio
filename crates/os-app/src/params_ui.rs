@@ -355,7 +355,7 @@ impl App {
             c.track = track;
         }
         s.session.dirty = true;
-        Some(format!("Created automation clip \"{name}\""))
+        Some(os_lang::tr!("Created automation clip \"{}\"", name))
     }
 }
 

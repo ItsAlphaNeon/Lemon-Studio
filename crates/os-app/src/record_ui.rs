@@ -117,7 +117,7 @@ impl App {
         let mut new = s.session.rec.log.notes(minutes, std::time::Instant::now(), tps);
         new.retain(|n| channels.contains(&n.channel));
         if new.is_empty() {
-            return Some(format!("The score log has no notes from the last {minutes} minutes"));
+            return Some(os_lang::tr!("The score log has no notes from the last {} minutes", minutes));
         }
         let pattern = s.pattern();
         let full = s.session.project.pattern(pattern).is_some_and(|p| !p.notes.is_empty());
@@ -152,7 +152,7 @@ impl App {
         if let Err(e) = r {
             return Some(e);
         }
-        Some(format!("Captured {n} note{} into the pattern", if n == 1 { "" } else { "s" }))
+        Some(if n == 1 { os_lang::owned("Captured 1 note into the pattern") } else { os_lang::tr!("Captured {} notes into the pattern", n) })
     }
 
     /// Hands the looping time selection to the playback (`Transport::set_loop`); returns it.

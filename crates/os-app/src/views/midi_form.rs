@@ -74,7 +74,7 @@ pub fn paint(ui: &mut Ui, s: &State, m: &Modal, f: &MidiForm) {
         check(ui, col_x[i / 3], y + (i % 3) as f32 * 26.0, text, f.o.check(k, f.piano), true, FHit::Check(k), hint);
     }
     // Accept (Esc and the caption's × import nothing).
-    let bw = (ui.c.text_width(font, "Accept") + 28.0).max(BTN_W).round();
+    let bw = (ui.c.text_width(font, os_lang::t("Accept")) + 28.0).max(BTN_W).round();
     let b = Rect::new(r.right() - 12.0 - bw, r.bottom() - 12.0 - BTN_H, bw, BTN_H);
     let act = Action::Dlg(DHit::Form(FHit::Main));
     let down = ui.down(b, &act);

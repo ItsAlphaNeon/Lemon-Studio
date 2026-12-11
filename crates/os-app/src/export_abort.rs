@@ -19,7 +19,7 @@ pub fn button_rect(screen: (f32, f32)) -> Rect {
 pub fn paint(c: &mut Canvas, t: &os_theme::Palette, hover: bool) {
     let r = button_rect(c.size());
     kit::button(c, t, r, kit::State { hover, ..kit::State::NORMAL });
-    c.text_center(Font::new(14), r, t.text, "Abort");
+    c.text_center(Font::new(14), r, t.text, os_lang::t("Abort"));
 }
 
 impl App {

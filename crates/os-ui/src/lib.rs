@@ -11,6 +11,8 @@
 mod cache;
 mod glyph;
 pub mod kit;
+/// The interface's languages: labels are drawn through `lang::t` and `lang::tr!` (`os_lang`).
+pub use os_lang as lang;
 pub mod tabler;
 mod text;
 

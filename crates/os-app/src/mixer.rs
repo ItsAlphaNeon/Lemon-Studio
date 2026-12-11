@@ -441,6 +441,15 @@ fn remove_question(n: usize) -> String {
     }
 }
 
+/// Track `n`'s name as it is drawn: the one the user gave it, else "Master" / "Bus 2" in the interface's language
+/// (`name` gives the English, which a name taken from it keeps).
+pub fn shown_name(s: &crate::session::Session, n: u16) -> String {
+    match track(s, n).and_then(|m| m.name.clone()).filter(|n| !n.is_empty()) {
+        Some(name) => name,
+        None => crate::views::rack::insert_name(n),
+    }
+}
+
 /// "Volume: 100%  0.0dB  1.00" (§4); `label` = "Volume" or "To Bus 3".
 pub fn level_text(label: &str, v: f64) -> String {
     let g = os_engine::laws::fader_gain(v);
@@ -558,7 +567,7 @@ pub fn hit(app: &mut App, h: MHit) -> Option<String> {
             let cur = s.selected_mixer;
             track_ids(s);
             let c = Command::SetSend { from: id_of(s, cur)?, to: id_of(s, dst)?, level: None };
-            apply(s, ROUTING, vec![c]).or_else(|| Some(format!("{} no longer sends to {}", name(&s.session, cur), name(&s.session, dst))))
+            apply(s, ROUTING, vec![c]).or_else(|| Some(os_lang::tr!("{} no longer sends to {}", crate::mixer::shown_name(&s.session, cur), crate::mixer::shown_name(&s.session, dst))))
         }
         MHit::Add => Some(insert_tracks(s, None, 1).map_or_else(|e| e, |n| format!("Added {}", name(&s.session, n)))),
         MHit::AddAfter => Some(insert_tracks(s, Some(s.selected_mixer + 1), 1).map_or_else(|e| e, |n| format!("Added {}", name(&s.session, n)))),
@@ -689,7 +698,7 @@ fn record_menu(s: &State, x: f32, y: f32) -> Popup {
 /// A latency setting as the right panel's combo and the hints show it: "(none)", "12 ms", "-3.5 ms".
 pub fn latency_text(ms: f32) -> String {
     if ms == 0.0 {
-        return "(none)".into();
+        return os_lang::owned("(none)");
     }
     let t = format!("{ms:.2}");
     format!("{} ms", t.trim_end_matches('0').trim_end_matches('.'))
@@ -707,7 +716,7 @@ pub fn set_latency(s: &mut State, t: u16, input: bool, ms: f32) {
         s.message = Some(e);
         return;
     }
-    s.message = Some(format!("{} - {} latency: {}", name(&s.session, t), if input { "Input" } else { "Track" }, latency_text(ms)));
+    s.message = Some(os_lang::tr!("{} - {} latency: {}", crate::mixer::shown_name(&s.session, t), os_lang::t(if input { "Input" } else { "Track" }), latency_text(ms)));
 }
 
 /// Turns track `t`'s Adjust position of recorded audio (`input`) or Delay audio output on or off: one undo step, "Track
@@ -1076,7 +1085,7 @@ fn remove_tracks(s: &mut State, gone: &[u16]) -> Option<String> {
     if let Some(e) = apply(s, "Delete mixer track", vec![Command::RemoveTracks { tracks }]) {
         return Some(e);
     }
-    Some(format!("Removed {} unused mixer track(s)", gone.len()))
+    Some(os_lang::tr!("Removed {} unused mixer track(s)", gone.len()))
 }
 
 /// Routes the selected tracks to `dst` (§5): a normal route at unity, a sidechain at level 0, `only` drops their
@@ -1090,7 +1099,7 @@ pub fn route(s: &mut State, dst: u16, only: bool, side: bool) -> Option<String> 
             continue;
         }
         if makes_loop(&s.session, src, dst) {
-            msg = Some(format!("Can't route {} to {}: it would make a loop", name(&s.session, src), name(&s.session, dst)));
+            msg = Some(os_lang::tr!("Can't route {} to {}: it would make a loop", crate::mixer::shown_name(&s.session, src), crate::mixer::shown_name(&s.session, dst)));
             continue;
         }
         if only {
@@ -1114,12 +1123,12 @@ pub const INSERT_MAX: u16 = 100;
 /// manual says its insert entry asks how many tracks to insert in front of the selected one; the box is Lemon
 /// Studio's (ui/mixer-track-commands.md §6).
 pub fn insert_many(s: &mut State, n: u16, text: &str) -> Option<String> {
-    let Ok(k) = text.trim().parse::<u16>() else { return Some(format!("Insert multiple: \"{}\" is not a number", text.trim())) };
+    let Ok(k) = text.trim().parse::<u16>() else { return Some(os_lang::tr!("Insert multiple: \"{}\" is not a number", text.trim())) };
     let k = k.clamp(1, INSERT_MAX);
     if let Err(e) = insert_tracks(s, Some(n), k) {
         return Some(e);
     }
-    Some(format!("Inserted {k} mixer track{}", if k == 1 { "" } else { "s" }))
+    Some(if k == 1 { os_lang::owned("Inserted 1 mixer track") } else { os_lang::tr!("Inserted {} mixer tracks", k) })
 }
 
 /// Swaps track `n` with its neighbour (`d` = -1 left, +1 right), §6.1 Move left / right.
@@ -1219,7 +1228,7 @@ pub fn delete_track(s: &mut State, n: u16) -> Option<String> {
     }
     track_ids(s);
     let label = name(&s.session, n);
-    apply(s, "Delete mixer track", vec![Command::DeleteTrack { track: id_of(s, n)? }]).or_else(|| Some(format!("Deleted {label}")))
+    apply(s, "Delete mixer track", vec![Command::DeleteTrack { track: id_of(s, n)? }]).or_else(|| Some(os_lang::tr!("Deleted {}", label)))
 }
 
 // ---------------------------------------------------------------------------------------------------------
@@ -1522,7 +1531,7 @@ pub fn run(app: &mut App, c: MCmd) -> Option<String> {
         let e = apply(&mut app.state, name, commands);
         app.invalidate();
         return e.or_else(|| match c {
-            MCmd::PdcAuto => Some(format!("Automatic plugin delay compensation {}", if app.state.session.project.pdc_off { "off" } else { "on" })),
+            MCmd::PdcAuto => Some(os_lang::tr!("Automatic plugin delay compensation {}", os_lang::t(if app.state.session.project.pdc_off { "off" } else { "on" }))),
             _ => None,
         });
     }
@@ -1821,7 +1830,7 @@ fn run_now(app: &mut App, c: MCmd) -> Option<String> {
         }
         MCmd::AutoClips => {
             let on = crate::prefs::toggle(&crate::prefs::AUTO_AUDIO_CLIPS);
-            Some(format!("Auto-create audio clips {}", if on { "on" } else { "off" }))
+            Some(os_lang::tr!("Auto-create audio clips {}", os_lang::t(if on { "on" } else { "off" })))
         }
         MCmd::RecCheck(i) => crate::disk_rec_menu::toggle(i),
         MCmd::RecDepth(i) => crate::disk_rec_menu::set_depth(i),
@@ -1837,7 +1846,7 @@ fn run_now(app: &mut App, c: MCmd) -> Option<String> {
                 s.session.project.channels.iter().enumerate().filter(|(_, c)| tg.contains(&c.mixer_track)).map(|(i, _)| i).collect();
             let k = rows.len();
             s.rack.sel = rows;
-            Some(format!("Selected {k} channel(s)"))
+            Some(os_lang::tr!("Selected {} channel(s)", k))
         }
         MCmd::SelectChannelsTracks(n) => {
             let tg = targets(s, n);
@@ -1849,7 +1858,7 @@ fn run_now(app: &mut App, c: MCmd) -> Option<String> {
             if let Some(&t) = tracks.first() {
                 s.playlist.track = t;
             }
-            Some(format!("Selected {k} channel(s) and {} playlist track(s)", tracks.len()))
+            Some(os_lang::tr!("Selected {} channel(s) and {} playlist track(s)", k, tracks.len()))
         }
         MCmd::AssignAudio(n) => {
             let tg = targets(s, n);
@@ -2173,7 +2182,7 @@ impl App {
         use crate::plugins::TESLA;
         let s = &mut self.state;
         let Some(index) = s.session.plugins.effect_index(TESLA) else {
-            s.message = Some(format!("{TESLA} is not available"));
+            s.message = Some(os_lang::tr!("{} is not available", TESLA));
             self.invalidate();
             return false;
         };
@@ -2250,7 +2259,7 @@ impl App {
                     self.state.raise(crate::app::Win::Hosted(key));
                     self.select_window_track(key);
                 }
-                Some(Err(e)) => self.state.message = Some(format!("Plugin: {e}")),
+                Some(Err(e)) => self.state.message = Some(os_lang::tr!("Plugin: {}", e)),
                 None => {}
             }
         }

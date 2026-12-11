@@ -528,6 +528,15 @@ impl Bar {
             (None, None) => "Custom".to_string(),
         }
     }
+
+    /// `name` as drawn: a factory preset's and "Custom" in the language chosen, the user's own as it is.
+    pub fn shown_name(&self) -> String {
+        match (self.layout.factory(), self.user_current()) {
+            (Some(i), _) => os_lang::owned(PRESETS[i].name),
+            (None, Some(p)) => p.name.clone(),
+            (None, None) => os_lang::owned("Custom"),
+        }
+    }
 }
 
 /// What the editor's controls are (`app::Action::Bar`).

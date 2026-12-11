@@ -26,13 +26,14 @@ pub fn paint(ui: &mut Ui, s: &State, m: &Modal, f: &Form) {
 /// A label at (x, y).
 pub(super) fn label(ui: &mut Ui, x: f32, y: f32, text: &str, enabled: bool) {
     let t = ui.t;
-    ui.c.text(Font::new(13), x, y, if enabled { t.text } else { t.text_faint }, text);
+    ui.c.text(Font::new(13), x, y, if enabled { t.text } else { t.text_faint }, os_lang::t(text));
 }
 
 /// A check at left edge `x`, centred on `cy`: a small box, ticked when `on`, and its label; greyed when not `enabled`.
 pub(super) fn check(ui: &mut Ui, x: f32, cy: f32, text: &str, on: bool, enabled: bool, h: FHit, hint: &'static str) {
     let t = ui.t;
     let f = Font::new(13);
+    let text = os_lang::t(text);
     let w = 20.0 + ui.c.text_width(f, text);
     let hov = enabled && hit(ui, Rect::new(x, cy - 10.0, w, 20.0), DHit::Form(h), hint);
     let b = Rect::new(x, (cy - 6.5).round(), 13.0, 13.0);
@@ -57,8 +58,8 @@ fn field_off(ui: &mut Ui, r: Rect, text: &str) {
 /// The bottom right buttons: the main one (`main`), then Cancel.
 fn buttons(ui: &mut Ui, r: Rect, main: &str, main_hint: &'static str) {
     let f = Font::new(13);
-    let mw = (ui.c.text_width(f, main) + 28.0).max(BTN_W).round();
-    let cw = (ui.c.text_width(f, "Cancel") + 28.0).max(BTN_W).round();
+    let mw = (ui.c.text_width(f, os_lang::t(main)) + 28.0).max(BTN_W).round();
+    let cw = (ui.c.text_width(f, os_lang::t("Cancel")) + 28.0).max(BTN_W).round();
     let by = r.bottom() - 12.0 - BTN_H;
     let b = Rect::new(r.right() - 12.0 - cw - 6.0 - mw, by, mw, BTN_H);
     let act = Action::Dlg(DHit::Form(FHit::Main));

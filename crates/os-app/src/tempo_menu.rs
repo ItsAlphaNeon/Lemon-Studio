@@ -51,7 +51,7 @@ pub fn run(app: &mut App, c: TCmd) -> Option<String> {
         }
         TCmd::Preset(b) => {
             typein::set_tempo(&mut app.state, f64::from(b));
-            Some(format!("Tempo {:.3} BPM", app.state.tempo()))
+            Some(os_lang::tr!("Tempo {} BPM", format!("{:.3}", app.state.tempo())))
         }
         TCmd::HalfSpeed => {
             let on = !half_speed();

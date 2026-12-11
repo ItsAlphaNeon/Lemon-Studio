@@ -72,11 +72,11 @@ pub fn target() -> Result<PathBuf, String> {
     #[cfg(target_os = "macos")]
     let target = {
         let Some(app) = exe.ancestors().find(|p| p.extension().is_some_and(|x| x == "app")).map(std::path::Path::to_path_buf) else {
-            return Err(format!("This copy of Lemon Studio is not inside its {}.app, so it can't update itself.", crate::version::NAME));
+            return Err(os_lang::tr!("This copy of Lemon Studio is not inside its {}.app, so it can't update itself.", crate::version::NAME));
         };
         // An app opened from where it was downloaded (still quarantined) runs from a read-only copy macOS made.
         if app.to_string_lossy().contains("/AppTranslocation/") {
-            return Err(format!("Move {}.app to your Applications folder and open it from there: macOS runs it from a read-only copy where it is now, so it can't update itself.", crate::version::NAME));
+            return Err(os_lang::tr!("Move {}.app to your Applications folder and open it from there: macOS runs it from a read-only copy where it is now, so it can't update itself.", crate::version::NAME));
         }
         app
     };
@@ -89,7 +89,7 @@ pub fn target() -> Result<PathBuf, String> {
             let _ = std::fs::remove_file(&probe);
             Ok(target)
         }
-        Err(_) => Err(format!("Lemon Studio can't replace itself in {}: that folder can't be written to. Download the new version from the release page instead.", dir.display())),
+        Err(_) => Err(os_lang::tr!("Lemon Studio can't replace itself in {}: that folder can't be written to. Download the new version from the release page instead.", dir.display())),
     }
 }
 
@@ -425,7 +425,7 @@ impl crate::app::App {
                 Event::Progress(done, total) => {
                     if asked {
                         let pct = if total > 0 { done * 100 / total } else { 0 };
-                        self.state.message = Some(format!("Downloading the update: {pct}%"));
+                        self.state.message = Some(os_lang::tr!("Downloading the update: {}%", pct));
                     }
                 }
                 Event::Found(f) => {
@@ -510,7 +510,7 @@ impl crate::app::App {
     pub fn update_put_off(&mut self) {
         if let Some(i) = self.updates.install.as_mut().filter(|i| i.relaunch) {
             i.relaunch = false;
-            self.state.message = Some(format!("Lemon Studio {} installs when Lemon Studio closes", i.version));
+            self.state.message = Some(os_lang::tr!("Lemon Studio {} installs when Lemon Studio closes", i.version));
         }
     }
 }

@@ -267,7 +267,7 @@ pub fn replace_generator(app: &mut App, index: usize, row: usize) -> Option<Stri
     open_hosted(s, id, row, sampler, index);
     s.selected_channel = row;
     s.rack.select_only(row);
-    Some(format!("Replaced with {}", d.name))
+    Some(os_lang::tr!("Replaced with {}", d.name))
 }
 
 /// Effect `index` into the selected mixer track (spec §1): slot `slot`, else the first empty one.

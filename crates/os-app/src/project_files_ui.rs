@@ -77,7 +77,7 @@ impl App {
         // The project file still holds the last save: unsaved until saved again.
         self.state.session.saved.1 = f64::NAN;
         let n = b.file_name().map_or_else(String::new, |n| n.to_string_lossy().into_owned());
-        self.state.message = Some(format!("Reverted to {n}"));
+        self.state.message = Some(os_lang::tr!("Reverted to {}", n));
     }
 
     /// FILE ▸ Save as template...: the save dialog, in the Templates folder's User category, for the template's name.
@@ -100,7 +100,7 @@ impl App {
         let Some(root) = crate::templates::root() else { return };
         let target = template_target(&root, &chosen);
         if let Some(Err(e)) = target.parent().map(std::fs::create_dir_all) {
-            self.state.message = Some(format!("Save as template failed: {e}"));
+            self.state.message = Some(os_lang::tr!("Save as template failed: {}", e));
             return;
         }
         let name = target.file_stem().map_or_else(String::new, |n| n.to_string_lossy().into_owned());

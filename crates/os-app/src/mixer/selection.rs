@@ -79,11 +79,7 @@ pub fn route_from(s: &mut State, src: u16, only: bool, side: bool) -> Option<Str
     dests.retain(|&dst| {
         let ok = !makes_loop(&s.session, src, dst);
         if !ok {
-            msg = Some(format!(
-                "Can't route {} to {}: it would make a loop",
-                name(&s.session, src),
-                name(&s.session, dst)
-            ));
+            msg = Some(os_lang::tr!("Can't route {} to {}: it would make a loop", crate::mixer::shown_name(&s.session, src), crate::mixer::shown_name(&s.session, dst)));
         }
         ok
     });
@@ -129,7 +125,7 @@ pub fn create_submix(s: &mut State, t: u16) -> Option<String> {
         let ok = !makes_loop(&s.session, src, t);
         if !ok {
             msg =
-                Some(format!("Can't route {} to {}: it would make a loop", name(&s.session, src), name(&s.session, t)));
+                Some(os_lang::tr!("Can't route {} to {}: it would make a loop", crate::mixer::shown_name(&s.session, src), crate::mixer::shown_name(&s.session, t)));
         }
         ok
     });

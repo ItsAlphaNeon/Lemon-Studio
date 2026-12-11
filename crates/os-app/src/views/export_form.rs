@@ -163,7 +163,7 @@ fn bottom(ui: &mut Ui, r: Rect, f: &ExportForm) {
     let font = Font::new(13);
     let by = r.bottom() - 12.0 - BTN_H;
     check_k(ui, f, r.x + 16.0, by + BTN_H / 2.0, 10);
-    let width = |ui: &mut Ui, s: &str| (ui.c.text_width(font, s) + 28.0).max(BTN_W).round();
+    let width = |ui: &mut Ui, s: &str| (ui.c.text_width(font, os_lang::t(s)) + 28.0).max(BTN_W).round();
     let mut x = r.right() - 12.0;
     for (text, h, main, hint) in [("Cancel", DHit::Cancel, false, "Close without exporting (Esc)"), (ef::MAIN, DHit::Form(FHit::Main), true, "Render and write the files (Enter)")] {
         let bw = width(ui, text);

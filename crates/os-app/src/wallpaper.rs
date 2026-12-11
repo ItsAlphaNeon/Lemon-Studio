@@ -181,7 +181,7 @@ impl crate::app::App {
         self.theme_edit(text);
         self.theme_store();
         forget();
-        self.state.message = Some(format!("Wallpaper: {}", name.display()));
+        self.state.message = Some(os_lang::tr!("Wallpaper: {}", name.display()));
     }
 
     /// Set background color... ▸: the applied theme's workspace is plain colour `c` (`BackMode` 1, `BackColor` as the

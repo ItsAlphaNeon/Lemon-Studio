@@ -191,6 +191,7 @@ fn knob(ui: &mut Ui, id: &str, cx: f32, cy: f32, caption: &str) {
 
 /// A switch: a raised button lit lemon when on, its short label inside, the caption under it.
 fn switch(ui: &mut Ui, id: &str, cx: f32, cy: f32, label: &str, caption: &str) {
+    let label = os_ui::lang::t(label);
     let target = Target::Switch(id.into());
     let r = Rect::new(cx - 20.0, cy - 10.0, 40.0, 20.0);
     let hr = Rect::new(cx - 24.0, cy - 22.0, 48.0, 44.0);

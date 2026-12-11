@@ -260,6 +260,7 @@ fn knob(ui: &mut Ui, id: &str, cx: f32, cy: f32, r: f32, cap: &str, bipolar: boo
 
 /// An on / off switch: the Pith toggle (a rounded square, lemon when on) with its label at the right.
 fn switch(ui: &mut Ui, id: &str, x: f32, cy: f32, label: &str, disabled: bool) {
+    let label = os_ui::lang::t(label);
     let target = Target::Switch(id.into());
     let w = ui.c.text_width(LABEL, label);
     let hr = Rect::new(x - 2.0, cy - 8.0, w + 24.0, 16.0);

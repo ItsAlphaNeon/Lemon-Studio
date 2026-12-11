@@ -72,6 +72,7 @@ os-engine.workspace = true
 os-hostlink.workspace = true
 os-theme = { path = "../os-theme" }
 os-ui = { path = "../os-ui" }
+os-lang.workspace = true
 os-clap = { path = "../os-clap" }
 os-host.workspace = true
 os-paths.workspace = true

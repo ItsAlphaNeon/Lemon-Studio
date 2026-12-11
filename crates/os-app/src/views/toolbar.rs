@@ -121,7 +121,8 @@ pub fn paint_hint_bar(ui: &mut Ui, s: &State, f: &FrameInfo) {
     let half = (r.h / 2.0).round();
     ui.c.fill_rect_gradient(Rect::new(r.x, r.y, r.w, half), edge, mid, 0.0);
     ui.c.fill_rect_gradient(Rect::new(r.x, r.y + half, r.w, r.h - half), mid, edge, 0.0);
-    let hint: &str = if !f.hint.is_empty() { &f.hint } else { s.message.as_deref().unwrap_or("") };
+    // In the interface's language: a hint or message with values in it was made in it (`os_lang::tr!`).
+    let hint: &str = os_lang::t(if !f.hint.is_empty() { &f.hint } else { s.message.as_deref().unwrap_or("") });
     let font = Font::new(14);
     let chord = chord_shown(s);
     let cw = chord.map_or(0.0, |c| ui.c.text_width(font, c) + 12.0);
@@ -315,7 +316,8 @@ fn hint_panel(ui: &mut Ui, c: &Ctx) {
     sunken(ui, hp, t.sunken);
     ui.hit(hp, Action::DragWindow, "Status bar");
     ui.c.text_clip(Font::new(13), a.x(76.0), a.y(6.0), 280.0, t.text_dim.shade(-0.05), &f.title);
-    let hint: &str = if !f.hint.is_empty() { &f.hint } else { s.message.as_deref().unwrap_or("") };
+    // In the interface's language: a hint or message with values in it was made in it (`os_lang::tr!`).
+    let hint: &str = os_lang::t(if !f.hint.is_empty() { &f.hint } else { s.message.as_deref().unwrap_or("") });
     // The detected chord at the panel's right, the hint giving way to it.
     let chord = chord_shown(s);
     let cw = chord.map_or(0.0, |c| ui.c.text_width(Font::new(14), c) + 8.0);
@@ -353,7 +355,8 @@ fn transport(ui: &mut Ui, c: &Ctx) {
             ui.c.fill_rrect(capsule.inset(1.0), 14.0, t.pill);
             ui.c.pop_clip();
         }
-        ui.c.text_center(Font::condensed(10, 5), Rect::new(r.x + 1.0, r.y, r.w, r.h), if active { t.pill_text } else { t.glyph_dim }, label);
+        let (lf, label) = super::fit_label(ui, Font::condensed(10, 5), label, r.w - 2.0);
+        ui.c.text_center(lf, Rect::new(r.x + 1.0, r.y, r.w, r.h), if active { t.pill_text } else { t.glyph_dim }, label);
     }
     // Lit while playing, with a pause glyph (Play pauses); unlit with the play glyph when paused.
     let play_on = f.playing && !f.paused;
@@ -730,9 +733,10 @@ fn menu_bar(ui: &mut Ui, c: &Ctx) {
     }
     let layout = menus::bar_layout(ui.c);
     for (i, (m, (x0, x1, width))) in menus::MENUS.iter().zip(layout).enumerate() {
-        let title = m.title;
+        // In the interface's language, laid out for it (`menus::bar_layout`).
+        let title = os_lang::t(m.title);
         let r = a.r(Rect::new(x0 - 3.0, 47.0, x1 - x0 + 6.0, 29.0));
-        let hov = ui.hit(r, Action::Menu(i), title);
+        let hov = ui.hit(r, Action::Menu(i), m.title);
         let open = s.menu_open == Some(i) && !c.preview;
         if lemon && open {
             os_ui::kit::lemon::lit_in(ui.c, ui.t, r.inset(1.0), 4.0, false);
@@ -876,7 +880,7 @@ fn snap(ui: &mut Ui, c: &Ctx) {
         ui.c.fill_rrect(snap, 2.0, t.sunken_dark);
     }
     // The longest labels ("1/6 step") are narrowed to fit before the arrow.
-    let label = global.label();
+    let label = os_lang::t(global.label());
     let room = snap.w - 5.0 - 14.0;
     let font = if ui.c.text_width(Font::new(16), label) <= room { Font::new(16) } else { Font::condensed(16, 6) };
     ui.c.text_mid(font, snap.x + 5.0, snap.cy(), t.glyph, label);
@@ -906,7 +910,7 @@ fn pattern(ui: &mut Ui, c: &Ctx) {
         .iter()
         .find(|p| p.number == s.pattern())
         .and_then(|p| p.name.clone())
-        .unwrap_or_else(|| format!("Pattern {}", s.pattern()));
+        .unwrap_or_else(|| os_lang::tr!("Pattern {}", s.pattern()));
     // Right-aligned before the spin arrow; a name too long for that keeps its start and is cut at the arrow, as FL
     // cuts long labels (long names were not measured here: Lemon Studio's choice).
     let pf = Font::condensed(21, 7);
@@ -967,7 +971,7 @@ fn frame(ui: &mut Ui, r: Rect) {
 fn item_frame(ui: &mut Ui, l: &crate::toolbar::Layout, p: &Placed) {
     let r = p.rect(l);
     let name = p.panel.name();
-    ui.hit(r, Action::Bar(BarHit::Item(p.row, p.idx)), format!("{name} - drag to move it, onto the palette to take it off"));
+    ui.hit(r, Action::Bar(BarHit::Item(p.row, p.idx)), os_lang::tr!("{} - drag to move it, onto the palette to take it off", name));
     if p.panel.repeats() {
         space_picture(ui, r.inset(3.0), p.panel);
     }
@@ -1068,10 +1072,11 @@ pub fn paint_palette(ui: &mut Ui, s: &State, f: &FrameInfo, width: f32) {
     ui.c.fill_rect(Rect::new(0.0, p.rect.bottom() - 1.0, width, 1.0), t.toolbar_line);
     ui.hit(p.rect, Action::Bar(BarHit::Palette), "");
     for &(tile, r) in &p.tiles {
-        let name = match tile {
+        let name = os_lang::t(match tile {
             Tile::Panel(p) => p.name(),
             Tile::Logo => "Logo",
-        };
+        });
+        let nf = os_ui::kit::fit_translated(ui.c, Font::new(12), name, r.w + GAP - 2.0);
         ui.c.fill_rrect(r, 3.0, t.toolbar);
         ui.c.push_clip(r);
         match tile {
@@ -1091,12 +1096,12 @@ pub fn paint_palette(ui: &mut Ui, s: &State, f: &FrameInfo, width: f32) {
         let label = Rect::new(r.x - GAP / 2.0, r.bottom() + 2.0, r.w + GAP, LABEL_H - 2.0);
         if placed_already(s, tile) {
             ui.veil(r.outset(1.0), bg);
-            ui.hit(r, Action::Bar(BarHit::Palette), format!("{name} is on the toolbar"));
-            ui.c.text_center(Font::new(12), label, t.text_dim.mix(bg, 0.5), name);
+            ui.hit(r, Action::Bar(BarHit::Palette), os_lang::tr!("{} is on the toolbar", name));
+            ui.c.text_center(nf, label, t.text_dim.mix(bg, 0.5), name);
         } else {
-            let hov = ui.hit(r, Action::Bar(BarHit::Tile(tile)), format!("{name} - drag onto the toolbar"));
+            let hov = ui.hit(r, Action::Bar(BarHit::Tile(tile)), os_lang::tr!("{} - drag onto the toolbar", name));
             frame(ui, r.outset(1.0));
-            ui.c.text_center(Font::new(12), label, if hov { t.text } else { t.text_dim }, name);
+            ui.c.text_center(nf, label, if hov { t.text } else { t.text_dim }, name);
         }
     }
 
@@ -1105,21 +1110,22 @@ pub fn paint_palette(ui: &mut Ui, s: &State, f: &FrameInfo, width: f32) {
     ui.c.fill_rect(b, t.toolbar.shade(-0.1));
     ui.c.fill_rect(Rect::new(0.0, b.y, width, 1.0), t.toolbar_line);
     let font = Font::new(13);
-    let text = "Drag panels to and from the toolbar";
+    let text = os_lang::t("Drag panels to and from the toolbar");
     ui.c.text(font, PAD, b.y + 7.0, t.text_dim, text);
     let x = PAD + ui.c.text_width(font, text) + 24.0;
-    let name = format!("Preset: {}", s.bar.name());
+    let name = os_lang::tr!("Preset: {}", s.bar.shown_name());
     let pr = Rect::new(x, b.y + 4.0, ui.c.text_width(font, &name) + 30.0, BAR_H - 8.0);
     let hov = ui.hit(pr, Action::Bar(BarHit::Presets), "The toolbar presets, Save preset as... and Delete preset");
     os_ui::kit::combo(ui.c, t, pr, &name, font, os_ui::kit::State::hover(hov));
     let done = Rect::new(width - PAD - 70.0, b.y + 4.0, 70.0, BAR_H - 8.0);
     let hov = ui.hit(done, Action::Bar(BarHit::Done), "Done: the toolbar keeps this layout");
     os_ui::kit::button(ui.c, t, done, os_ui::kit::State::hover(hov));
-    ui.c.text_center(font, done, t.text, "Done");
+    let (df, done_text) = super::fit_label(ui, font, "Done", done.w - 6.0);
+    ui.c.text_center(df, done, t.text, done_text);
     let rows = s.bar.layout.rows.len();
     for (i, label) in ["1 row", "2 rows"].into_iter().enumerate() {
         let r = Rect::new(done.x - 24.0 - 64.0 * (2 - i) as f32, b.y + 5.0, 60.0, BAR_H - 10.0);
-        let hov = ui.hit(r, Action::Bar(BarHit::Rows(i + 1)), format!("The toolbar in {label}"));
+        let hov = ui.hit(r, Action::Bar(BarHit::Rows(i + 1)), os_lang::tr!("The toolbar in {}", os_lang::t(label)));
         os_ui::kit::pill(ui.c, t, r, label, Font::new(12), os_ui::kit::State::new(hov, false, rows == i + 1));
     }
 

@@ -52,7 +52,7 @@ pub fn toggle(i: u8) -> Option<String> {
 pub fn set_depth(i: u8) -> Option<String> {
     let name = prefs::REC_DEPTH.choices.get(usize::from(i))?;
     prefs::set_choice(&prefs::REC_DEPTH, usize::from(i));
-    Some(format!("Recording format: {name}"))
+    Some(os_lang::tr!("Recording format: {}", name))
 }
 
 /// The armed mixer tracks, in order.

@@ -77,7 +77,7 @@ pub fn paint(ui: &mut Ui, s: &State, _f: &FrameInfo) {
     ui.hit(win, Action::Swallow, "");
     ui.hit(Rect::new(win.x + 1.0, win.y + 1.0, win.w - 34.0, TITLE_H - 2.0), Action::WinDrag(Win::PluginPalette), "Drag to move");
     icons::draw(ui.c, Icon::Plug, Rect::new(win.x + 11.0, win.y + 9.0, 15.0, 15.0), if lemon { t.accent } else { t.glyph });
-    super::strum::label(ui, Font::new(17), win.x + 33.0, win.y + TITLE_H / 2.0, -1, t.text, pal::title(p));
+    super::strum::label(ui, Font::new(17), win.x + 33.0, win.y + TITLE_H / 2.0, -1, t.text, os_lang::t(pal::title(p)));
     let close = Rect::new(win.right() - 25.0, win.y + 8.0, 16.0, 16.0);
     let hov = ui.hit(close, Action::CloseWin(Win::PluginPalette), "Close (Esc)");
     if hov && lemon {
@@ -111,7 +111,7 @@ fn search(ui: &mut Ui, s: &State, keys: bool) {
     let tx = field.x + 31.0;
     let room = field.right() - 30.0 - tx;
     if p.query.is_empty() {
-        ui.c.text_clip(f, tx, ty, room, t.text_faint, "Search plugins");
+        ui.c.text_clip(f, tx, ty, room, t.text_faint, os_lang::t("Search plugins"));
         if keys {
             ui.c.fill_rect(Rect::new(tx, ty + 2.0, 1.0, lh - 4.0), t.glyph);
         }
@@ -139,7 +139,8 @@ fn pills(ui: &mut Ui, s: &State) {
     let p = &s.palette;
     let f = Font::new(13);
     let y = win.y + PILLS_Y;
-    let width = |ui: &mut Ui, label: &str| (ui.c.text_width(f, label) + 18.0).round();
+    // As wide as the name in the interface's language (`kit::pill` draws it translated).
+    let width = |ui: &mut Ui, label: &str| (ui.c.text_width(f, os_lang::t(label)) + 18.0).round();
     if pal::mixed(p) {
         let mut x = win.x + PAD;
         for (k, label) in KINDS {
@@ -262,10 +263,10 @@ fn paint_row(ui: &mut Ui, s: &State, row: &Row, r: Rect, hit: Option<(usize, Rec
                 ui.c.fill_rect(Rect::new(x, cy.round(), r.right() - 10.0 - x, 1.0), t.rack_inset_border);
             }
         }
-        Row::Note(text) => super::strum::label(ui, Font::new(14), r.x + 12.0, r.cy(), -1, t.text_faint, text),
+        Row::Note(text) => super::strum::label(ui, Font::new(14), r.x + 12.0, r.cy(), -1, t.text_faint, os_lang::t(text)),
         &Row::Plugin { effect, at } => {
             let Some(e) = pal::entry(s, effect, at) else { return };
-            let hint = format!("Add {} (Shift+click: keep the palette open)", e.label);
+            let hint = os_lang::tr!("Add {} (Shift+click: keep the palette open)", e.label);
             let hov = hit.is_some_and(|(i, place)| ui.hit(place, Action::Palette(PalAct::Row(i)), hint));
             let sel = hit.is_some_and(|(i, _)| i == s.palette.sel);
             let bar = Rect::new(r.x + 3.0, r.y + 1.0, r.w - 6.0, r.h - 2.0);
@@ -309,6 +310,7 @@ fn footer(ui: &mut Ui, s: &State) {
         (PalAct::Manage, "Manage", "Manage plugins... (Settings > Plugins)", false),
         (PalAct::Scan, "Scan", if scanning { "Scanning for new plugins..." } else { "Find new plugins (a background scan)" }, scanning),
     ] {
+        let label = os_lang::t(label);
         let w = (ui.c.text_width(f, label) + 20.0).round();
         let r = Rect::new(x - w, cy - 12.0, w, 24.0);
         let hov = ui.hit(r, Action::Palette(act), hint) && !off;

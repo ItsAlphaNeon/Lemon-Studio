@@ -239,7 +239,7 @@ fn run_now(s: &mut State, cmd: Cmd, at: (f32, f32)) -> Option<String> {
             if !s.shown(crate::app::Win::Playlist) || !s.in_front(crate::app::Win::Playlist) {
                 s.raise(crate::app::Win::Playlist);
             }
-            return Some(format!("Selected {n} clip(s) of {}", name_of(&s.session, cur)));
+            return Some(os_lang::tr!("Selected {} clip(s) of {}", n, name_of(&s.session, cur)));
         }
         Cmd::Rename => open_name_box(s, BoxTarget::Name(cur), at),
         Cmd::ChangeColor => {

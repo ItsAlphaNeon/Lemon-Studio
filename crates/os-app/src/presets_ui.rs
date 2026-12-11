@@ -118,7 +118,7 @@ pub fn run(app: &mut App, c: PCmd) -> Option<String> {
             let l = list(&app.state.session.settings, &h.plugin);
             match step(&l, app.state.session.plugins.presets.get(&key).map(PathBuf::as_path), dir) {
                 Some(i) => load_into(app, key, &l[i].path),
-                None => Some(format!("No presets for {} yet (Save preset as... stores one)", h.plugin)),
+                None => Some(os_lang::tr!("No presets for {} yet (Save preset as... stores one)", h.plugin)),
             }
         }
         PCmd::SaveAs(key) => save_as(app, key),
@@ -174,7 +174,7 @@ pub fn load_into(app: &mut App, key: usize, path: &Path) -> Option<String> {
 fn save_as(app: &mut App, key: usize) -> Option<String> {
     let h = header(app, key)?;
     if app.state.session.plugins.state(key).is_none() {
-        return Some(format!("{} has no state to save", h.plugin));
+        return Some(os_lang::tr!("{} has no state to save", h.plugin));
     }
     let dir = dir_for(&h.plugin)?;
     let _ = std::fs::create_dir_all(&dir);
@@ -190,7 +190,7 @@ fn save_as(app: &mut App, key: usize) -> Option<String> {
 /// The preset file chosen in Save preset as...: the plugin's state is written there. Returns the status message.
 pub fn save_chosen(app: &mut App, key: usize, target: PathBuf) -> Option<String> {
     let h = header(app, key)?;
-    let Some(state) = app.state.session.plugins.state(key) else { return Some(format!("{} has no state to save", h.plugin)) };
+    let Some(state) = app.state.session.plugins.state(key) else { return Some(os_lang::tr!("{} has no state to save", h.plugin)) };
     let target = with_ext(target);
     Some(match save(&target, &h, &state) {
         Ok(()) => {
@@ -208,7 +208,7 @@ pub fn import_chosen(app: &mut App, key: usize, file: PathBuf) -> Option<String>
     let d = app.state.session.plugins.descriptor(key)?;
     let found = match read_any(&file, &d) {
         Ok(v) if !v.is_empty() => v,
-        Ok(_) => return Some(format!("{} holds no preset", shown_name(&file))),
+        Ok(_) => return Some(os_lang::tr!("{} holds no preset", shown_name(&file))),
         Err(e) => return Some(e),
     };
     let mut dir = dir_for(&h.plugin)?;
@@ -219,7 +219,7 @@ pub fn import_chosen(app: &mut App, key: usize, file: PathBuf) -> Option<String>
     for (name, body) in &found {
         let target = free_file(&dir, name);
         if let Err(e) = save_body(&target, &h, body) {
-            return Some(format!("Preset not imported: {e}"));
+            return Some(os_lang::tr!("Preset not imported: {}", e));
         }
         first.get_or_insert(target);
     }
@@ -316,13 +316,13 @@ pub fn dropped(app: &mut App, path: &Path) -> Option<String> {
         _ => {}
     }
     let name = shown_name(path);
-    let Some(uid) = uid_of(path) else { return Some(format!("{name}: drop it on a plugin window, a channel or a mixer slot")) };
+    let Some(uid) = uid_of(path) else { return Some(os_lang::tr!("{}: drop it on a plugin window, a channel or a mixer slot", name)) };
     let same = |d: &os_host::Descriptor| crate::plugins::same_uid(&d.uid(), &uid);
     if let Some(i) = app.state.session.plugins.available.iter().position(|a| same(&a.desc)) {
         crate::plugin_menu::add_generator(app, i, None);
         let row = app.state.session.project.channels.len() - 1;
         app.state.session.plugins.preset_waits.push((row, path.to_path_buf(), std::time::Instant::now()));
-        return Some(format!("Loading {name} in a new channel"));
+        return Some(os_lang::tr!("Loading {} in a new channel", name));
     }
     if let Some(i) = app.state.session.plugins.effects.iter().position(|a| same(&a.desc)) {
         let t = app.state.selected_mixer;
@@ -330,10 +330,10 @@ pub fn dropped(app: &mut App, path: &Path) -> Option<String> {
         let Some(k) = slot else { return Some("Every slot of this track is in use".into()) };
         crate::plugin_menu::add_effect(app, i, Some(k));
         app.state.session.plugins.preset_waits.push((crate::plugins::fx_key(t, k), path.to_path_buf(), std::time::Instant::now()));
-        return Some(format!("Loading {name} in a new effect"));
+        return Some(os_lang::tr!("Loading {} in a new effect", name));
     }
     let plugin = std::fs::read(path).ok().and_then(|b| decode(&b).map(|(h, _)| h.plugin)).filter(|p| !p.is_empty());
-    Some(format!("{name} is for {}, which is not installed", plugin.unwrap_or_else(|| "a plugin".into())))
+    Some(os_lang::tr!("{} is for {}, which is not installed", name, plugin.unwrap_or_else(|| "a plugin".into())))
 }
 
 /// Presets dropped where a new instance was made load once it is hosted (or are given up after [`WAIT`]).

@@ -26,8 +26,8 @@ pub fn assign_audio(s: &mut State, mixers: &[u16]) -> Option<String> {
     }
     s.playlist.track = t;
     Some(match made.len() {
-        1 => format!("Assigned {} to {}", crate::edit::mixer::name(&s.session, m), crate::edit::playlist::track_name(&s.session, t)),
-        n => format!("Assigned {n} mixer tracks to new audio tracks"),
+        1 => os_lang::tr!("Assigned {} to {}", crate::mixer::shown_name(&s.session, m), crate::playlist::track_shown(&s.session, t)),
+        n => os_lang::tr!("Assigned {} mixer tracks to new audio tracks", n),
     })
 }
 
@@ -41,8 +41,8 @@ pub fn unassign_audio(s: &mut State, mixers: &[u16]) -> Option<String> {
     }
     match tracks.as_slice() {
         [] => Some("No audio track to unassign".into()),
-        [t] => Some(format!("Unassigned {}", crate::edit::playlist::track_name(&s.session, *t))),
-        v => Some(format!("Unassigned {} audio tracks", v.len())),
+        [t] => Some(os_lang::tr!("Unassigned {}", crate::playlist::track_shown(&s.session, *t))),
+        v => Some(os_lang::tr!("Unassigned {} audio tracks", v.len())),
     }
 }
 
@@ -101,8 +101,8 @@ pub fn assign_instrument(s: &mut State, rows: &[usize]) -> Option<String> {
     }
     s.playlist.track = t;
     Some(match made.len() {
-        1 => format!("Assigned {} to {}", crate::edit::rack::channel_name(&s.session, r), crate::edit::playlist::track_name(&s.session, t)),
-        n => format!("Assigned {n} channels to new instrument tracks"),
+        1 => os_lang::tr!("Assigned {} to {}", crate::edit::rack::channel_name(&s.session, r), crate::playlist::track_shown(&s.session, t)),
+        n => os_lang::tr!("Assigned {} channels to new instrument tracks", n),
     })
 }
 
@@ -150,7 +150,7 @@ pub fn new_instrument(app: &mut crate::app::App, t: u16, index: usize) -> Option
     s.rack.select_only(row);
     crate::rack::autosize(s);
     s.playlist.track = t;
-    Some(format!("Added {} on {}", crate::edit::rack::channel_name(&s.session, row), crate::edit::playlist::track_name(&s.session, t)))
+    Some(os_lang::tr!("Added {} on {}", crate::edit::rack::channel_name(&s.session, row), crate::playlist::track_shown(&s.session, t)))
 }
 
 /// The Track mode ▸ submenu for track `t`: Unassigned, Audio track ▸ (a new mixer track, then every insert), Instrument

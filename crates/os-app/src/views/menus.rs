@@ -470,10 +470,31 @@ pub const BAR_FONT: Font = Font::condensed(18, 6);
 /// Menu bar item layout: (x0, x1, average character width of the font). Left edges are the measured word
 /// starts. The words are as wide as the font makes them; where a text engine sets them wider than the slots
 /// were measured for, all eight are condensed one step further so that no word runs into the next.
+///
+/// In another language than English (`os_lang`) the titles are other words, mostly longer: they are set one after the
+/// other from the left, a gap between them, condensed until they fit in the menu bar's panel.
 pub fn bar_layout(c: &mut os_ui::Canvas) -> [(f32, f32, f32); 8] {
     const X: [f32; 8] = [8.0, 35.0, 61.0, 88.0, 143.0, 176.0, 226.0, 266.0];
     const END: f32 = 300.0;
     let mut out = [(0.0, 0.0, 6.0); 8];
+    if !os_lang::current().is_english() {
+        // The panel's right edge (`toolbar::menu_bar`), less the hover's margin.
+        const ROOM: f32 = 292.0;
+        const GAP: f32 = 8.0;
+        for width in [BAR_FONT.width, 5, 4, 3] {
+            let f = Font::condensed(BAR_FONT.size, width);
+            let mut x = X[0];
+            for (i, m) in MENUS.iter().enumerate() {
+                let w = c.text_width(f, os_lang::t(m.title));
+                out[i] = (x, x + w, f32::from(width));
+                x += w + GAP;
+            }
+            if x - GAP <= ROOM {
+                break;
+            }
+        }
+        return out;
+    }
     for width in [BAR_FONT.width, 5, 4] {
         let f = Font::condensed(BAR_FONT.size, width);
         let mut fits = true;
@@ -503,12 +524,13 @@ pub fn works(menu: usize, item: &Item) -> bool {
         }
 }
 
-/// An entry's text now: FILE's first item names the Default template, "New (<name>)" (spec: ui/settings-choices.md
-/// "Miscellaneous: seven more checks, Default template and Startup project").
+/// An entry's text now, in the interface's language (`os_lang`): FILE's first item names the Default template, "New
+/// (<name>)" (spec: ui/settings-choices.md "Miscellaneous: seven more checks, Default template and Startup project").
+/// What the entry does is read from the entry, never from this text.
 pub fn label_of(menu: usize, item: &Item) -> std::borrow::Cow<'static, str> {
     match (menu, item.label) {
-        (0, "New") => format!("New ({})", crate::templates::name()).into(),
-        (_, l) => l.into(),
+        (0, "New") => os_lang::tr!("New ({})", crate::templates::name()).into(),
+        (_, l) => os_lang::t(l).into(),
     }
 }
 
@@ -522,9 +544,9 @@ pub fn shortcut_now(item: &Item) -> &'static str {
 /// ui/settings-choices.md "Undo history: the four checks (2026-10-16)").
 pub fn label_now(s: &State, menu: usize, item: &Item) -> std::borrow::Cow<'static, str> {
     match (menu, item.label) {
-        (EDIT_MENU, "Undo") => crate::history::edit_label(&s.session, false).into(),
-        (EDIT_MENU, "Redo") => crate::history::edit_label(&s.session, true).into(),
-        (TOOLS_MENU, LOGGER_HEAD) => format!("{LOGGER_HEAD} (memory used: {}MB)", crate::audio_log::memory_mb()).into(),
+        (EDIT_MENU, "Undo") => os_lang::owned(&crate::history::edit_label(&s.session, false)).into(),
+        (EDIT_MENU, "Redo") => os_lang::owned(&crate::history::edit_label(&s.session, true)).into(),
+        (TOOLS_MENU, LOGGER_HEAD) => os_lang::tr!("{} (memory used: {}MB)", os_lang::t(LOGGER_HEAD), crate::audio_log::memory_mb()).into(),
         _ => label_of(menu, item),
     }
 }
@@ -749,13 +771,13 @@ pub fn bar_model(s: &State) -> Vec<BarMenu> {
                 for (i, item) in items.iter().enumerate() {
                     if recent_before(mi, items, i) {
                         rows.extend(recent_rows().into_iter().map(|r| match r {
-                            Recent::Head => BarRow { kind: Kind::Head, label: crate::recent::HEADING.into(), shortcut: "", enabled: false, mark: Mark::None, pick: None },
+                            Recent::Head => BarRow { kind: Kind::Head, label: os_lang::owned(crate::recent::HEADING), shortcut: "", enabled: false, mark: Mark::None, pick: None },
                             Recent::Project(n, p) => {
                                 let pick = Some((mi, RECENT_PICK + n));
                                 BarRow { kind: Kind::Item, label: crate::recent::label(&p), shortcut: crate::recent::KEYS[n], enabled: true, mark: Mark::None, pick }
                             }
                             // Native submenus are not built yet.
-                            Recent::More => BarRow { kind: Kind::Item, label: crate::recent::MORE.into(), shortcut: "", enabled: false, mark: Mark::None, pick: None },
+                            Recent::More => BarRow { kind: Kind::Item, label: os_lang::owned(crate::recent::MORE), shortcut: "", enabled: false, mark: Mark::None, pick: None },
                         }));
                     }
                     if !in_menu(s, mi, item) {
@@ -769,14 +791,15 @@ pub fn bar_model(s: &State) -> Vec<BarMenu> {
                     flat += 1;
                 }
             }
-            BarMenu { title: bar_title(m.title), rows }
+            BarMenu { title: bar_title(os_lang::t(m.title)), rows }
         })
         .collect()
 }
 
-/// A menu's title as a native menu bar writes it: "FILE" is "File".
+/// A menu's title as a native menu bar writes it: "FILE" is "File", "AÑADIR" "Añadir".
 pub fn bar_title(title: &str) -> String {
-    title.chars().enumerate().map(|(i, c)| if i == 0 { c } else { c.to_ascii_lowercase() }).collect()
+    let mut chars = title.chars();
+    chars.next().into_iter().chain(chars.flat_map(char::to_lowercase)).collect()
 }
 
 /// What choosing the menu bar row `pick` (`BarRow::pick`) does: what the same row of the dropdown does.
@@ -1041,9 +1064,9 @@ fn row_text(ui: &mut Ui, rr: Rect, label: &str, key: &str, sub: bool, ok: bool, 
 /// A Recent projects row's label, key and whether it opens a submenu.
 fn recent_text(r: &Recent) -> (String, &'static str, bool) {
     match r {
-        Recent::Head => (crate::recent::HEADING.into(), "", false),
+        Recent::Head => (os_lang::owned(crate::recent::HEADING), "", false),
         Recent::Project(n, p) => (crate::recent::label(p), crate::recent::KEYS[*n], false),
-        Recent::More => (crate::recent::MORE.into(), "", true),
+        Recent::More => (os_lang::owned(crate::recent::MORE), "", true),
     }
 }
 

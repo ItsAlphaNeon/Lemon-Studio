@@ -1,0 +1,11 @@
+[package]
+name = "os-lang"
+description = "Lemon Studio's interface languages: gettext catalogs, the language chosen, and the lookups labels are drawn through"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+doctest = false
+
+[dependencies]

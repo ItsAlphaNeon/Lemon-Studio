@@ -238,8 +238,9 @@ pub fn paint(ui: &mut Ui, s: &State, r: Rect, f: &FrameInfo) {
 
     // Header row: "C" (scale) and "M" (master) on a lighter band.
     ui.c.fill_rect(Rect::new(r.x + 1.0, ly.y(HEAD_Y0), 92.0, HEAD_Y1 - HEAD_Y0 + 1.0), ui.t.s(0x2b2e30));
-    ui.c.text_center(Font::new(17), Rect::new(r.x + 12.0, ly.y(HEAD_Y0), 20.0, 21.0), ui.t.s(0x6d7275), "C");
-    ui.c.text_center(Font::new(17), Rect::new(r.x + 50.0, ly.y(HEAD_Y0), 22.0, 21.0), ui.t.s(0x6d7275), "M");
+    // One letter each, in the interface's language (the mixer's own: "C" is a key's name elsewhere).
+    ui.c.text_center(Font::new(17), Rect::new(r.x + 12.0, ly.y(HEAD_Y0), 20.0, 21.0), ui.t.s(0x6d7275), os_lang::t_in("mixer", "C"));
+    ui.c.text_center(Font::new(17), Rect::new(r.x + 50.0, ly.y(HEAD_Y0), 22.0, 21.0), ui.t.s(0x6d7275), os_lang::t_in("mixer", "M"));
 
     // "C" column: the level scale with the current track's meter (spec: ui/mixer.md §9).
     let col = Rect::new(r.x + 9.0, ly.y(METER_Y0), 28.0, bottom - 156.0 - ly.y(METER_Y0));
@@ -253,7 +254,7 @@ pub fn paint(ui: &mut Ui, s: &State, r: Rect, f: &FrameInfo) {
     let hint = if col.contains(ui.mouse.0, ui.mouse.1) {
         // The level at the mouse (the scale is not linear in y: invert it through the law).
         let db = meters::db_at((col.bottom() - ui.mouse.1) / col.h.max(1.0), floor, alt);
-        format!("Current  {db:.2}dB  {:.2}", 10f32.powf(db / 20.0))
+        os_lang::tr!("Current  {}dB  {}", format!("{db:.2}"), format!("{:.2}", 10f32.powf(db / 20.0)))
     } else {
         "Level scale".to_string()
     };
@@ -446,7 +447,7 @@ fn title_tools(ui: &mut Ui, s: &State, r: Rect) {
     let ink = ui.hover_ink(hov, pb, ui.t.tx(0xc4ccd0), ui.t.tx(0xffffff));
     icons::draw(ui.c, Icon::Plus, Rect::new(r.x + 110.0 + px, y - 7.0, 14.0, 14.0), ink);
     // The combo shows the current layout's name; its hit rect is at least 50 px and grows with a longer name.
-    let label = mx::LAYOUTS.get(usize::from(s.mixer.layout)).copied().unwrap_or("Wide");
+    let label = os_lang::t(mx::LAYOUTS.get(usize::from(s.mixer.layout)).copied().unwrap_or("Wide"));
     let lw = (ui.c.text_width(Font::new(17), label) + 8.0).max(50.0);
     let lb = Rect::new(r.x + 130.0 + px, r.y + 2.0, lw, 20.0);
     let hov = ui.hit(lb, Action::Mix(MHit::Layout), "Mixer layout");
@@ -583,7 +584,7 @@ fn strip(ui: &mut Ui, s: &State, n: u16, left: f32, w: f32, bottom: f32, f: &Fra
     // The whole strip selects (Ctrl adds, Shift renames); controls register on top of it (spec: ui/mixer.md §2).
     // Only its part inside the strips area (a middle strip scrolled part way out) takes the pointer.
     let view = ui.c.clip_rect();
-    ui.hit_in(view, Rect::new(left, ly.y(HEAD_Y0), w, bottom - ly.y(HEAD_Y0)), Action::Mix(MHit::Strip(n)), mx::name(&s.session, n));
+    ui.hit_in(view, Rect::new(left, ly.y(HEAD_Y0), w, bottom - ly.y(HEAD_Y0)), Action::Mix(MHit::Strip(n)), mx::shown_name(&s.session, n));
     let hov = ui.hovering(Rect::new(left, ly.y(HEAD_Y0), w, ly.y(PANEL_Y1) - ly.y(HEAD_Y0)));
 
     // Header number (insert strips only; the master's "M" sits in the fixed header band).
@@ -655,7 +656,7 @@ fn strip(ui: &mut Ui, s: &State, n: u16, left: f32, w: f32, bottom: f32, f: &Fra
     }
 
     // Name, rotated, reading upward from the bottom of the meter.
-    let name = track.and_then(|m| m.name.clone()).unwrap_or_else(|| if n == 0 { "Master".into() } else { format!("Bus {n}") });
+    let name = mx::shown_name(&s.session, n);
     let name_c = track
         .and_then(|m| m.color)
         .map(super::rgb)
@@ -769,12 +770,12 @@ fn strip(ui: &mut Ui, s: &State, n: u16, left: f32, w: f32, bottom: f32, f: &Fra
     // Orange on the master and on a track with a latency setting (spec: ui/mixer.md §4).
     let lat = track.map_or(0.0, |m| m.latency_out);
     let clock = Rect::new(sx - 8.0, by - 125.0, 16.0, 16.0);
-    let hov = ui.hit(clock, Action::Mix(MHit::Latency(n)), format!("Track latency  {}", mx::latency_text(lat)));
+    let hov = ui.hit(clock, Action::Mix(MHit::Latency(n)), os_lang::tr!("Track latency  {}", mx::latency_text(lat)));
     let clk = ui.hover_ink(hov, clock, if master || lat != 0.0 { ui.t.h(0xf09a28) } else { ui.t.tx(0xc4d4e0) }, ui.t.tx(0xffffff));
     let mut g = Glyph::new();
     g.ring(sx, by - 117.0, 6.0, 1.6).rect(sx - 0.7, by - 121.0, 1.4, 4.5).rect(sx - 0.7, by - 117.7, 3.5, 1.4);
     ui.c.glyph(clk, &g);
-    let hint = if armed { format!("Record to: {}", crate::track_rec_ui::armed_file(s, n)) } else { "Arm disk recording".into() };
+    let hint = if armed { os_lang::tr!("Record to: {}", crate::track_rec_ui::armed_file(s, n)) } else { "Arm disk recording".into() };
     let arm = Rect::new(sx - 7.0, by - 107.0, 14.0, 14.0);
     let hov = ui.hit(arm, Action::Mix(MHit::Arm(n)), hint);
     if armed {
@@ -789,7 +790,7 @@ fn strip(ui: &mut Ui, s: &State, n: u16, left: f32, w: f32, bottom: f32, f: &Fra
     // a send knob where the current track sends, else the ▲ "route to this track" button; an orange "^" marks tracks that receive a route.
     let ay = by - 38.0;
     let cur = s.selected_mixer;
-    let cur_name = mx::name(&s.session, cur);
+    let cur_name = mx::shown_name(&s.session, cur);
     if selected {
         down_arrow(ui, kx, ay);
     } else if let Some(level) = mx::send(&s.session, cur, n) {
@@ -799,11 +800,11 @@ fn strip(ui: &mut Ui, s: &State, n: u16, left: f32, w: f32, bottom: f32, f: &Fra
         ui.hit(Rect::new(kx - 13.0, ky - 13.0, 26.0, 26.0), Action::Knob(id), s.knob_text(id));
         send_knob(ui, s, n, kx, ky, level);
         let ur = Rect::new(kx - 6.0, by - 61.0, 12.0, 8.0);
-        let hov = ui.hit(ur, Action::Mix(MHit::Unroute(n)), format!("Remove the send from {cur_name} to {}", mx::name(&s.session, n)));
+        let hov = ui.hit(ur, Action::Mix(MHit::Unroute(n)), os_lang::tr!("Remove the send from {} to {}", cur_name, mx::shown_name(&s.session, n)));
         let ink = ui.hover_ink(hov, ur, t.accent, ui.t.tx(0xffffff));
         ui.c.fill_polygon(&[(kx - 4.0, by - 55.0), (kx, by - 59.0), (kx + 4.0, by - 55.0)], ink);
     } else if !(master && cur == 0) {
-        let hint = format!("Enable send from {cur_name} to {}  Ctrl/Shift", mx::name(&s.session, n));
+        let hint = os_lang::tr!("Enable send from {} to {}  Ctrl/Shift", cur_name, mx::shown_name(&s.session, n));
         let route = Rect::new(kx - 8.0, ay - 8.0, 16.0, 14.0);
         let hov = ui.hit(route, Action::Mix(MHit::Route(n)), hint);
         let mut g = Glyph::new();
@@ -892,11 +893,7 @@ fn slot_panel(ui: &mut Ui, s: &State, r: Rect) {
     ui.hit(r, Action::Swallow, "");
     let n = s.selected_mixer;
     let track = s.session.project.mixer.iter().find(|m| m.index == n);
-    let title = match track.and_then(|m| m.name.clone()) {
-        Some(nm) => format!("Mixer - {nm}"),
-        None if n == 0 => "Mixer - Master".into(),
-        None => format!("Mixer - Bus {n}"),
-    };
+    let title = os_lang::tr!("Mixer - {}", mx::shown_name(&s.session, n));
     ui.c.fill_rect(Rect::new(r.x, r.y, r.w, 23.0), t.window_title);
     ui.c.text_clip(Font::new(17), r.x + 1.0, r.y + 2.0, r.w - 70.0, ui.t.tx(0xd4dade), &title);
     ui.hit(Rect::new(r.x, r.y, r.w, 23.0), Action::WinDrag(Win::Mixer), "Drag to move");
@@ -923,10 +920,11 @@ fn slot_panel(ui: &mut Ui, s: &State, r: Rect) {
     g.polygon(&[(r.x + 7.0, r.y + 32.0), (r.x + 13.0, r.y + 32.0), (r.x + 18.0, r.y + 37.5), (r.x + 13.0, r.y + 43.0), (r.x + 7.0, r.y + 43.0)]);
     ui.c.glyph(ink, &g);
     let label = mx::REC_SOURCES.get(usize::from(io.1)).map_or("", |s| s.1);
-    let lf = Font::new(9).bold();
+    let (lf, label) = super::fit_label(ui, Font::new(9).bold(), label, 22.0);
     let lw = ui.c.text_width(lf, label);
     ui.c.text(lf, r.x + 12.5 - lw / 2.0, r.y + 43.0, ink, label);
     let (text, any) = mx::input_label(&s.session, n);
+    let text = choice_text(text);
     let combo = Rect::new(r.x + 27.0, r.y + 28.0, 159.0, 23.0);
     if any {
         let hov = ui.hit(combo, Action::Mix(MHit::Input), "Audio input source");
@@ -936,7 +934,7 @@ fn slot_panel(ui: &mut Ui, s: &State, r: Rect) {
     }
     let clock = Rect::new(r.x + 192.0, r.y + 29.0, 21.0, 21.0);
     let lat = mx::track(&s.session, n).map_or(0.0, |m| m.latency_in);
-    let hov = ui.hit(clock, Action::Mix(MHit::InLatency), format!("Input latency  {}", mx::latency_text(lat)));
+    let hov = ui.hit(clock, Action::Mix(MHit::InLatency), os_lang::tr!("Input latency  {}", mx::latency_text(lat)));
     let mut g = Glyph::new();
     g.ring(r.x + 202.0, r.y + 39.5, 8.5, 1.8).rect(r.x + 201.2, r.y + 34.0, 1.6, 6.5).rect(r.x + 201.2, r.y + 38.9, 5.0, 1.6);
     let ink = ui.hover_ink(hov, clock, if lat != 0.0 { ui.t.h(0xf09a28) } else { ui.t.tx(0xd4dade) }, ui.t.tx(0xffffff));
@@ -948,7 +946,7 @@ fn slot_panel(ui: &mut Ui, s: &State, r: Rect) {
         let k = i as u8;
         let plugin = mx::slot_name(&s.session, n, k);
         let fs = (18.0 * kp.max(0.62)).round() as u16;
-        let hint = format!("FX slot {} options", i + 1);
+        let hint = os_lang::tr!("FX slot {} options", i + 1);
         let ha = ui.hit(Rect::new(row.x, row.y, 19.0, row.h), Action::Mix(MHit::SlotArrow(k)), hint.clone());
         let hn = ui.hit(Rect::new(row.x + 19.0, row.y, row.w - 64.0, row.h), Action::Mix(MHit::SlotName(k)), hint);
         let hov = ha || hn;
@@ -976,7 +974,7 @@ fn slot_panel(ui: &mut Ui, s: &State, r: Rect) {
         turned_chevron(ui, row.x + 10.0, row.cy(), turn * PI / 2.0, ui.t.tx(0xc4ccd0).mix(ui.t.tx(0xffffff), arrow));
         let (f, name, ink) = match &plugin {
             Some(p) => (Font::new(fs), p.to_string(), ui.t.tx(0xc9d0d4)),
-            None => (Font::new(fs).italic(), format!("Slot {}", i + 1), ui.t.s(0x50575b)),
+            None => (Font::new(fs).italic(), os_lang::tr!("Slot {}", i + 1), ui.t.s(0x50575b)),
         };
         // Lemon centres the name's capitals on the row, level with the chevron, knob and LED: the baseline sits half a
         // cap height (the face's is about 0.72 of its size) under the middle, measured on the face drawn (the italic
@@ -1053,7 +1051,7 @@ fn slot_panel(ui: &mut Ui, s: &State, r: Rect) {
     }
     let ly = eq.bottom() + 8.0;
     if knobs {
-        ui.c.text(Font::new(17), r.x + 4.0, ly, ui.t.tx(0xa9b2b7), "Equalizer");
+        ui.c.text(Font::new(17), r.x + 4.0, ly, ui.t.tx(0xa9b2b7), os_lang::t("Equalizer"));
     }
     for row in 0..2 {
         if !knobs {
@@ -1083,7 +1081,7 @@ fn slot_panel(ui: &mut Ui, s: &State, r: Rect) {
     ui.c.fill_rect(Rect::new(r.x, b - 66.0, r.w, 1.0), ui.t.s(0x1f2224));
     ui.c.fill_rect(Rect::new(r.x, b - 33.0, r.w, 1.0), ui.t.s(0x1f2224));
     let lat = mx::track(&s.session, n).map_or(0.0, |m| m.latency_out);
-    let hov = ui.hit(Rect::new(r.x + 3.0, b - 60.0, r.w - 6.0, 22.0), Action::Mix(MHit::OutLatency), format!("Track latency  {}", mx::latency_text(lat)));
+    let hov = ui.hit(Rect::new(r.x + 3.0, b - 60.0, r.w - 6.0, 22.0), Action::Mix(MHit::OutLatency), os_lang::tr!("Track latency  {}", mx::latency_text(lat)));
     let mut g = Glyph::new();
     g.ring(r.x + 14.0, b - 48.5, 8.0, 1.5).rect(r.x + 13.3, b - 53.0, 1.4, 5.0).rect(r.x + 13.3, b - 49.2, 4.0, 1.4);
     ui.c.glyph(if lat != 0.0 { ui.t.h(0xf09a28) } else { ui.t.tx(0xc4ccd0) }, &g);
@@ -1096,10 +1094,16 @@ fn slot_panel(ui: &mut Ui, s: &State, r: Rect) {
     ui.c.glyph(ui.t.tx(0xc4ccd0), &g);
     let out = Rect::new(r.x + 26.0, b - 28.0, 189.0, 24.0);
     let hov = ui.hit(out, Action::Mix(MHit::Output), "Audio output target");
-    os_ui::kit::combo(ui.c, ui.t, out, &mx::output_label(&s.session, n), Font::new(17), os_ui::kit::State::hover(hov));
+    os_ui::kit::combo(ui.c, ui.t, out, &choice_text(mx::output_label(&s.session, n)), Font::new(17), os_ui::kit::State::hover(hov));
 }
 
 /// An input combo with nothing to choose (no device inputs): drawn greyed out with `text`, its hit only says so.
+/// An input or output combo's text (`mx::choice_label`): "(none)" and "(not available)" in the interface's language, a
+/// device's channel names as they are.
+fn choice_text(text: String) -> String {
+    if matches!(text.as_str(), "(none)" | "(not available)") { os_lang::owned(&text) } else { text }
+}
+
 fn off_combo(ui: &mut Ui, r: Rect, name: &'static str, text: &str, bg: Color) {
     ui.off(r, name);
     let st = os_ui::kit::State::NORMAL.with_disabled(true);

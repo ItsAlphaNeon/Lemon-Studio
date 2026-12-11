@@ -244,6 +244,7 @@ pub fn paint(c: &mut Canvas, t: &Palette, m: &dyn Model, st: &ViewState, look: &
 
 /// A card with its title centred in a band and a line under the band.
 fn titled(ui: &mut Ui, r: Rect, title: &str) {
+    let title = os_ui::lang::t(title);
     lemon::plug_panel(ui.c, r);
     ui.c.fill_rect(Rect::new(r.x + 1.0, r.y + BAND, r.w - 2.0, 1.0), plug::PANEL_LINE);
     ui.c.text_center(SMALL.bold(), Rect::new(r.x, r.y, r.w, BAND), plug::DIM, title);
@@ -270,6 +271,7 @@ fn header(ui: &mut Ui, look: &Look) {
 
 /// A value box with its caption to its left.
 fn value_box(ui: &mut Ui, r: Rect, t: Target, caption: &str, text: &str, enabled: bool) {
+    let caption = os_ui::lang::t(caption);
     let w = ui.c.text_width(SMALL.bold(), caption);
     let lh = ui.c.line_height(SMALL.bold());
     ui.c.text(SMALL.bold(), (r.x - 6.0 - w).round(), (r.cy() - lh / 2.0).round(), plug::DIM, caption);
@@ -282,6 +284,7 @@ fn value_box(ui: &mut Ui, r: Rect, t: Target, caption: &str, text: &str, enabled
 
 /// A header button with its name inside and a small arrow when it opens a menu.
 fn button(ui: &mut Ui, r: Rect, t: Target, label: &str, disabled: bool) {
+    let label = os_ui::lang::t(label);
     let mut st = ui.state(r, &t);
     st.disabled = disabled;
     let ink = lemon::plug_button(ui.c, r, 6.0, st);

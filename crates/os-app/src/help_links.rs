@@ -92,7 +92,7 @@ impl crate::app::App {
     /// Opens `url` in the default web browser, the hint bar saying so.
     pub fn open_web(&mut self, url: &str) {
         open(url);
-        self.state.message = Some(format!("Opening {url}"));
+        self.state.message = Some(os_lang::tr!("Opening {}", url));
     }
 }
 

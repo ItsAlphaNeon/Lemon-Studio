@@ -306,7 +306,7 @@ impl App {
             Some(p) if p.swatch == i => p.before.clone(),
             _ => self.state.fl_text.clone(),
         };
-        let hint = format!("{}: pick a colour", SWATCHES[i]);
+        let hint = os_lang::tr!("{}: pick a colour", os_lang::t(SWATCHES[i]));
         self.state.settings.picker = Some(Picker { swatch: i, part, hsv: hsv(parts[part].colour), before, at });
         self.state.message = Some(hint);
         self.invalidate();
@@ -379,7 +379,7 @@ impl App {
                 q.hsv = hsv(c.colour);
             }
         }
-        self.state.message = Some(format!("{}: back to how it was", SWATCHES[p.swatch]));
+        self.state.message = Some(os_lang::tr!("{}: back to how it was", os_lang::t(SWATCHES[p.swatch])));
         self.invalidate();
     }
 

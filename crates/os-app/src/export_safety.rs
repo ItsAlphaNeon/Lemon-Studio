@@ -22,7 +22,7 @@ pub fn in_use(p: &Path) -> bool {
 pub fn in_use_text(targets: &[PathBuf]) -> Option<String> {
     let p = targets.iter().find(|p| in_use(p))?;
     let name = p.file_name().map_or_else(String::new, |n| n.to_string_lossy().into_owned());
-    Some(format!("Couldn't create the file \"{name}\".\nPlease check that no other application is currently using it."))
+    Some(os_lang::tr!("Couldn't create the file \"{}\".\nPlease check that no other application is currently using it.", name))
 }
 
 /// "Confirm save as" for the `targets` that are there already (None: none is), Yes (`then`) replacing them, No the

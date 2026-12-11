@@ -13,7 +13,7 @@ use os_ui::{Font, Rect};
 
 use super::{FrameInfo, Look};
 use crate::app::{Action, State, Ui, Win};
-use crate::container::{level_text, member_count, members, CAct};
+use crate::container::{member_count, members, CAct};
 use crate::icons::{self, Icon};
 use crate::knobs::KnobId;
 
@@ -58,7 +58,12 @@ pub fn paint(ui: &mut Ui, s: &State, _f: &FrameInfo) {
     }
     ui.hit(win, Action::Swallow, "");
     let (track, slot) = s.container.at;
-    let title = crate::container::title(&s.session, track, slot).unwrap_or_else(|| "Container".into());
+    // A channel's container: "Container (Lemon Trio)", in the interface's language; a slot's shows its slot's label.
+    let title = if slot == crate::container::CHANNEL {
+        os_lang::tr!("Container ({})", crate::container::place_name(&s.session, track, slot))
+    } else {
+        crate::container::title(&s.session, track, slot).unwrap_or_else(|| os_lang::owned("Container"))
+    };
     ui.hit(Rect::new(x0 + 1.0, y0 + 1.0, W - 30.0, TITLE_H - 4.0), Action::WinDrag(Win::Container), "");
     super::strum::label(ui, Font::new(17), x0 + 9.0, y0 + 15.0, -1, t.text, &title);
     let close = Rect::new(x0 + W - 20.0, y0 + 10.0, 10.0, 10.0);
@@ -68,11 +73,11 @@ pub fn paint(ui: &mut Ui, s: &State, _f: &FrameInfo) {
     let small = Font::new(9);
     let lf = Font::new(15);
     let (wx, dx, mx) = (x0 + W - WET_X, x0 + W - DRY_X, x0 + W - MENU_X);
-    super::strum::label(ui, small, wx, y0 + TOP - 8.0, 0, t.text_dim, "WET");
-    super::strum::label(ui, small, dx, y0 + TOP - 8.0, 0, t.text_dim, "DRY");
+    super::strum::tlabel(ui, small, wx, y0 + TOP - 8.0, 0, t.text_dim, "WET", 30.0);
+    super::strum::tlabel(ui, small, dx, y0 + TOP - 8.0, 0, t.text_dim, "DRY", 30.0);
     let list = members(&s.session, track, slot).unwrap_or_default();
     if list.is_empty() {
-        super::strum::label(ui, lf, x0 + 12.0, y0 + TOP + ROW_H / 2.0, -1, t.text_faint, "(empty)");
+        super::strum::label(ui, lf, x0 + 12.0, y0 + TOP + ROW_H / 2.0, -1, t.text_faint, os_lang::t("(empty)"));
     }
     for (i, m) in list.iter().enumerate() {
         let row = Rect::new(x0 + 4.0, y0 + TOP + ROW_H * i as f32, W - 8.0, ROW_H);
@@ -84,7 +89,7 @@ pub fn paint(ui: &mut Ui, s: &State, _f: &FrameInfo) {
         let name = m.shown();
         let found = crate::container::member_key(&s.session, crate::container::place_key(track, slot), m.id).is_some();
         let name_r = Rect::new(row.x, row.y, row.w - WET_X - 18.0, row.h);
-        let hint = if found { format!("Open {name}'s window (right-click: its menu)") } else { format!("{name} was not found (right-click: its menu)") };
+        let hint = if found { os_lang::tr!("Open {}'s window (right-click: its menu)", name) } else { os_lang::tr!("{} was not found (right-click: its menu)", name) };
         let hov = ui.hit(name_r, Action::Container(CAct::Open(i)), hint);
         let ink = if !found { t.text_faint } else if hov { t.tx(0xffffff) } else { t.text };
         // A coloured member: a 3 px bar of its colour at the row's left edge, as a coloured slot's.
@@ -103,7 +108,9 @@ pub fn paint(ui: &mut Ui, s: &State, _f: &FrameInfo) {
         for (cx, wet) in [(wx, true), (dx, false)] {
             let id = KnobId::Member(track, slot, m.id, wet);
             let v = s.knob(id);
-            ui.hit(Rect::new(cx - 15.0, row.cy() - 15.0, 30.0, 30.0), Action::Knob(id), level_text(name, wet, v));
+            let pct = format!("{:.0}", v * 100.0);
+            let text = if wet { os_lang::tr!("{} wet: {}%", name, pct) } else { os_lang::tr!("{} dry: {}%", name, pct) };
+            ui.hit(Rect::new(cx - 15.0, row.cy() - 15.0, 30.0, 30.0), Action::Knob(id), text);
             super::knob(ui, cx, row.cy(), 11.0, s.knob_at(id, cx, row.cy(), 13.0), false, t.text, t.text_dim);
         }
         // Its menu: Open editor, the levels' parameter menus, Move up, Move down, Remove.
@@ -125,5 +132,5 @@ pub fn paint(ui: &mut Ui, s: &State, _f: &FrameInfo) {
     super::button_face(ui, add, if hov { Look::Hover } else { Look::Off });
     let ink = if full { t.text_faint } else if hov { t.tx(0xffffff) } else { t.text };
     icons::draw(ui.c, Icon::Plus, Rect::new(add.x + 6.0, add.cy() - 6.0, 12.0, 12.0), ink);
-    super::strum::label(ui, lf, add.x + 22.0, add.cy(), -1, ink, if channel { "Add plugin" } else { "Add effect" });
+    super::strum::tlabel(ui, lf, add.x + 22.0, add.cy(), -1, ink, if channel { "Add plugin" } else { "Add effect" }, add.w - 26.0);
 }

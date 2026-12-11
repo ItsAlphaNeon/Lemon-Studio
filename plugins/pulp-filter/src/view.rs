@@ -292,6 +292,7 @@ fn titled(ui: &mut Ui, r: Rect, title: &str) {
 
 /// A switch at the right end of a card's header band, its name before it.
 fn band_switch(ui: &mut Ui, r: Rect, t: Target, on: bool, label: &str) {
+    let label = os_ui::lang::t(label);
     let (cx, cy) = (r.right() - 12.0, r.y + BAND / 2.0);
     let w = ui.c.text_width(SMALL, label);
     let hr = edges(cx - 14.0 - w, cx + 7.0, r.y, r.y + BAND);
@@ -359,6 +360,7 @@ fn slider(ui: &mut Ui, k: Option<usize>, x: f32, top: f32, bot: f32) {
 
 /// A switch at (cx, cy): the kit's rounded-square toggle, its label to the right, or centred at `under` below it.
 fn lamp(ui: &mut Ui, t: Target, on: bool, cx: f32, cy: f32, label: &str, under: Option<f32>) {
+    let label = os_ui::lang::t(label);
     let w = ui.c.text_width(SMALL, label);
     let hr = match under {
         Some(ly) => edges(cx - 12.0, cx + 12.0, cy - 7.0, ly + 6.0),
@@ -381,6 +383,7 @@ fn lamp(ui: &mut Ui, t: Target, on: bool, cx: f32, cy: f32, label: &str, under: 
 /// A tab of a row: the chosen one a dark rounded pill with its name in lemon (Pith's sets of choices), a lemon dot when
 /// what it shows is in use.
 fn tab(ui: &mut Ui, r: Rect, t: Target, label: &str, sel: bool, used: bool) {
+    let label = os_ui::lang::t(label);
     let hot = ui.hot(r, &t);
     let pill = r.inset(0.5);
     if sel {
@@ -996,7 +999,7 @@ fn info(ui: &mut Ui) {
     let mid = emblem(ui, w / 2.0, h / 2.0 - 45.0, true, Font::condensed(32, 0).bold(), 9.0);
     let v = format!("Version {}", ui.m.version);
     ui.c.text_center(LABEL, Rect::new(0.0, mid.bottom() + 8.0, w, 16.0), DIM, &v);
-    ui.c.text_center(LABEL, Rect::new(0.0, mid.bottom() + 26.0, w, 16.0), DIM, "Lemon Studio's pattern-controlled multi-filter");
-    ui.c.text_center(SMALL, Rect::new(0.0, h - 30.0, w, 16.0), FAINT, "Click to return");
+    ui.c.text_center(LABEL, Rect::new(0.0, mid.bottom() + 26.0, w, 16.0), DIM, os_ui::lang::t("Lemon Studio's pattern-controlled multi-filter"));
+    ui.c.text_center(SMALL, Rect::new(0.0, h - 30.0, w, 16.0), FAINT, os_ui::lang::t("Click to return"));
     ui.hit(Rect::new(0.0, 0.0, w, h), Target::Cover);
 }

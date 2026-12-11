@@ -156,7 +156,7 @@ pub fn detail(s: &State, e: &Entry, effect: bool) -> String {
     if s.plugdb.prefs.menu_view == MenuView::Categories && s.palette.query.trim().is_empty() {
         e.vendor.clone()
     } else {
-        category_text(e, effect).to_string()
+        os_lang::owned(category_text(e, effect))
     }
 }
 
@@ -218,7 +218,7 @@ pub fn rows(s: &State) -> Vec<Row> {
             continue;
         }
         if gens && fx {
-            v.push(Row::Head { label: if effect { "Effects" } else { "Instruments" }.into(), major: true });
+            v.push(Row::Head { label: os_lang::owned(if effect { "Effects" } else { "Instruments" }), major: true });
         }
         if list.is_empty() {
             v.push(Row::Note(if effect { "(no effect plugins found)" } else { "(no instruments found)" }));
@@ -229,13 +229,13 @@ pub fn rows(s: &State) -> Vec<Row> {
         let rest: Vec<usize> = (0..list.len()).filter(|&i| !list[i].favorite).collect();
         let head = |label: &str| Row::Head { label: label.into(), major: false };
         if !favs.is_empty() {
-            v.push(head("Favourites"));
+            v.push(head(os_lang::t("Favourites")));
             v.extend(favs.iter().map(|&i| row(i)));
         }
         match s.plugdb.prefs.menu_view {
             MenuView::Simple => {
                 if !favs.is_empty() && !rest.is_empty() {
-                    v.push(head("Others"));
+                    v.push(head(os_lang::t("Others")));
                 }
                 v.extend(rest.iter().map(|&i| row(i)));
             }
@@ -244,7 +244,7 @@ pub fn rows(s: &State) -> Vec<Row> {
                     let in_cat: Vec<usize> = rest.iter().copied().filter(|&i| list[i].category == cat).collect();
                     if !in_cat.is_empty() {
                         let e = &list[in_cat[0]];
-                        v.push(head(category_text(e, effect)));
+                        v.push(head(os_lang::t(category_text(e, effect))));
                         v.extend(in_cat.into_iter().map(row));
                     }
                 }
@@ -275,8 +275,13 @@ pub fn count_text(s: &State, rows: &[Row]) -> String {
     let p = &s.palette;
     let (gens, fx) = shown_kinds(p);
     let all = if gens { s.plugdb.lists.gens.len() } else { 0 } + if fx { s.plugdb.lists.fx.len() } else { 0 };
-    let unit = if all == 1 { "plugin" } else { "plugins" };
-    if p.query.trim().is_empty() { format!("{all} {unit}") } else { format!("{} of {all}", plugins(rows)) }
+    if !p.query.trim().is_empty() {
+        os_lang::tr!("{} of {}", plugins(rows), all)
+    } else if all == 1 {
+        os_lang::tr!("{} plugin", all)
+    } else {
+        os_lang::tr!("{} plugins", all)
+    }
 }
 
 /// The window's rect: its place, its height at most the workspace's less a margin.

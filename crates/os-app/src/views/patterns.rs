@@ -182,7 +182,7 @@ pub fn paint(ui: &mut Ui, s: &State) {
         ui.hit(Rect::new(0.0, 0.0, s.screen.0, s.screen.1), Action::Swallow, "");
         panel(ui, r, Color::rgb(BG));
         ui.hit(r, Action::Pat(Hit::Inside), "");
-        ui.c.text(Font::new(13), r.x + 12.0, r.y + 8.0, t.glyph_dim, "Confirm");
+        ui.c.text(Font::new(13), r.x + 12.0, r.y + 8.0, t.glyph_dim, os_lang::t("Confirm"));
         // spec: ui/channel-rack.md §18 (channels), ui/pattern-menu.md (patterns)
         let msg = match &s.rack.pending_delete {
             // spec: ui/unused-channels.md §4

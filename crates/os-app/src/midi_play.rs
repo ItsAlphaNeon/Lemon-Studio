@@ -76,11 +76,11 @@ impl App {
         let failed: Vec<&str> = p.inputs.iter().filter(|i| i.failed).map(|i| i.name.as_str()).collect();
         let added: Vec<&String> = opened.iter().filter(|n| !before.contains(n)).collect();
         let msg = if !failed.is_empty() {
-            Some(format!("MIDI input in use by another program: {}", failed.join(", ")))
+            Some(os_lang::tr!("MIDI input in use by another program: {}", failed.join(", ")))
         } else if !added.is_empty() {
-            Some(format!("MIDI input: {}", added.iter().map(|s| s.as_str()).collect::<Vec<_>>().join(", ")))
+            Some(os_lang::tr!("MIDI input: {}", added.iter().map(|s| s.as_str()).collect::<Vec<_>>().join(", ")))
         } else if said {
-            Some(format!("MIDI devices: {} input(s), {} output(s)", p.inputs.len(), p.outputs.len()))
+            Some(os_lang::tr!("MIDI devices: {} input(s), {} output(s)", p.inputs.len(), p.outputs.len()))
         } else {
             None
         };
@@ -314,7 +314,7 @@ impl App {
             MAct::CurveAccept => {
                 if let Some(e) = self.state.midi.curve.take() {
                     cfg::set_curve(&self.state.session.settings, e.of, e.curve);
-                    self.state.message = Some(format!("{}: kept", e.of.title()));
+                    self.state.message = Some(os_lang::tr!("{}: kept", e.of.title()));
                 }
             }
             MAct::CurveHandle(i) => self.drag = Some(crate::app::Drag::MidiCurve(i)),
@@ -418,7 +418,7 @@ impl App {
         cfg::set_ext_sync(&self.state.session.settings, device.as_deref());
         self.state.session.midi.set_ext_sync(device.as_deref());
         self.invalidate();
-        Some(format!("External clock sync: {}", device.as_deref().unwrap_or("Off")))
+        Some(os_lang::tr!("External clock sync: {}", device.as_deref().unwrap_or(os_lang::t("Off"))))
     }
 
     /// An OPTIONS menu MIDI switch (spec §5).

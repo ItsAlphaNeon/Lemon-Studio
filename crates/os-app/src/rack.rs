@@ -2222,7 +2222,7 @@ fn run_now(app: &mut App, c: RCmd) -> Option<String> {
         RCmd::Burn(all) => burn(s, all),
         RCmd::SelectUnused => {
             s.rack.sel = unused(&s.session);
-            Some(format!("{} unused channel(s) selected", s.rack.sel.len()))
+            Some(os_lang::tr!("{} unused channel(s) selected", s.rack.sel.len()))
         }
         RCmd::Purge => ask_purge(s),
         RCmd::ColorGradient => gradient(s),
@@ -2235,9 +2235,9 @@ fn run_now(app: &mut App, c: RCmd) -> Option<String> {
             open_box(s, RBox::Transpose, crate::patterns::box_at_mouse(mouse));
             None
         }
-        RCmd::SwingSel(Some(p)) => swing_selected(s, f32::from(p) / 100.0).or_else(|| Some(format!("Swing mix {p}% for {} channel(s)", sel.len()))),
+        RCmd::SwingSel(Some(p)) => swing_selected(s, f32::from(p) / 100.0).or_else(|| Some(os_lang::tr!("Swing mix {}% for {} channel(s)", p, sel.len()))),
         RCmd::TruncSel(on) => set_rows(s, SETTINGS, &sel, |s, r| set_channel!(s, r, truncate_swing: on))
-            .or_else(|| Some(format!("Truncate swing notes {} for {} channel(s)", if on { "on" } else { "off" }, sel.len()))),
+            .or_else(|| Some(os_lang::tr!("Truncate swing notes {} for {} channel(s)", os_lang::t(if on { "on" } else { "off" }), sel.len()))),
         RCmd::CutItself(r) => {
             let group = cut_itself_group(&s.session, r);
             group.and_then(|g| set_rows(s, SETTINGS, &[r], |s, r| set_channel!(s, r, cut: g, cut_by: g)))

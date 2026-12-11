@@ -406,7 +406,7 @@ impl App {
                 };
                 let builtin = themes[..user_from.min(themes.len())].iter().any(|(n, _)| n.eq_ignore_ascii_case(&name));
                 if builtin {
-                    self.state.message = Some(format!("\"{name}\" is a built-in theme's name: choose another"));
+                    self.state.message = Some(os_lang::tr!("\"{}\" is a built-in theme's name: choose another", name));
                     return self.invalidate();
                 }
                 match e.target {
@@ -414,7 +414,7 @@ impl App {
                         let Some((old, _)) = themes.get(i).filter(|_| i >= user_from) else { return self.name_close() };
                         let clash = !old.eq_ignore_ascii_case(&name) && themes[user_from..].iter().any(|(n, _)| n.eq_ignore_ascii_case(&name));
                         if clash {
-                            self.state.message = Some(format!("You have a theme called \"{name}\" already"));
+                            self.state.message = Some(os_lang::tr!("You have a theme called \"{}\" already", name));
                             return self.invalidate();
                         }
                         let r = user_dir().map(|d| std::fs::rename(d.join(format!("{old}.flstheme")), d.join(format!("{name}.flstheme"))));
